@@ -1,0 +1,6 @@
+/bin/
+*.test
+*.out
+.env
+graphify-out/
+.DS_Store

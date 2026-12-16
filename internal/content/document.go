@@ -1,0 +1,87 @@
+package content
+
+import "encoding/json"
+
+// Versions supported by this build.
+const (
+	SchemaVersion       = 1
+	CanonicalizationVer = 1
+)
+
+// CanonicalDocument is the normalised, structured form of a revision body.
+type CanonicalDocument struct {
+	SchemaVersion int               `json:"schema_version"`
+	Metadata      DocumentMetadata  `json:"metadata"`
+	Blocks        []Block           `json:"blocks"`
+	Extensions    []OpaqueExtension `json:"extensions,omitempty"`
+}
+
+type DocumentMetadata struct {
+	Title       string   `json:"title,omitempty"`
+	Description string   `json:"description,omitempty"`
+	Slug        string   `json:"slug,omitempty"`
+	Locale      string   `json:"locale,omitempty"`
+	Tags        []string `json:"tags,omitempty"`
+}
+
+type Block struct {
+	ID         string          `json:"id"`
+	Type       string          `json:"type"`
+	Text       string          `json:"text,omitempty"`
+	Attributes json.RawMessage `json:"attributes,omitempty"`
+	Children   []Block         `json:"children,omitempty"`
+}
+
+// OpaqueExtension carries source constructs the schema does not model, so they
+// are preserved rather than dropped.
+type OpaqueExtension struct {
+	Namespace string          `json:"namespace"`
+	MediaType string          `json:"media_type,omitempty"`
+	Payload   json.RawMessage `json:"payload"`
+}
+
+type SourceFormat string
+
+const (
+	FormatNative   SourceFormat = "native"
+	FormatMarkdown SourceFormat = "markdown"
+)
+
+// OriginalRepresentation preserves what the author/source actually submitted.
+type OriginalRepresentation struct {
+	Format         SourceFormat    `json:"format"`
+	RawBytes       []byte          `json:"raw_bytes,omitempty"`
+	Frontmatter    json.RawMessage `json:"frontmatter,omitempty"`
+	SourceMetadata json.RawMessage `json:"source_metadata,omitempty"`
+}
+
+// Limits bound untrusted input.
+type Limits struct {
+	MaxTitleRunes      int
+	MaxBlocks          int
+	MaxDepth           int
+	MaxRawBytes        int
+	MaxAttributeBytes  int
+	MaxExtensions      int
+	MaxExtensionBytes  int
+	MaxTags            int
+	MaxMessageRunes    int
+	MaxBlockTextBytes  int
+	MaxFrontmatterSize int
+}
+
+func DefaultLimits() Limits {
+	return Limits{
+		MaxTitleRunes:      300,
+		MaxBlocks:          5000,
+		MaxDepth:           16,
+		MaxRawBytes:        2 << 20,
+		MaxAttributeBytes:  64 << 10,
+		MaxExtensions:      256,
+		MaxExtensionBytes:  256 << 10,
+		MaxTags:            50,
+		MaxMessageRunes:    1000,
+		MaxBlockTextBytes:  512 << 10,
+		MaxFrontmatterSize: 256 << 10,
+	}
+}
