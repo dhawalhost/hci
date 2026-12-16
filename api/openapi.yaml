@@ -1,0 +1,432 @@
+openapi: 3.1.0
+info:
+  title: Content Identity API
+  version: 0.5.0-m5
+  description: M1 (assets, revisions) and M2 (shared authority, sources, conflicts, merge). Git ingestion and publication arrive later.
+servers: [{ url: /v1 }]
+security: [{ bearerAuth: [] }]
+paths:
+  /assets:
+    post:
+      operationId: createAsset
+      parameters:
+        - { in: header, name: Idempotency-Key, required: true, schema: { type: string, minLength: 8, maxLength: 128 } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/CreateAssetRequest' } } }
+      responses:
+        '201':
+          description: Asset and initial revision created (or idempotent replay; see Idempotent-Replayed header).
+          headers:
+            ETag: { schema: { type: string } }
+            Location: { schema: { type: string } }
+            Idempotent-Replayed: { schema: { type: string, enum: ['true'] } }
+          content: { application/json: { schema: { $ref: '#/components/schemas/CreateAssetResponse' } } }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '409': { description: "idempotency_key_reused | slug_conflict", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '413': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /assets/{assetID}:
+    get:
+      operationId: getAsset
+      parameters: [{ $ref: '#/components/parameters/AssetID' }]
+      responses:
+        '200':
+          description: Asset. ETag is "asset-v{version}-head-{revisionULID}".
+          headers: { ETag: { schema: { type: string } } }
+          content: { application/json: { schema: { type: object, properties: { asset: { $ref: '#/components/schemas/Asset' }, request_id: { type: string } } } } }
+        '404': { $ref: '#/components/responses/Error' }
+  /assets/{assetID}/revisions:
+    post:
+      operationId: proposeRevision
+      summary: >
+        Propose a change against an explicit base_revision_id (never inferred). Base == head advances the head
+        (201 head_advanced). Otherwise the revision is kept as a sibling: allow_branch=true gives 201 branch_created
+        with a conflict; allow_branch=false gives 409 revision_base_stale (the revision and conflict are still persisted).
+      parameters:
+        - { $ref: '#/components/parameters/AssetID' }
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/ProposeRevisionRequest' } } }
+      responses:
+        '201': { description: head_advanced or branch_created, content: { application/json: { schema: { $ref: '#/components/schemas/RevisionResult' } } } }
+        '403': { description: source_write_not_granted, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '409': { description: "revision_base_stale (details: current_head_revision_id, candidate_revision_id, conflict_id) | idempotency_key_reused", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '422': { description: "source_read_only | revision_parent_invalid | validation_failed | document_schema_unsupported", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '428': { description: base_revision_id missing, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+    get:
+      operationId: listRevisions
+      parameters:
+        - { $ref: '#/components/parameters/AssetID' }
+        - { in: query, name: limit, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+        - { in: query, name: cursor, schema: { type: string } }
+      responses:
+        '200':
+          description: Revision summaries ordered by ascending per-asset sequence.
+          content: { application/json: { schema: { type: object, properties: {
+            items: { type: array, items: { $ref: '#/components/schemas/Revision' } },
+            next_cursor: { type: [string, 'null'] }, request_id: { type: string } } } } }
+        '400': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /assets/{assetID}/revisions/{revisionID}:
+    get:
+      operationId: getRevision
+      parameters:
+        - { $ref: '#/components/parameters/AssetID' }
+        - { in: path, name: revisionID, required: true, schema: { $ref: '#/components/schemas/ULID' } }
+      responses:
+        '200':
+          description: Immutable revision including document and original representation.
+          content: { application/json: { schema: { type: object, properties: { revision: { $ref: '#/components/schemas/Revision' }, request_id: { type: string } } } } }
+        '404': { $ref: '#/components/responses/Error' }
+  /assets/{assetID}/merges:
+    post:
+      operationId: createMerge
+      summary: Explicit merge. Parents (>=2) must be revisions of the asset and the merge must descend from expected_head_revision_id.
+      parameters:
+        - { $ref: '#/components/parameters/AssetID' }
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/MergeRequest' } } }
+      responses:
+        '201': { description: Merge revision created and head advanced (result=merged), content: { application/json: { schema: { $ref: '#/components/schemas/RevisionResult' } } } }
+        '409': { description: "head_moved (details.current_head_revision_id) | idempotency_key_reused", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '422': { description: "revision_parent_invalid | merge_excludes_head | validation_failed", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '428': { $ref: '#/components/responses/Error' }
+  /assets/{assetID}/sources:
+    get:
+      operationId: listSources
+      parameters: [{ $ref: '#/components/parameters/AssetID' }]
+      responses: { '200': { description: Sources bound to the asset }, '404': { $ref: '#/components/responses/Error' } }
+    post:
+      operationId: registerSource
+      summary: Bind an external origin. write_enabled defaults to false (connection never implies write permission).
+      parameters: [{ $ref: '#/components/parameters/AssetID' }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/RegisterSourceRequest' } } }
+      responses:
+        '201': { description: Source registered }
+        '409': { description: source_already_bound, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '422': { $ref: '#/components/responses/Error' }
+  /sources/{sourceID}:
+    get:
+      operationId: getSource
+      parameters: [{ in: path, name: sourceID, required: true, schema: { $ref: '#/components/schemas/ULID' } }]
+      responses: { '200': { description: Source incl. observation cursor and last_synced_revision_id }, '404': { $ref: '#/components/responses/Error' } }
+    patch:
+      operationId: updateSource
+      summary: Change location, authority or write grant. Authority and grant changes are audited.
+      parameters: [{ in: path, name: sourceID, required: true, schema: { $ref: '#/components/schemas/ULID' } }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, additionalProperties: false, properties: { location: { type: string }, authority: { type: string, enum: [shared, read_only] }, write_enabled: { type: boolean } } } } }
+      responses: { '200': { description: Updated source }, '404': { $ref: '#/components/responses/Error' }, '422': { $ref: '#/components/responses/Error' } }
+  /assets/{assetID}/conflicts:
+    get:
+      operationId: listConflicts
+      parameters:
+        - { $ref: '#/components/parameters/AssetID' }
+        - { in: query, name: status, schema: { type: string, enum: [open, resolved, dismissed, unmergeable] } }
+        - { in: query, name: limit, schema: { type: integer, minimum: 1, maximum: 200 } }
+        - { in: query, name: cursor, schema: { type: string } }
+      responses: { '200': { description: Conflicts by ascending ID }, '404': { $ref: '#/components/responses/Error' } }
+  /imports:
+    post:
+      operationId: importSnapshot
+      summary: >
+        First sight of a Markdown file from a git source. Known files (same external_id, or replaces_source_id) are
+        ingested, never duplicated. Unknown content identical to another tracked file is refused as identity_ambiguous
+        until the caller sends replaces_source_id (same file, renamed) or force_new=true (a new file).
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/ImportRequest' } } }
+      responses:
+        '201': { description: "result=imported (new asset+source+revision)", content: { application/json: { schema: { $ref: '#/components/schemas/IngestResult' } } } }
+        '200': { description: "ingested into a known source (unchanged | observed_only)", content: { application/json: { schema: { $ref: '#/components/schemas/IngestResult' } } } }
+        '409': { description: "identity_ambiguous (details.candidates) | location_in_use | source_already_bound", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '422': { description: "snapshot_unparseable (nothing stored: no asset exists to attach it to) | validation_failed", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /sources/{sourceID}/ingestions:
+    post:
+      operationId: ingestSnapshot
+      summary: >
+        Submit a snapshot of a source. Idempotent by Idempotency-Key and naturally by (source, observed_token).
+        A differing location is recorded as a rename (same asset). Changed content becomes a proposal against the
+        source's last synced revision, so diverged heads yield a sibling and a conflict, never an overwrite.
+      parameters:
+        - { in: path, name: sourceID, required: true, schema: { $ref: '#/components/schemas/ULID' } }
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/SnapshotRequest' } } }
+      responses:
+        '201': { description: "result=revision_created (revision_result: head_advanced | branch_created)", content: { application/json: { schema: { $ref: '#/components/schemas/IngestResult' } } } }
+        '200': { description: "result=unchanged | observed_only (no write grant or read_only)", content: { application/json: { schema: { $ref: '#/components/schemas/IngestResult' } } } }
+        '409': { description: "stale_observation | observation_token_reused | location_in_use", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '422': { description: "snapshot_unparseable: preserved verbatim as an observation, never merged (details.observation_id)", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /sources/{sourceID}/observations:
+    get:
+      operationId: listObservations
+      parameters:
+        - { in: path, name: sourceID, required: true, schema: { $ref: '#/components/schemas/ULID' } }
+        - { in: query, name: limit, schema: { type: integer, minimum: 1, maximum: 200 } }
+        - { in: query, name: cursor, schema: { type: string } }
+      responses: { '200': { description: Append-only observation log by ascending ID }, '404': { $ref: '#/components/responses/Error' } }
+  /conflicts/{conflictID}/resolutions:
+    post:
+      operationId: resolveConflict
+      summary: >
+        action=merged requires resolution_revision_id of an existing revision that descends from BOTH the candidate and
+        competing revisions. action=dismissed explicitly accepts the divergence. Neither changes content.
+      parameters: [{ in: path, name: conflictID, required: true, schema: { $ref: '#/components/schemas/ULID' } }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, additionalProperties: false, required: [action], properties: { action: { type: string, enum: [merged, dismissed] }, resolution_revision_id: { type: string }, message: { type: string } } } } }
+      responses:
+        '200': { description: Conflict closed }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { description: conflict_not_open, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '422': { description: conflict_resolution_invalid, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /v1/destinations:
+    post:
+      summary: Register a publication destination (adapter kind + account). config_ref is a secret-manager reference, never a credential.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, additionalProperties: false, required: [kind, account_id], properties: { kind: { type: string, example: owned_blog, description: 'owned_blog or devto (devto requires config_ref env:NAME)' }, account_id: { type: string }, config_ref: { type: string } } } } }
+      responses:
+        '201': { description: Registered }
+        '409': { description: destination_exists, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '422': { description: destination_kind_unsupported, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+    get:
+      summary: List destinations of the workspace
+      responses:
+        '200': { description: OK }
+  /v1/assets/{assetID}/publications:
+    parameters: [ { $ref: '#/components/parameters/AssetID' } ]
+    post:
+      summary: Bind the asset to a destination (one publication per asset/destination)
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, additionalProperties: false, required: [destination_id], properties: { destination_id: { type: string } } } } }
+      responses:
+        '201': { description: Created, status not_published }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { description: publication_exists, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+    get:
+      summary: List the asset's publications
+      responses:
+        '200': { description: OK }
+  /v1/publications/{publicationID}:
+    parameters: [ { in: path, name: publicationID, required: true, schema: { $ref: '#/components/schemas/ULID' } } ]
+    get:
+      summary: Publication state. delivered_revision_id advances only after read-after-write verification.
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Error' }
+  /v1/publications/{publicationID}/operations:
+    parameters: [ { in: path, name: publicationID, required: true, schema: { $ref: '#/components/schemas/ULID' } } ]
+    post:
+      summary: Enqueue create/update/delete/reconcile. Asynchronous (202); a worker executes it.
+      parameters: [ { $ref: '#/components/parameters/IdempotencyKey' } ]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, additionalProperties: false, required: [type], properties: { type: { type: string, enum: [create, update, delete, reconcile] }, desired_revision_id: { type: string, description: required for create/update; never inferred from head }, overwrite_remote: { type: boolean, description: update only; ignore remote drift } } } } }
+      responses:
+        '202': { description: Queued, or replay of the same key (Idempotent-Replayed header) }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { description: operation_in_progress (details.operation_id) / publication_state_invalid, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '422': { description: idempotency_key_reused / destination_capability_unsupported / validation_failed, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /v1/operations/{operationID}:
+    parameters: [ { in: path, name: operationID, required: true, schema: { $ref: '#/components/schemas/ULID' } } ]
+    get:
+      summary: Operation status (queued, running, retry_wait, needs_reconciliation, succeeded, failed_terminal, cancelled)
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Error' }
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer }
+  parameters:
+    IdempotencyKey: { in: header, name: Idempotency-Key, required: true, schema: { type: string, minLength: 8, maxLength: 128 } }
+    AssetID: { in: path, name: assetID, required: true, schema: { $ref: '#/components/schemas/ULID' } }
+  responses:
+    Error: { description: Error envelope, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  schemas:
+    ULID: { type: string, pattern: '^[0-9A-HJKMNP-TV-Z]{26}$' }
+    Error:
+      type: object
+      required: [error, request_id]
+      properties:
+        error: { type: object, required: [code, message], properties: { code: { type: string }, message: { type: string }, details: { type: object } } }
+        request_id: { type: string }
+    CreateAssetRequest:
+      type: object
+      additionalProperties: false
+      required: [content_type, title, document]
+      properties:
+        content_type: { type: string, pattern: '^[a-z][a-z0-9_]{0,63}$' }
+        title: { type: string, minLength: 1, maxLength: 300 }
+        slug: { type: [string, 'null'], pattern: '^[a-z0-9]+(-[a-z0-9]+)*$' }
+        initial_source:
+          type: [object, 'null']
+          additionalProperties: false
+          properties:
+            format: { type: string, enum: [markdown, native] }
+            raw: { type: string }
+            frontmatter: { type: object }
+            source_metadata: { type: object }
+        document: { $ref: '#/components/schemas/CanonicalDocument' }
+        message: { type: string, maxLength: 1000 }
+    CanonicalDocument:
+      type: object
+      additionalProperties: false
+      required: [schema_version, metadata, blocks]
+      properties:
+        schema_version: { type: integer, enum: [1] }
+        metadata:
+          type: object
+          additionalProperties: false
+          properties:
+            title: { type: string }
+            description: { type: string }
+            slug: { type: string }
+            locale: { type: string }
+            tags: { type: array, items: { type: string } }
+        blocks: { type: array, items: { $ref: '#/components/schemas/Block' } }
+        extensions:
+          type: array
+          items:
+            type: object
+            required: [namespace, payload]
+            properties: { namespace: { type: string }, media_type: { type: string }, payload: {} }
+    Block:
+      type: object
+      additionalProperties: false
+      required: [id, type]
+      properties:
+        id: { type: string }
+        type: { type: string }
+        text: { type: string }
+        attributes: { type: [object, 'null'] }
+        children: { type: array, items: { $ref: '#/components/schemas/Block' } }
+    Asset:
+      type: object
+      properties:
+        id: { $ref: '#/components/schemas/ULID' }
+        workspace_id: { $ref: '#/components/schemas/ULID' }
+        content_type: { type: string }
+        title: { type: string }
+        slug: { type: [string, 'null'] }
+        status: { type: string, enum: [draft, active, archived, deleted] }
+        head_revision_id: { type: [string, 'null'] }
+        version: { type: integer }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    Revision:
+      type: object
+      properties:
+        id: { $ref: '#/components/schemas/ULID' }
+        asset_id: { $ref: '#/components/schemas/ULID' }
+        sequence: { type: integer }
+        parents: { type: array, items: { $ref: '#/components/schemas/ULID' } }
+        schema_version: { type: integer }
+        canonicalization_version: { type: integer }
+        content_hash: { type: string }
+        source_hash: { type: [string, 'null'] }
+        created_by: { type: object, properties: { type: { type: string }, id: { type: string } } }
+        message: { type: string }
+        created_at: { type: string, format: date-time }
+        document: { $ref: '#/components/schemas/CanonicalDocument' }
+        original: { type: object }
+    CreateAssetResponse:
+      type: object
+      properties:
+        asset: { $ref: '#/components/schemas/Asset' }
+        revision: { $ref: '#/components/schemas/Revision' }
+        result: { type: string, enum: [head_advanced] }
+        request_id: { type: string }
+    ProposeRevisionRequest:
+      type: object
+      additionalProperties: false
+      required: [base_revision_id, allow_branch, document]
+      properties:
+        base_revision_id: { $ref: '#/components/schemas/ULID' }
+        allow_branch: { type: boolean }
+        source_id: { type: [string, 'null'] }
+        message: { type: string, maxLength: 1000 }
+        original: { type: [object, 'null'] }
+        document: { $ref: '#/components/schemas/CanonicalDocument' }
+    MergeRequest:
+      type: object
+      additionalProperties: false
+      required: [parent_revision_ids, expected_head_revision_id, document]
+      properties:
+        parent_revision_ids: { type: array, minItems: 2, items: { $ref: '#/components/schemas/ULID' } }
+        expected_head_revision_id: { $ref: '#/components/schemas/ULID' }
+        message: { type: string, maxLength: 1000 }
+        original: { type: [object, 'null'] }
+        document: { $ref: '#/components/schemas/CanonicalDocument' }
+    RegisterSourceRequest:
+      type: object
+      additionalProperties: false
+      required: [kind, provider, external_account, external_id]
+      properties:
+        kind: { type: string, enum: [git, native, cms] }
+        provider: { type: string }
+        external_account: { type: string }
+        external_id: { type: string }
+        location: { type: string }
+        authority: { type: string, enum: [shared, read_only], default: shared }
+        write_enabled: { type: boolean, default: false }
+    RevisionResult:
+      type: object
+      properties:
+        asset: { $ref: '#/components/schemas/Asset' }
+        revision: { $ref: '#/components/schemas/Revision' }
+        result: { type: string, enum: [head_advanced, branch_created, merged] }
+        conflict: { type: [object, 'null'] }
+        request_id: { type: string }
+    SnapshotRequest:
+      type: object
+      additionalProperties: false
+      required: [observed_token, observed_at]
+      description: Exactly one of content (UTF-8) or content_base64.
+      properties:
+        observed_token: { type: string, maxLength: 256, description: "e.g. commit SHA; unique per source" }
+        observed_at: { type: string, format: date-time, description: "commit/fetch time reported by the source; orders observations" }
+        location: { type: string, description: "repository-relative path; a change is recorded as a rename" }
+        content: { type: string }
+        content_base64: { type: string }
+    ImportRequest:
+      allOf:
+        - { $ref: '#/components/schemas/SnapshotRequest' }
+        - type: object
+          required: [provider, external_account, external_id, location]
+          properties:
+            provider: { type: string }
+            external_account: { type: string, description: "e.g. owner/repo" }
+            external_id: { type: string, description: "client-stable tracking key; identity is never derived from the path" }
+            location: { type: string }
+            title: { type: string }
+            content_type: { type: string, default: article }
+            authority: { type: string, enum: [shared, read_only], default: shared }
+            write_enabled: { type: boolean, default: false }
+            replaces_source_id: { type: string }
+            force_new: { type: boolean }
+    IngestResult:
+      type: object
+      properties:
+        source: { type: object }
+        asset: { $ref: '#/components/schemas/Asset' }
+        observation: { type: object }
+        result: { type: string, enum: [imported, revision_created, unchanged, observed_only] }
+        revision_result: { type: string, enum: [head_advanced, branch_created] }
+        revision: { type: [object, 'null'] }
+        conflict: { type: [object, 'null'] }
+        renamed_from: { type: [string, 'null'] }
+        warnings: { type: array, items: { type: object, properties: { block_id: { type: string }, kind: { type: string }, detail: { type: string } } } }
+        request_id: { type: string }

@@ -1,0 +1,240 @@
+# Decisions, deviations and open ambiguities (M0 + M1)
+
+Locked decisions (ULID identity, hybrid source+AST, shared authority, immutable DAG revisions, workspace scoping,
+no last-write-wins) are **unchanged**. Everything below is either an implementation choice within the spec, a
+small deviation, or an ambiguity needing a ruling. Items marked **[review]** were put to the owner.
+
+**Review outcome (2026-12-16): all defaults accepted as written** — including the static-token auth stub (item 7, to be replaced before shared deployment), canonicalisation v1 limits (item 9) and UTF-8-string raw source (item 11).
+
+## Deviations from the spec text
+
+1. **Migration numbering.** Kept the spec's names (`000001_core`, `000005_audit_idempotency`) and added
+   `000006_immutability_and_roles`. `000002–000004` are reserved for M2–M4. The migrator tracks applied versions as
+   a *set*, so adding a lower-numbered file later still applies. No `.down.sql` files (spec says append-only).
+2. **Extra constraints in `000001`.** `content_revision_parents` gains `FOREIGN KEY (workspace_id, asset_id)` so a
+   parent edge cannot cross tenants; all ULID primary keys of M1 tables get a `CHECK` rejecting lowercase/padded/
+   overflowing values (spec flags the `CHAR(26)` padding risk).
+3. **`Tx` lives in `internal/uow`**, not in the content package, so audit/idempotency/persistence ports can share it
+   without importing the domain.
+4. **Repository surface is the M1 subset plus the head-update primitives.** `IsAncestor`, `FindByContentHash`,
+   `ConflictRepository`, `SourceRepository` are not built (M2/M3). `GetForUpdate`/`UpdateHead` exist and are tested but
+   no M1 endpoint calls them. `ContentService` implements create/get/list only.
+5. **Package layout.** `transport/http/handlers/` flattened to `transport/http`. `cmd/worker` not created (nothing to run before M4).
+6. **Initial asset `version` is 1** (not incremented by the initial head set). Subsequent head advances increment it (M2).
+
+## Choices inside the spec
+
+7. **Auth is a stub [review].** Spec requires workspace/actor from authentication but defines no identity provider.
+   M1 ships `HCI_STATIC_TOKENS` (hashed, constant-time compare), logged as dev-only. Workspaces are provisioned by
+   `cmd/migrate create-workspace` using the owner role; the runtime role has `SELECT` only on `workspaces`.
+   A real IdP/JWT adapter must replace this before any shared deployment.
+8. **Idempotency protocol.** The record is claimed inside the same transaction as the effects
+   (`INSERT … ON CONFLICT DO NOTHING`); a concurrent duplicate blocks on the unique index until the first commit, then
+   replays. Failed/rolled-back requests do **not** consume the key (safe to retry). The stored response is a JSON
+   snapshot of the domain result, so replays return the *original* asset/revision (only `request_id` differs).
+   Request fingerprint = hash of {type, title, slug, format, source hash, canonicalised frontmatter/metadata,
+   content hash, message}; JSON whitespace/key-order differences replay, semantic differences return
+   `409 idempotency_key_reused`. TTL 24h, expiry handled lazily on next use (no sweeper yet).
+9. **Canonicalisation details (version 1)** — all deterministic, all pinned by a golden test:
+   sorted keys, no whitespace, no HTML escaping, **no Unicode normalisation**, tags and extensions are **ordered**
+   (order is significant), absent/null/empty attributes and children are equivalent, numbers normalised through
+   float64 (`1`, `1.0`, `1e0` hash equal). *Known limits:* integers beyond 2^53 lose precision; duplicate keys inside
+   attribute/payload JSON resolve last-wins before hashing. Any change requires a new `canonicalization_version`.
+10. **Strict request decoding.** Unknown JSON fields anywhere (including inside `document`) → `400 invalid_request`,
+    because ignoring them would silently drop author data (invariant 8). Hence a body `workspace_id` is rejected, not ignored.
+11. **Raw source over JSON is a UTF-8 string** (as in the spec example). The service/DB store arbitrary bytes, but the
+    API cannot carry non-UTF-8 sources; add a `raw_base64` field when Git ingestion needs it.
+12. **Title/slug independence.** Asset `title`/`slug` (mutable asset fields) are separate from `document.metadata.title/slug`
+    (revision content). Neither is derived from the other; the asset slug is validated `^[a-z0-9]+(-[a-z0-9]+)*$`.
+13. **Block IDs are required** and must be unique per document (the server never invents IDs, which would alter content).
+14. **Pagination** orders by per-asset `sequence` ascending; cursor encodes the last sequence (stable under inserts).
+    Lists return summaries without bodies; single-revision GET returns document + original.
+15. **Additional stable error codes** beyond the spec list: `validation_failed`, `invalid_request`, `invalid_id`,
+    `invalid_cursor`, `invalid_limit`, `idempotency_key_required`, `idempotency_key_invalid`, `unauthenticated`,
+    `slug_conflict`, `payload_too_large`, `not_found`. Validation → 422; malformed requests → 400.
+16. **Runtime role** `hci_runtime` (NOLOGIN, created by migration `000006`; the migration owner needs `CREATEROLE`,
+    or pre-create the role). Grants: revisions/parents/audit = `SELECT, INSERT`; assets = no `DELETE` (soft delete only);
+    idempotency = full DML (expiry). Defensive triggers also block `UPDATE/DELETE/TRUNCATE` on revisions and edges for
+    the *owner*; a superuser who drops the trigger is outside this threat model.
+17. **Tests use embedded PostgreSQL** (`fergusstrange/embedded-postgres`, test-only package `pgtest`) so no external
+    server is required; `TEST_DATABASE_URL` overrides it (CI does).
+
+## Known gaps / deferred (not silently dropped)
+
+- ETag is emitted; `If-Match`/`428` enforcement has no M1 mutation to guard (arrives with PATCH/merge in M2).
+- Revision proposal, branching, conflicts, merge, ancestry queries, sequence allocation under lock: **M2**. Today the
+  `UNIQUE(asset_id, sequence)` constraint is the only guard.
+- Raw payload encryption at rest, rate limiting: spec §13 items not yet implemented. Note the idempotency snapshot
+  duplicates the source payload (base64) in `response_body` for 24h — account for this when adding encryption.
+- Acyclicity of the DAG is not enforceable by FKs; in M1 only parentless initial revisions exist. Cycle protection
+  must be part of the M2 revision/merge transaction.
+- Performance numbers were only spot-checked (see report); no benchmark suite yet.
+
+---
+
+# M2 decisions (shared authority, branches, conflicts, merge)
+
+**Review outcome (2026-12-16): defaults accepted** — items 20 (no head re-pointing), 21 (`merge_excludes_head`) and 24 (no per-actor authorization yet; must be added with the real auth provider before multi-user use / M3 real-source writes).
+
+Items marked **[review]** need an owner ruling; they are not blocking.
+
+18. **Rejected stale proposals are kept.** With `allow_branch=false` and a stale base the revision is still written
+    as an immutable sibling and an open conflict is recorded; the API answers `409 revision_base_stale` with
+    `current_head_revision_id`, `candidate_revision_id`, `conflict_id`. This follows spec §4 step 7 (insert) before step 9
+    (persist conflict result) and means a refused edit is never lost. The 409 is stored and replayed under the idempotency key.
+19. **Conflict model.** `competing_revision_id` is the head at arrival time; one conflict per stale proposal. A proposal
+    built on a non-head sibling tip also conflicts with the head. Conflict identity columns are immutable (trigger);
+    only `open → resolved|dismissed` is allowed, never reversed, never deleted.
+20. **Head policy is explicit and minimal [review].** The head only moves when (a) a proposal's base equals the head, or
+    (b) an explicit merge is made against the expected head. Newest-arriving revision never wins. There is no "re-point
+    head to a branch" operation yet; the way to adopt a branch is to merge it.
+21. **Merge must descend from the expected head [review].** The spec requires ≥2 parents and `expected_head`, but a
+    merge of two *other* revisions would silently drop the head's lineage from the new head. Added `422 merge_excludes_head`
+    when the expected head is neither a parent nor an ancestor of a parent. Relax if you want "reset head" semantics.
+22. **Resolution = reference, not creation.** `POST /conflicts/{id}/resolutions` closes a conflict with `merged`
+    (existing revision that descends from **both** candidate and competing) or `dismissed` (explicit accept-divergence,
+    audited). Resolution never writes content. Merging does not auto-close conflicts; the client closes them
+    (keeps "who decided what" explicit). Resolution is not idempotency-keyed: the state transition is its own guard (`409 conflict_not_open`).
+23. **Missing preconditions → 428**: `base_revision_id` (proposals) and `expected_head_revision_id` (merges).
+    `allow_branch` is required (422). `If-Match` is not required because the base/expected-head is the stronger, explicit precondition.
+24. **Source write rules.** Registration defaults `write_enabled=false`; `read_only` + grant is rejected by API and by a DB `CHECK`.
+    Proposals with a `source_id` need `shared` authority (`422 source_read_only`) and a grant (`403 source_write_not_granted`);
+    a source bound to another asset reads as `404`. Proposals without `source_id` are treated as direct edits by the
+    authenticated actor. **There is no per-actor permission model yet [review]**: any authenticated actor in the workspace may
+    propose, merge, register sources and change grants. Needed before multi-user use (tied to replacing the auth stub).
+25. **Audit events added:** `revision.created` (with outcome/base/head_after), `conflict.detected`, `revision.merged`,
+    `conflict.resolved`, `conflict.dismissed`, `source.registered`, `source.authority_changed`,
+    `source.write_grant_changed`, `source.location_changed`. Metadata holds IDs/hashes only, never content.
+26. **Concurrency design.** Every head/sequence decision happens under `SELECT … FOR UPDATE` on the asset row; sequence =
+    `MAX+1` under that lock (still backed by `UNIQUE(asset_id, sequence)`). The idempotency key is claimed *before* the
+    asset lock so concurrent duplicates block on the key, concurrent distinct requests block on the asset. Source updates also
+    take the asset lock so a grant change orders cleanly against in-flight proposals.
+27. **Merge parents are a set.** Parent order is not stored (edges are `ORDER BY parent_id`), and the request fingerprint
+    sorts parents. If first-parent semantics are ever wanted, add an ordinal column in a new migration.
+28. **DAG integrity beyond FKs.** Migration `000008`: a parent edge may only be inserted in the same transaction that created
+    its revision (xmin check). With "parents must already exist", cycles are impossible by construction and committed
+    ancestry cannot be rewired — even by the owner role. `IsAncestor` uses a set-based recursive CTE (terminates on any graph).
+    Not done: a DB-level cap on parent count, and no `FindByContentHash` (nothing needs it yet).
+29. **API additions beyond the §10 table:** none besides `PATCH /sources/{id}`, which the table lists. `PATCH /assets/{id}`
+    (metadata) and `POST /sources/{id}/ingestions` remain out of scope (M3).
+
+## M2 known gaps
+
+- No per-actor authorization (item 24) and no rate limiting.
+- No endpoint to list branch tips / fetch ancestry directly; lineage is derivable from `parents` in revision lists.
+  `IsAncestor` is exercised by the service and tests only.
+- Conflict type is implicit ("diverged from head"); `unmergeable` status exists in the schema but nothing creates it until M3 ingestion.
+- Stale-head performance under very wide fan-out (thousands of siblings) not measured; `ListRevisions` is sequence-paged.
+
+---
+
+# M3 decisions (Git/Markdown ingestion)
+
+**Review outcome (2026-12-16): defaults accepted** — items 31 (renames never guessed), 34 (observed_at ordering, ties accepted), 36 (unparseable kept on the observation, no `unmergeable` conflict row).
+
+**[review]** = needs an owner ruling; none blocks M4.
+
+30. **The server never derives file identity from a path.** `external_id` is a client-stable tracking key (e.g. the
+    integration's own file id). Identity = (asset, source); the path is mutable `location`. A path change on a known source
+    is a **rename**: same asset, same source, audited `source.location_changed`, no revision.
+31. **Renames are not guessed [review].** The server is not a git client, so it cannot run `git diff -M`. An import of an
+    unknown `external_id` whose bytes equal another tracked file's last-observed bytes returns `409 identity_ambiguous` with
+    candidates; the caller resolves with `replaces_source_id` (same file) or `force_new` (new file). Similarity (fuzzy)
+    matching is deliberately not implemented: spec §17.3 says uncertain matches need user resolution, and exact-hash is the
+    only signal that is cheap to explain. A renamed *and* edited file whose id the client cannot supply is therefore treated as new.
+32. **Ingestion is a proposal through the M2 write path.** Changed content is proposed with `allow_branch=true` against the
+    source's `last_synced_revision_id` (the revision that source last matched), never the head. If the platform edited meanwhile,
+    the result is a sibling + open conflict; the head never moves onto a diverged line. After any ingestion the source is synced
+    to its own newest revision, so consecutive commits chain linearly.
+33. **Authority applies to ingestion.** A source that is `read_only` or has no write grant is **observed only**
+    (`observed_only`, no revision). The hash cursor deliberately does not advance in that case, so granting write later still
+    imports the pending change. Renames are metadata and are always recorded.
+34. **Observation cursor & ordering [review].** One observation per `(source, observed_token)` (unique index). Order is by the
+    caller-reported `observed_at` (commit/fetch time), because git SHAs are not ordered. An observation older than the source's
+    latest is recorded as `stale` and changes nothing. Equal timestamps are accepted (ties are not detected); callers that need
+    strict ordering should send a monotonic time. All cursor/head decisions run under the asset row lock, so concurrent
+    ingestions serialise (tested with 8 racing observations).
+35. **Idempotency is two-layered.** `Idempotency-Key` (replays the stored response) and the natural `(source, token)` key
+    (a retry that lost its key returns the original observation/revision). Same token with different bytes → `409 observation_token_reused`.
+36. **Unparseable snapshots (spec §3.5).** For a known source the raw bytes are stored verbatim in `source_observations.payload`
+    (`parse_status=unparseable`, append-only), the response is `422 snapshot_unparseable` with `observation_id`, the token/time
+    cursor advances but the content-hash cursor does not, and no revision/conflict is created. **Deviation:** the spec's
+    `unmergeable` *conflict* is not created, because a conflict row requires a candidate revision and an unparseable snapshot has
+    none; the unmergeable state lives on the observation. For an unknown file there is nothing to attach it to, so the import is refused and nothing is stored.
+37. **Parser scope (conservative CommonMark subset).** ATX headings, paragraphs, fenced code, flat lists, blockquotes,
+    thematic breaks; inline markup stays verbatim in block text. HTML blocks, tables and `{% %}`/`{{ }}`/`:::`/`[[` embeds
+    become `unsupported` blocks holding the verbatim source, plus a returned/stored warning (acceptance C: preserved *and* flagged).
+    Nested lists are kept as verbatim item text with a `nested_list` warning. The raw file is also kept byte-for-byte in `original_raw`.
+    Block IDs are positional (`b1`, `b1.1`); block identity across edits is not tracked in M3. YAML frontmatter is parsed with
+    `yaml.v3`; modelled keys (title, description, slug, locale, tags) feed metadata, everything else stays only in
+    `original_frontmatter`. Wrong-typed values are flagged, not coerced. Parser version is recorded per observation (`parser_version=1`).
+38. **Security bound found by fuzzing/measurement.** `yaml.v3` reports duplicate keys in quadratic time (20 000 duplicate lines ≈ 30 s),
+    so frontmatter is capped at 1000 lines (≈0.1 s worst case) as well as 256 KiB. A fuzz-found panic (`---` alone) is pinned as a regression corpus file.
+39. **Title.** frontmatter `title` → first H1 → file name stem; the fallback is applied identically on import and on later ingestion
+    so the same file always yields the same canonical document.
+40. **Gaps.** No `unmergeable` conflict rows (36); `POST /imports` first-import race on the same `external_id` with *different*
+    Idempotency-Keys returns `409 source_already_bound` for the loser (retrying ingests normally); no repository-level object
+    (a "repository" is `provider` + `external_account`); no webhook/poller — the caller pushes snapshots; per-actor authorization still missing (item 24).
+
+## M4 — Publication, owned blog, outbox, reconciliation
+
+41. **Operations table is the work queue; outbox is the event log.** Workers claim `publication_operations` directly
+    (`FOR UPDATE SKIP LOCKED`, lease owner/expiry, `attempt_count` as fencing token). `outbox_events` records state changes
+    (enqueued, delivered, out_of_sync, failed…) transactionally with them, delivered at-least-once via `DrainOutbox`. Not a second queue.
+42. **One active operation per publication** (partial unique index + publication row lock). A second enqueue returns
+    `409 operation_in_progress` naming the active operation. **Idempotency key is stored on the operation and kept permanently**
+    (not the 24h table): same key+same request → same operation (`Idempotent-Replayed`); same key+different request → `idempotency_key_reused`.
+43. **Any revision of the asset may be published** (not only head); `desired_revision_id` is mandatory for create/update and never inferred.
+    *Needs review:* whether publishing a non-head or conflicted-branch revision should require a flag.
+44. **delivered_revision_id advances only after read-after-write verification**: adapter `Get` must return a content hash equal to the
+    revision's `content_hash` (owned blog recomputes it from the stored document and also checks the stored HTML equals the render).
+    Mismatch → `failed_terminal verification_failed`, publication `out_of_sync`, delivered revision unchanged.
+45. **Failure classes drive state.** retryable/rate_limited → `retry_wait` (exp. backoff w/ jitter, capped; `Retry-After` honoured);
+    auth → `retry_wait` with long pause (`credentials_expired`) — *not* terminal so credential rotation self-heals;
+    ambiguous or **unclassified** → `needs_reconciliation` + publication `unknown`; terminal/unsupported → `failed_terminal`;
+    over `MaxAttempts` → `failed_terminal` (`max_attempts_exceeded` / `reconciliation_exhausted`, publication `unknown` = manual recovery).
+46. **Reconcile before resend.** After an ambiguous failure or an expired lease the worker asks the remote first: lookup by operation
+    reference (`idempotency_reference` capability). Found → verify, no resend. Not found → create is resent only if the adapter can
+    answer reference lookups; otherwise `reconciliation_unsupported` (manual recovery) because a resend might duplicate.
+    Update resends only if the remote still carries the baseline version token; else `remote_changed`. Delete treats "gone" as success.
+47. **Remote edits are detected, not ingested.** `reconcile` operation compares remote hash/token with the delivered revision →
+    `published` + `last_verified_at`, or `out_of_sync` with `last_observation` and an `publication.out_of_sync` event. Remote content is
+    not turned into revisions (no reverse sync in M4). `update` is refused with `remote_changed` unless `overwrite_remote=true`.
+48. **Fencing.** Results are written with `WHERE status='running' AND lease_owner=$ AND attempt_count=$`; a worker that lost its lease
+    gets `ErrLeaseLost` and its result is discarded. Lease (2m) must exceed `CallTimeout` (30s).
+49. **Owned blog is a real adapter over its own tables** (`owned_blog_posts`, `owned_blog_applied_ops`), so the worker exercises the same
+    contract as an external destination. All text is HTML-escaped; unsupported blocks render escaped in `<pre class="unsupported">`.
+    No public read API/frontend in M4. Slug from asset slug (`p-<ulid>` fallback); live slug collision → terminal `slug_taken`.
+50. **Migration numbering:** publication tables are `000011`, owned blog `000012` (the spec's reserved `000004` slot depends on
+    `forbid_history_mutation` created later). Runtime role: INSERT/UPDATE on operations/publications, no DELETE anywhere; operation
+    identity columns immutable and final states frozen by trigger; outbox only `processed_at/attempts/available_at` updatable.
+51. **Gaps.** No operation cancel endpoint; no per-destination rate limiting; no per-actor authorization (item 24); one destination
+    kind; secrets are references only (`config_ref`), nothing resolves them yet; operation history list endpoint not provided.
+
+**Review (2026-12-16):** M4 reviewed; defaults accepted for items 43, 45, 46, 47 and 50.
+
+## M5 — DEV.to experiment
+
+52. **Adapter `Fingerprint`.** DEV stores a Markdown rendering, not the canonical document, so each adapter states the hash `Get`
+    must report for a request. Owned blog returns the revision's `content_hash`; DEV returns hash(normalised title, body).
+53. **Hidden marker for lookup.** DEV has no idempotency key, so every write appends `<!-- hci:op=ULID -->` to `body_markdown`.
+    Reconciliation finds earlier attempts by it (`GET /api/articles/me/all`). It is visible to the author in the editor; if the
+    author removes it *during* an ambiguous window a create could be resent (DEV's 5-minute same-title rule then refuses it).
+    *Needs review.*
+54. **Publishes live.** `create` sends `published: true`; no draft mode. `delete` = `published: false` (unpublish; DEV has no
+    delete). A draft counts as "not published": reconcile reports `remote_missing`. *Needs review.*
+55. **Tags are not verified.** Lowercased, alphanumeric, max 4 (extras dropped silently). DEV aliases/moderators may rewrite
+    them, so they are outside the content hash but inside the version token (later tag edits show as drift). *Needs review.*
+56. **No canonical_url sent.** Cross-posts do not point back to the owned blog. *Needs review* (SEO).
+57. **Weak concurrency.** No conditional write: update compares the token by reading first; a remote edit between read and write
+    is overwritten. Capability `optimistic_concurrency=false`.
+58. **Ambiguity rules.** Writes: transport errors after connect, 5xx, unreadable 2xx, missing id, "same title in last five
+    minutes" → ambiguous, and reconciliation waits 60s. Dial failure → retry. 429 → `Retry-After`. 401/403 → auth pause.
+    Other 4xx → terminal. Writes are spaced 1.1s per key (per process).
+59. **Secrets.** `config_ref` = `env:NAME` → `HCI_SECRET_<workspace>_<NAME>`. The prefix and workspace segment stop an API client
+    from naming arbitrary process variables or another tenant's secret. Redirects are not followed (would forward `api-key`).
+    A secret-manager backend can replace `secrets.Env` later.
+60. **Rendering is lossy** where DEV differs: leading H1 equal to the title is dropped; Liquid tags (`{% %}`) are interpreted by
+    DEV; a change to the renderer would make `reconcile` report drift for old publications until republished.
+
+**Review (2026-12-16):** M5 reviewed; defaults accepted for items 53, 54, 55 and 56.
