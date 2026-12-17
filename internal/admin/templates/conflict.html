@@ -1,4 +1,4 @@
-{{define "body"}}{{$p := .}}{{with .Conflict}}<div class="wrap">
+{{define "body"}}{{$p := .}}{{with .Conflict}}<div class="wrap page">
 <h1 class="heading">{{if .Title}}{{.Title}}{{else}}Conflict{{end}}</h1>
 <p class="lede">Lines marked minus are only in the latest version. Lines marked plus are only in the other one. <a href="/posts/{{.Asset}}">Open the post</a></p>
 {{if .Diff}}<pre class="diff">{{range .Diff}}<span class="{{if eq .Mark "+"}}add{{else if eq .Mark "-"}}del{{else}}same{{end}}">{{if .Mark}}{{.Mark}}{{else}} {{end}} {{.Text}}

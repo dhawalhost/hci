@@ -61,6 +61,24 @@ func (r AssetRepo) Get(ctx context.Context, ws, id identity.ID) (content.Asset, 
 	return a, err
 }
 
+func (r AssetRepo) List(ctx context.Context, ws identity.ID, limit int) ([]content.Asset, error) {
+	rows, err := r.DB.read(ctx).Query(ctx, `SELECT `+assetCols+` FROM content_assets
+		WHERE workspace_id=$1 AND deleted_at IS NULL ORDER BY updated_at DESC, id DESC LIMIT $2`, ws.String(), limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []content.Asset
+	for rows.Next() {
+		a, err := scanAsset(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, a)
+	}
+	return out, rows.Err()
+}
+
 func (r AssetRepo) GetForUpdate(ctx context.Context, tx uow.Tx, ws, id identity.ID) (content.Asset, error) {
 	t, err := unwrap(tx)
 	if err != nil {

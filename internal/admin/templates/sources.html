@@ -1,4 +1,4 @@
-{{define "body"}}{{$p := .}}{{with .Sources}}<div class="wrap">
+{{define "body"}}{{$p := .}}{{with .Sources}}<div class="wrap page">
 <h1 class="heading">Sources</h1>
 <p class="lede">Files and systems your posts come from.{{if .Post}} Showing one post. <a href="/sources">Show all</a>{{end}}</p>
 {{if .Items}}<ul class="cards">{{range .Items}}<li>

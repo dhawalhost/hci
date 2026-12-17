@@ -2,23 +2,24 @@
 <form id="write" method="post" action="{{.Action}}">
   <input type="hidden" name="csrf" value="{{$p.CSRF}}"><input type="hidden" name="base" value="{{.Base}}"><input type="hidden" name="nonce" value="{{.Nonce}}">
 </form>
-<div class="actionbar h{{if .ID}}{{hue .Form.Slug}}{{else}}0{{end}}">
+<div class="actionbar">
   <div class="wrap">
-    <span id="status" class="status" role="status">{{if .ID}}Editing{{else}}New draft{{end}}</span>
+    <a class="back" href="/">← Posts</a>
+    <span id="status" class="status" role="status">{{if .History}}Version {{(index .History 0).Sequence}}{{else}}New draft{{end}}</span>
     <button form="write" class="pill quiet" name="do" value="preview" formaction="{{.Action}}#preview">Preview</button>
     <button form="write" class="pill" name="do" value="save">Save</button>
     {{if and .ID .Targets}}<button form="publish" class="pill hot" name="do" value="publish">Publish</button>{{end}}
   </div>
 </div>
-<div class="wrap desk h{{if .ID}}{{hue .Form.Slug}}{{else}}0{{end}}">
+<div class="wrap desk">
   <div class="writing">
     {{if .Restored}}<p class="notice">This is the text of version {{.Restored}}. Save to make it the latest.</p>{{end}}
     <div id="coverbox" class="coverbox">{{if .Form.Cover}}<img src="{{.Form.Cover}}" alt="Cover picture">{{end}}</div>
     <input form="write" type="hidden" id="cover" name="cover" value="{{.Form.Cover}}">
     <label class="visually-hidden" for="title">Title</label>
-    <input form="write" class="title" id="title" name="title" value="{{.Form.Title}}" placeholder="Title" required maxlength="300" autocomplete="off">
+    <textarea form="write" class="title" id="title" name="title" rows="1" placeholder="Title" required maxlength="300" autocomplete="off">{{.Form.Title}}</textarea>
     <label class="visually-hidden" for="description">Summary</label>
-    <input form="write" class="standfirst" id="description" name="description" value="{{.Form.Description}}" placeholder="One line that makes people want to read it" autocomplete="off">
+    <textarea form="write" class="standfirst" id="description" name="description" rows="1" placeholder="One line that makes people want to read it" autocomplete="off">{{.Form.Description}}</textarea>
     <div class="details">
       <label>Topics <input form="write" name="tags" value="{{.Form.Tags}}" placeholder="go, notes" autocomplete="off"></label>
       <label>Address <input form="write" id="slug" name="slug" value="{{.Form.Slug}}" pattern="[a-z0-9]+(-[a-z0-9]+)*" placeholder="made from the title" autocomplete="off" {{if .ID}}readonly{{end}}></label>
@@ -29,7 +30,7 @@
 {{.Form.Body}}</textarea>
   </div>
   <aside id="publishing">
-    {{if .ID}}<h2>Publishing</h2>
+    {{if .ID}}<div class="margin"><h2>Publishing</h2>
     <p class="hint">Publishes the last saved version to every ticked place.</p>
     <form id="publish" method="post" action="{{.Action}}/publish">
       <input type="hidden" name="csrf" value="{{$p.CSRF}}"><input type="hidden" name="base" value="{{.Base}}"><input type="hidden" name="nonce" value="{{.Nonce}}">
@@ -40,26 +41,34 @@
         {{if and .Devto (or (not .Exists) .Draft)}}<label class="check"><input type="checkbox" name="draft" value="1" checked> Keep as draft on DEV.to (untick to make it public)</label>{{end}}
         {{if .Exists}}<button class="pill danger" form="down-{{.ID}}">Take down</button>{{end}}
       </div>{{end}}
-      {{if .Targets}}<button class="pill big" name="do" value="publish">Publish</button>{{end}}
     </form>
     {{range .Targets}}{{if .Exists}}<form id="down-{{.ID}}" method="post" action="{{$p.Editor.Action}}/takedown">
       <input type="hidden" name="csrf" value="{{$p.CSRF}}"><input type="hidden" name="base" value="{{$p.Editor.Base}}"><input type="hidden" name="nonce" value="{{$p.Editor.Nonce}}"><input type="hidden" name="destination" value="{{.ID}}">
     </form>{{end}}{{end}}
     <p class="hint"><a href="/connections">Connect another place</a></p>
-    <p><a href="/sources?post={{.ID}}">Sources of this post</a></p>
-    <h2>History</h2>
-    <ol class="history">{{range .History}}<li><a href="{{$p.Editor.Action}}?rev={{.ID}}">Version {{.Sequence}}</a> <span>{{date .CreatedAt}}</span></li>{{end}}</ol>
-    {{else}}<p class="hint">Save the post first. Then you can publish it.</p>{{end}}
+    <p class="hint"><a href="/sources?post={{.ID}}">Sources of this post</a></p></div>
+    {{with .Mail}}<div class="margin"><h2>Email</h2>
+    {{if .Issue}}<p class="hint">Emailed: {{.Issue.Sent}} sent, {{.Issue.Waiting}} waiting, {{.Issue.Failed}} not delivered.</p>
+    {{else if not .Post}}<p class="hint">Publish to your blog first. Then you can email it.</p>
+    {{else if not .Active}}<p class="hint">Nobody has confirmed a subscription yet.</p>
+    {{else}}<form method="post" action="{{$p.Editor.Action}}/email">
+      <input type="hidden" name="csrf" value="{{$p.CSRF}}">
+      <label class="check"><input type="checkbox" name="sure" value="1" required> Email cannot be taken back</label>
+      <p><button class="pill">Email {{.Active}} subscriber{{if gt .Active 1}}s{{end}}</button></p>
+    </form>{{end}}</div>{{end}}
+    <div class="margin"><h2>History</h2>
+    <ol class="history">{{range .History}}<li><a href="{{$p.Editor.Action}}?rev={{.ID}}">Version {{.Sequence}}</a> <span>{{date .CreatedAt}}</span></li>{{end}}</ol></div>
+    {{else}}<div class="margin"><p class="hint">Save the post first. Then you can publish it.</p></div>{{end}}
   </aside>
 </div>
 {{if .Preview}}<section class="preview" id="preview" aria-label="Preview">
-  <p class="wrap previewing">Preview: this is how readers will see it.</p>
+  <p class="column previewing">Preview: this is how readers will see it.</p>
   <article>
-    <header class="post h{{hue .Form.Slug}}">
-      <div class="wrap"><h1>{{.Form.Title}}</h1>{{with .Form.Description}}<p class="standfirst">{{.}}</p>{{end}}</div>
-      {{if .Form.Cover}}<figure class="cover wrap"><img src="{{.Form.Cover}}" alt=""></figure>{{else}}<div class="band">{{art (or .Form.Slug "new-post")}}</div>{{end}}
+    <header class="post">
+      <div class="column"><h1>{{.Form.Title}}</h1>{{with .Form.Description}}<p class="standfirst">{{.}}</p>{{end}}</div>
+      {{if .Form.Cover}}<figure class="cover"><img src="{{.Form.Cover}}" alt=""></figure>{{end}}
     </header>
-    <div class="wrap narrow">{{range .Warnings}}<p class="notice">{{.}}</p>{{end}}
+    <div class="column">{{range .Warnings}}<p class="notice">{{.}}</p>{{end}}
     <div class="prose">{{.Preview}}</div></div>
   </article>
 </section>{{end}}

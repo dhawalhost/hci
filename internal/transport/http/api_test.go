@@ -47,7 +47,7 @@ func setup(t *testing.T, maxBody int64) *api {
 	db.Workspace(t, wsA, "A")
 	db.Workspace(t, wsB, "B")
 	ids := identity.NewGenerator(time.Now, rand.New(rand.NewSource(5)))
-	authn, err := auth.ParseStaticTokens(fmt.Sprintf("%s=%s:alice,%s=%s:bob:agent", tokA, wsA, tokB, wsB))
+	authn, err := auth.ParseStaticTokens(fmt.Sprintf("%s=%s:alice,%s=%s:bob:service", tokA, wsA, tokB, wsB))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -283,7 +283,7 @@ func TestTenantIsolationOverHTTP(t *testing.T) {
 	}
 	// Actor type derived from credentials.
 	gb := a.do("GET", "/v1/assets/"+m(rb.Body["asset"])["id"].(string)+"/revisions/"+m(rb.Body["revision"])["id"].(string), tokB, "", nil)
-	if m(m(gb.Body["revision"])["created_by"])["type"] != "agent" {
+	if m(m(gb.Body["revision"])["created_by"])["type"] != "service" {
 		t.Fatalf("actor: %s", gb.Raw)
 	}
 }

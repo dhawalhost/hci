@@ -13,6 +13,7 @@ import (
 	"github.com/dhawalhost/hci/internal/app"
 	"github.com/dhawalhost/hci/internal/config"
 	"github.com/dhawalhost/hci/internal/identity"
+	"github.com/dhawalhost/hci/internal/newsletter"
 	"github.com/dhawalhost/hci/internal/persistence/postgres"
 	"github.com/dhawalhost/hci/internal/platform/logging"
 	"github.com/dhawalhost/hci/internal/publishing"
@@ -55,6 +56,20 @@ func run() error {
 	w := app.NewPublishingWorker(db, ids, time.Now, app.WithDevTo(app.NewAdapters(db, ids, time.Now, cfg.BlogBaseURL), cfg.DevToBaseURL, sec),
 		fmt.Sprintf("%s-%d", host, os.Getpid()))
 	w.Log = log
+	smtp, mailOn, err := newsletter.SMTPFromEnv(os.Getenv)
+	if err != nil {
+		return err
+	}
+	if mailOn {
+		title := os.Getenv("HCI_BLOG_TITLE")
+		if title == "" {
+			title = "Blog"
+		}
+		sender := &newsletter.Sender{Pool: db.Pool, Mail: smtp, BlogBaseURL: cfg.BlogBaseURL, Title: title, Log: log}
+		done := make(chan struct{})
+		go func() { defer close(done); sender.Run(ctx, 5*time.Second) }()
+		defer func() { <-done }()
+	}
 	log.Info("worker started", "owner", w.Owner, "poll", cfg.WorkerPoll.String())
 	// The default sink only logs identifiers: events never carry article bodies.
 	w.Run(ctx, cfg.WorkerPoll, func(_ context.Context, e publishing.OutboxEvent) error {

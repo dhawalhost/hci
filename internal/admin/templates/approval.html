@@ -1,0 +1,21 @@
+{{define "body"}}{{$p := .}}{{with .Approval}}<div class="wrap page narrow">
+<h1 class="heading">{{.Title}}</h1>
+<p class="lede">{{.By}} asks to publish version {{.Sequence}} to {{.Destination}}. {{if not .Pending}}<span class="state s-{{.Status}}">{{.Status}}</span> {{end}}<a href="/posts/{{.Asset}}">Open the post</a></p>
+{{if .Stale}}<p class="problem">The post changed after this request, so it cannot be approved.</p>{{end}}
+{{range .Warnings}}<p class="problem">{{.}}</p>{{end}}
+{{if .Note}}<h2>The assistant's review</h2><p>Written by the assistant, not checked.</p><p class="note">{{.Note}}</p>{{end}}
+<dl>
+  <dt>Address</dt><dd>{{.Form.Slug}}</dd>
+  {{with .Form.Description}}<dt>Description</dt><dd>{{.}}</dd>{{end}}
+  {{with .Form.Tags}}<dt>Tags</dt><dd>{{.}}</dd>{{end}}
+  {{if .Form.Cover}}<dt>Cover</dt><dd>{{.Form.Cover}}</dd>{{end}}
+</dl>
+{{if .Pending}}<form method="post" action="/approvals/{{.ID}}" class="actions">
+  <input type="hidden" name="csrf" value="{{$p.CSRF}}">
+  {{if .Devto}}<label class="check"><input type="checkbox" name="draft" value="1" {{if .Draft}}checked{{end}}> Keep as draft on DEV.to (untick to make it public)</label>{{end}}
+  {{if not .Stale}}<button class="pill hot" name="do" value="approve">Approve and publish</button>{{end}}
+  <button class="pill quiet" name="do" value="reject">Reject</button>
+</form>{{end}}
+<hr>
+<article class="prose">{{.Preview}}</article>
+</div>{{end}}{{end}}

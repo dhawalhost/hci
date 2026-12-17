@@ -133,6 +133,13 @@ type Claimed struct {
 
 // Store is the persistence port. tx may be nil for plain reads.
 type Store interface {
+	CreateRequest(ctx context.Context, tx uow.Tx, r Request) error
+	// GetRequest locks the row when tx is not nil.
+	GetRequest(ctx context.Context, tx uow.Tx, ws, id identity.ID) (Request, error)
+	ListRequests(ctx context.Context, ws identity.ID, assetID identity.ID) ([]Request, error)
+	PendingRequest(ctx context.Context, tx uow.Tx, ws, assetID, destinationID identity.ID) (Request, bool, error)
+	UpdateRequest(ctx context.Context, tx uow.Tx, r Request) error
+
 	CreateDestination(ctx context.Context, tx uow.Tx, d Destination) error
 	GetDestination(ctx context.Context, tx uow.Tx, ws, id identity.ID) (Destination, error)
 	ListDestinations(ctx context.Context, ws identity.ID) ([]Destination, error)

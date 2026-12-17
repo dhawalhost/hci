@@ -1,0 +1,14 @@
+{{define "main"}}
+<div class="column">
+  <h1 class="heading">Search</h1>
+  <form class="field-row" method="get" action="/search" role="search">
+    <label class="visually-hidden" for="q">Search posts</label>
+    <input id="q" type="search" name="q" value="{{.Query}}" placeholder="Search posts" maxlength="100" autofocus>
+    <button>Search</button>
+  </form>
+  {{if .Query}}
+    <p class="found">{{if .Posts}}{{len .Posts}} {{if eq (len .Posts) 1}}post{{else}}posts{{end}} for “{{.Query}}”{{else}}Nothing matches “{{.Query}}”. Try fewer words.{{end}}</p>
+    <ol class="feed">{{range .Posts}}{{template "card" .}}{{end}}</ol>
+  {{end}}
+</div>
+{{end}}

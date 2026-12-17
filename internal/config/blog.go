@@ -19,6 +19,7 @@ type Blog struct {
 	Tagline       string
 	Author        string
 	About         string // Markdown
+	Newsletter    bool   // offer email sign-up; the worker needs SMTP settings
 	LogLevel      string
 	LogFormat     string
 }
@@ -35,6 +36,7 @@ func LoadBlog(getenv func(string) string) (Blog, error) {
 		Tagline:       getenv("HCI_BLOG_TAGLINE"),
 		Author:        getenv("HCI_BLOG_AUTHOR"),
 		About:         getenv("HCI_BLOG_ABOUT"),
+		Newsletter:    getenv("HCI_BLOG_NEWSLETTER") == "1",
 		LogLevel:      strings.ToLower(def(getenv("HCI_LOG_LEVEL"), "info")),
 		LogFormat:     def(getenv("HCI_LOG_FORMAT"), "json"),
 	}

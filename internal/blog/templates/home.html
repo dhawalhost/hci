@@ -1,31 +1,18 @@
 {{define "main"}}
+<div class="column">
 {{if .Posts}}
-{{if .Topic}}<div class="wrap"><h1 class="heading">Posts about {{.Topic}}</h1></div>{{else}}
-<h1 class="visually-hidden">Writing</h1>
-{{with index .Posts 0}}<article class="hero h{{hue .Slug}}">
-  <div class="wrap">
-    <div class="text">
-      <h2><a href="/posts/{{.Slug}}">{{.Title}}</a></h2>
-      {{with .Description}}<p class="summary">{{.}}</p>{{end}}
-      <p class="meta"><time datetime="{{iso .Published}}">{{date .Published}}</time><span>{{minutes .HTML}} min read</span></p>
-      <span class="button" aria-hidden="true">Read the latest post</span>
-    </div>
-    <div class="art">{{if .Cover}}<img src="{{.Cover}}" alt="">{{else}}{{art .Slug}}{{end}}</div>
-  </div>
-</article>{{end}}
-{{end}}
-<div class="wrap">
-  {{if not .Topic}}<section class="intro">
-    <p>{{if .Site.Tagline}}{{.Site.Tagline}}{{else}}{{.Site.Title}}{{end}}</p>
-    <a href="/about">About {{.Site.Author}}</a>
+  {{if .Topic}}<h1 class="heading">Posts about {{.Topic}}</h1>{{else}}<section class="masthead">
+    <h1>{{if .Site.Tagline}}{{.Site.Tagline}}{{else}}{{.Site.Title}}{{end}}</h1>
+    <p><a href="/about">About {{.Site.Author}}</a></p>
+    {{if .Site.Subscriptions}}{{template "signup" .}}{{end}}
   </section>{{end}}
   {{with .Topics}}<nav class="topics" aria-label="Topics">
-    <a href="/"{{if not $.Topic}} aria-current="page"{{end}}>Everything</a>
-    {{range .}}<a class="h{{hue .}}" href="{{topicPath .}}"{{if eq . $.Topic}} aria-current="page"{{end}}>{{.}}</a>{{end}}
+    <a href="/"{{if not $.Topic}} aria-current="page"{{end}}>Latest</a>
+    {{range .}}<a href="{{topicPath .}}"{{if eq . $.Topic}} aria-current="page"{{end}}>{{.}}</a>{{end}}
   </nav>{{end}}
-  <ul class="bento">
-  {{if .Topic}}{{range .Posts}}{{template "card" .}}{{end}}{{else}}{{range slice .Posts 1}}{{template "card" .}}{{end}}{{end}}
-  </ul>
+  <ol class="feed{{if not .Topic}} lead{{end}}">
+  {{range .Posts}}{{template "card" .}}{{end}}
+  </ol>
+{{else}}<h1 class="heading">No posts yet.</h1>{{end}}
 </div>
-{{else}}<div class="wrap"><h1 class="heading">No posts yet.</h1></div>{{end}}
 {{end}}

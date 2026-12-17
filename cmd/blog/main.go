@@ -48,11 +48,15 @@ func run() error {
 	}
 	defer db.Close()
 
+	store := blog.PostgresStore{Pool: db.Pool, WorkspaceID: cfg.WorkspaceID, DestinationID: cfg.DestinationID}
+	var subscriptions blog.Subscriptions
+	if cfg.Newsletter {
+		subscriptions = store
+	}
 	handler, err := blog.NewHandler(
-		blog.Site{Media: media.Store{Pool: db.Pool, WorkspaceID: cfg.WorkspaceID},
+		blog.Site{Subscriptions: subscriptions, Media: media.Store{Pool: db.Pool, WorkspaceID: cfg.WorkspaceID},
 			BaseURL: cfg.BaseURL, Title: cfg.Title, Tagline: cfg.Tagline, Author: cfg.Author, About: cfg.About},
-		blog.PostgresStore{Pool: db.Pool, WorkspaceID: cfg.WorkspaceID, DestinationID: cfg.DestinationID},
-		log, db.Ping)
+		store, log, db.Ping)
 	if err != nil {
 		return err
 	}

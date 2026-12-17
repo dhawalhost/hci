@@ -39,6 +39,8 @@ type Site struct {
 	Tagline string
 	Author  string
 	About   string // Markdown
+	// Subscriptions enables email sign-up. Nil: no sign-up is offered.
+	Subscriptions Subscriptions
 	// Media serves uploaded pictures at /media/{name}, if set.
 	Media http.Handler
 }

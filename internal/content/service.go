@@ -220,6 +220,14 @@ func createRequestHash(cmd CreateAssetCommand, contentHash string, srcHash *stri
 	return SourceHash(b), nil
 }
 
+// ListAssets returns the most recently updated assets.
+func (s *Service) ListAssets(ctx context.Context, workspaceID identity.ID, limit int) ([]Asset, error) {
+	if limit <= 0 || limit > MaxPageSize {
+		limit = MaxPageSize
+	}
+	return s.Assets.List(ctx, workspaceID, limit)
+}
+
 func (s *Service) GetAsset(ctx context.Context, workspaceID, assetID identity.ID) (Asset, error) {
 	return s.Assets.Get(ctx, workspaceID, assetID)
 }

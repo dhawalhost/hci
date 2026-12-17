@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 
 	"github.com/dhawalhost/hci/internal/content"
@@ -19,7 +20,21 @@ var ErrUnauthenticated = errors.New("unauthenticated")
 type Principal struct {
 	WorkspaceID identity.ID
 	Actor       content.Actor
+	Scopes      []string // agents only; people and services are not limited by scope
 }
+
+// What an agent may be allowed to do. Publishing is not on the list.
+const (
+	ScopeRead           = "read"
+	ScopeDraft          = "draft"
+	ScopeRequestPublish = "request_publish"
+)
+
+// ActorAgent is an assistant acting with a limited token.
+const ActorAgent = "agent"
+
+// Allows reports whether an agent holds scope.
+func (p Principal) Allows(scope string) bool { return slices.Contains(p.Scopes, scope) }
 
 type Authenticator interface {
 	Authenticate(r *http.Request) (Principal, error)
@@ -31,7 +46,8 @@ type StaticTokens struct {
 	byHash map[[32]byte]Principal
 }
 
-// ParseStaticTokens parses "token=WORKSPACE_ULID:actor_id[:actor_type],...".
+// ParseStaticTokens parses "token=WORKSPACE_ULID:actor_id[:actor_type[:scopes]],...".
+// Scopes apply to agents only and are joined with "+"; the default is all of them.
 func ParseStaticTokens(spec string) (*StaticTokens, error) {
 	s := &StaticTokens{byHash: map[[32]byte]Principal{}}
 	if strings.TrimSpace(spec) == "" {
@@ -43,15 +59,15 @@ func ParseStaticTokens(spec string) (*StaticTokens, error) {
 			return nil, errors.New("static token entry must be token=workspace:actor, token >= 16 chars")
 		}
 		parts := strings.Split(rest, ":")
-		if len(parts) < 2 || len(parts) > 3 || parts[1] == "" {
-			return nil, errors.New("static token entry must be token=workspace:actor[:type]")
+		if len(parts) < 2 || len(parts) > 4 || parts[1] == "" {
+			return nil, errors.New("static token entry must be token=workspace:actor[:type[:scopes]]")
 		}
 		ws, err := identity.Parse(parts[0])
 		if err != nil {
 			return nil, fmt.Errorf("static token workspace: %w", err)
 		}
 		typ := "user"
-		if len(parts) == 3 {
+		if len(parts) >= 3 {
 			typ = parts[2]
 		}
 		switch typ {
@@ -59,7 +75,22 @@ func ParseStaticTokens(spec string) (*StaticTokens, error) {
 		default:
 			return nil, fmt.Errorf("static token actor type %q invalid", typ)
 		}
-		s.byHash[sha256.Sum256([]byte(tok))] = Principal{WorkspaceID: ws, Actor: content.Actor{Type: typ, ID: parts[1]}}
+		pr := Principal{WorkspaceID: ws, Actor: content.Actor{Type: typ, ID: parts[1]}}
+		if typ == ActorAgent {
+			pr.Scopes = []string{ScopeRead, ScopeDraft, ScopeRequestPublish}
+		}
+		if len(parts) == 4 {
+			if typ != ActorAgent {
+				return nil, errors.New("static token scopes are only for agents")
+			}
+			pr.Scopes = strings.Split(parts[3], "+")
+			for _, sc := range pr.Scopes {
+				if sc != ScopeRead && sc != ScopeDraft && sc != ScopeRequestPublish {
+					return nil, fmt.Errorf("static token scope %q invalid", sc)
+				}
+			}
+		}
+		s.byHash[sha256.Sum256([]byte(tok))] = pr
 	}
 	return s, nil
 }

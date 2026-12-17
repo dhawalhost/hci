@@ -2,6 +2,7 @@ package auth
 
 import (
 	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
@@ -36,6 +37,26 @@ func TestAuthenticate(t *testing.T) {
 		}
 		if _, err := s.Authenticate(r); err == nil {
 			t.Errorf("%q must be rejected", h)
+		}
+	}
+}
+
+func TestAgentScopes(t *testing.T) {
+	s, err := ParseStaticTokens("abcdefghijklmnop=" + ws + ":a:agent,qrstuvwxyz012345=" + ws + ":b:agent:read,ABCDEFGHIJKLMNOP=" + ws + ":c")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for token, want := range map[string]string{"abcdefghijklmnop": "read draft request_publish", "qrstuvwxyz012345": "read", "ABCDEFGHIJKLMNOP": ""} {
+		r := httptest.NewRequest("GET", "/", nil)
+		r.Header.Set("Authorization", "Bearer "+token)
+		p, err := s.Authenticate(r)
+		if err != nil || strings.Join(p.Scopes, " ") != want {
+			t.Errorf("%s: %v %v", token, p.Scopes, err)
+		}
+	}
+	for _, bad := range []string{"abcdefghijklmnop=" + ws + ":a:user:read", "abcdefghijklmnop=" + ws + ":a:agent:publish", "abcdefghijklmnop=" + ws + ":a:agent:"} {
+		if _, err := ParseStaticTokens(bad); err == nil {
+			t.Errorf("%q should fail", bad)
 		}
 	}
 }

@@ -76,6 +76,10 @@ func toAPIError(err error) *apiError {
 			Details: map[string]any{"candidates": cands}}
 	case errors.As(err, &pe):
 		return newErr(422, "snapshot_unparseable", err.Error())
+	case errors.Is(err, publishing.ErrApprovalRequired):
+		return newErr(403, "approval_required", "A person must approve publication.")
+	case errors.Is(err, publishing.ErrRequestStale):
+		return newErr(409, "revision_not_head", "The revision is not the latest one. Read the post again and ask for the latest.")
 	case errors.Is(err, publishing.ErrDestinationNotFound):
 		return newErr(404, "destination_not_found", "Destination not found.")
 	case errors.Is(err, publishing.ErrDestinationExists):

@@ -1,0 +1,25 @@
+{{define "body"}}<div class="sheet">
+{{with .Home}}
+{{if .Todo}}<ul class="marks" aria-label="Waiting on you">{{range .Todo}}<li><a href="{{.URL}}">{{.Title}}</a> {{.What}}</li>{{end}}</ul>{{end}}
+{{with .Draft}}<article class="ondesk">
+  <p class="slip">On your desk, version {{.Version}}, <span class="when">edited {{day .Updated}}</span></p>
+  <h2><a href="/posts/{{.ID}}">{{.Title}}</a></h2>
+  <p class="excerpt">{{if .Excerpt}}{{.Excerpt}}{{else}}Nothing written yet.{{end}}</p>
+  <p><a class="pill hot" href="/posts/{{.ID}}">Keep writing</a></p>
+</article>{{end}}
+{{end}}
+<div class="filters">
+  <h1 class="heading">Posts</h1>
+  <p class="topics">{{range .Tabs}}<a href="{{.URL}}" {{if .Current}}aria-current="page"{{end}}>{{.Name}} {{.Count}}</a>{{end}}</p>
+  <form method="get" action="/" role="search"><input type="hidden" name="show" value="{{.Show}}"><label class="visually-hidden" for="q">Search titles</label><input id="q" type="search" name="q" value="{{.Query}}" placeholder="Search"></form>
+</div>
+{{range .Home.Months}}<section class="month">
+<h2>{{.Name}}</h2>
+<ul class="ledger">{{range .Posts}}<li>
+  <span class="day">{{.Updated.Day}}</span>
+  <a href="/posts/{{.ID}}">{{.Title}}</a>
+  <span class="standing">{{.Standing}}{{with .Mark}} <em>{{.}}</em>{{end}}</span>
+  <span class="ver">v{{.Version}}</span>
+</li>{{end}}</ul>
+</section>{{else}}<p class="empty">{{if .Query}}Nothing matches that search.{{else}}No posts here yet. Start with Write.{{end}}</p>{{end}}
+</div>{{end}}

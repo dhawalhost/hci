@@ -403,7 +403,7 @@ func TestSignInAndEdit(t *testing.T) {
 	if _, _, removed := livePost(); !removed {
 		t.Error("post still public")
 	}
-	if _, list, _ := me.do("GET", "/", nil, ""); !strings.Contains(list, ">Renamed</a>") {
+	if _, list, _ := me.do("GET", "/", nil, ""); !strings.Contains(list, "Renamed</a>") {
 		t.Errorf("list does not show the new title")
 	}
 
@@ -470,7 +470,7 @@ func TestSignInAndEdit(t *testing.T) {
 		slug).Scan(&doc, &html); err != nil || doc != address || !strings.Contains(html, `src="`+address+`"`) {
 		t.Fatalf("published cover %q html %s err %v", doc, html, err)
 	}
-	if _, list, _ := me.do("GET", "/?show=published&q=renam", nil, ""); !strings.Contains(list, ">Renamed</a>") {
+	if _, list, _ := me.do("GET", "/?show=published&q=renam", nil, ""); !strings.Contains(list, "Renamed</a>") {
 		t.Error("filtered list lost the post")
 	}
 	if _, list, _ := me.do("GET", "/?q=zzz", nil, ""); !strings.Contains(list, "Nothing matches") {

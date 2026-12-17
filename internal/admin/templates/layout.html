@@ -11,11 +11,26 @@
 </head>
 <body class="admin">
 <a class="skip" href="#main">Skip to content</a>
-<header class="site">
-  <a class="name" href="/">Editor</a>
-  {{if .Email}}<nav><a href="/">Posts</a><a href="/new">New post</a><a href="/activity" {{if eq .Section "activity"}}aria-current="page"{{end}}>Activity</a><a href="/conflicts" {{if eq .Section "conflicts"}}aria-current="page"{{end}}>Conflicts</a><a href="/sources" {{if eq .Section "sources"}}aria-current="page"{{end}}>Sources</a><a href="/connections" {{if eq .Section "connections"}}aria-current="page"{{end}}>Connections</a>
-  <form method="post" action="/logout"><input type="hidden" name="csrf" value="{{.CSRF}}"><span class="who">{{.Email}}</span> <button class="pill quiet">Sign out</button></form></nav>{{end}}
-</header>
+{{if and .Email (not .Editor)}}<header class="top">
+  <a class="name" href="/">{{.Blog}}</a>
+  <nav aria-label="Main">
+    <a href="/" {{if eq .Section "posts"}}aria-current="page"{{end}}>Posts</a>
+    <a href="/subscribers" {{if eq .Section "subscribers"}}aria-current="page"{{end}}>Subscribers</a>
+    <details class="more">
+      <summary>More{{with .Waiting}} <em>{{.}}</em>{{end}}</summary>
+      <div>
+        <a href="/approvals">Approvals{{with .Asking}} <em>{{.}}</em>{{end}}</a>
+        <a href="/conflicts">Conflicts{{with .Clashing}} <em>{{.}}</em>{{end}}</a>
+        <a href="/activity">Activity</a>
+        <a href="/sources">Sources</a>
+        <a href="/connections">Connections</a>
+        {{with .BlogURL}}<a href="{{.}}" target="_blank" rel="noreferrer">View blog</a>{{end}}
+        <form method="post" action="/logout"><input type="hidden" name="csrf" value="{{.CSRF}}"><span class="who">{{.Email}}</span><button class="pill">Sign out</button></form>
+      </div>
+    </details>
+  </nav>
+  <a class="pill hot" href="/new">Write</a>
+</header>{{end}}
 <main id="main">
 {{if .Message}}<div class="wrap"><p class="notice" role="status">{{.Message}}</p></div>{{end}}
 {{block "body" .}}{{end}}

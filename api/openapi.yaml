@@ -7,6 +7,12 @@ servers: [{ url: /v1 }]
 security: [{ bearerAuth: [] }]
 paths:
   /assets:
+    get:
+      summary: List the 50 to 100 most recently updated assets (limit)
+      parameters:
+        - { in: query, name: limit, schema: { type: integer, minimum: 1 } }
+      responses:
+        '200': { description: OK }
     post:
       operationId: createAsset
       parameters:
@@ -247,6 +253,32 @@ paths:
       responses:
         '200': { description: OK }
         '404': { $ref: '#/components/responses/Error' }
+  /validate:
+    post:
+      summary: Check Markdown without saving (validity, warnings, word count)
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [markdown], properties: { markdown: { type: string } } } } } }
+      responses:
+        '200': { description: OK; valid=false carries problem }
+  /preview:
+    post:
+      summary: As /validate, plus the rendered HTML
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [markdown], properties: { markdown: { type: string } } } } } }
+      responses:
+        '200': { description: OK }
+  /publication-requests:
+    get:
+      summary: Publication requests, pending first (optional asset_id)
+      parameters:
+        - { in: query, name: asset_id, schema: { $ref: '#/components/schemas/ULID' } }
+      responses:
+        '200': { description: OK }
+    post:
+      summary: Ask a person to publish the latest revision to one destination. Publishes nothing. There is no approve route; the editor decides.
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [asset_id, revision_id, destination_id], properties: { asset_id: { type: string }, revision_id: { type: string }, destination_id: { type: string }, note: { type: string, maxLength: 4000 } } } } } }
+      responses:
+        '201': { description: Pending request (the same one if this revision is already waiting) }
+        '409': { description: revision_not_head, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+
 components:
   securitySchemes:
     bearerAuth: { type: http, scheme: bearer }

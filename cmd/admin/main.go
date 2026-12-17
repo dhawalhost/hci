@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"log/slog"
 	"net/http"
 	"os"
@@ -18,6 +19,7 @@ import (
 	"github.com/dhawalhost/hci/internal/config"
 	"github.com/dhawalhost/hci/internal/identity"
 	"github.com/dhawalhost/hci/internal/media"
+	"github.com/dhawalhost/hci/internal/newsletter"
 	"github.com/dhawalhost/hci/internal/persistence/postgres"
 	"github.com/dhawalhost/hci/internal/platform/logging"
 )
@@ -60,7 +62,7 @@ func run() error {
 		ClientSecret: cfg.ClientSecret, AllowedEmails: cfg.AllowedEmails, SessionKey: cfg.SessionKey, WorkspaceID: cfg.WorkspaceID},
 		admin.Services{Content: app.NewContentService(db, ids, time.Now),
 			Publishing: app.NewPublishingService(db, ids, time.Now, app.WithDevTo(app.NewAdapters(db, ids, time.Now, ""), "https://dev.to", sec)),
-			Keys:       sec.Stored, DevTo: devtoAPI, Data: admin.Queries{Pool: db.Pool},
+			Keys:       sec.Stored, DevTo: devtoAPI, Data: admin.Queries{Pool: db.Pool}, BlogURL: os.Getenv("HCI_BLOG_BASE_URL"), BlogTitle: os.Getenv("HCI_BLOG_TITLE"), Newsletter: subscriberList(db.Pool),
 			Posts: admin.PostList{Pool: db.Pool}, Media: &media.Store{Pool: db.Pool, WorkspaceID: cfg.WorkspaceID.String()}, Ping: db.Pool.Ping}, log, time.Now)
 	if err != nil {
 		return err
@@ -78,4 +80,13 @@ func run() error {
 		return err
 	}
 	return nil
+}
+
+// subscriberList is nil unless email sign-up is on, so the editor offers no
+// button that nothing would act on.
+func subscriberList(pool *pgxpool.Pool) *newsletter.List {
+	if os.Getenv("HCI_BLOG_NEWSLETTER") != "1" {
+		return nil
+	}
+	return &newsletter.List{Pool: pool}
 }

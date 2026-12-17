@@ -36,6 +36,7 @@ type server struct {
 	// cssVersion changes with the stylesheet, so a deploy is never styled by a cached one.
 	cssVersion string
 	about      template.HTML
+	limit      limiter
 }
 
 type page struct {
@@ -53,6 +54,8 @@ type page struct {
 	Topic       string
 	Contents    []Heading
 	Related     []Post
+	Query       string
+	Notice      notice
 }
 
 // NewHandler serves the site. ping may be nil; otherwise it backs /readyz.
@@ -68,18 +71,20 @@ func NewHandler(site Site, store Store, log *slog.Logger, ping func(context.Cont
 	funcs := template.FuncMap{
 		"date":    func(t time.Time) string { return t.UTC().Format("2 January 2006") },
 		"minutes": minutes,
-		"hue":     hue,
-		// Inline, so the stylesheet can animate it. Built from numbers and fixed colours only.
-		"art":       func(slug string) template.HTML { return template.HTML(coverSVG(slug)) }, // #nosec G203
-		"coverPath": func(slug string) string { return "/covers/" + url.PathEscape(slug) + ".svg?v=" + coverVersion },
+		"initial": func(name string) string {
+			for _, r := range name {
+				return strings.ToUpper(string(r))
+			}
+			return ""
+		},
 		"topicPath": func(t string) string { return "/topics/" + url.PathEscape(t) },
 		"iso":       func(t time.Time) string { return t.UTC().Format(time.RFC3339) },
 		"day": func(a, b time.Time) bool {
 			return a.UTC().Format(time.DateOnly) == b.UTC().Format(time.DateOnly)
 		},
 	}
-	for _, name := range []string{"home", "post", "about", "missing"} {
-		t, err := template.New("layout.html").Funcs(funcs).ParseFS(files, "templates/layout.html", "templates/cards.html", "templates/"+name+".html")
+	for _, name := range []string{"home", "post", "about", "missing", "search", "subscribe"} {
+		t, err := template.New("layout.html").Funcs(funcs).ParseFS(files, "templates/layout.html", "templates/cards.html", "templates/signup.html", "templates/"+name+".html")
 		if err != nil {
 			return nil, err
 		}
@@ -94,6 +99,15 @@ func NewHandler(site Site, store Store, log *slog.Logger, ping func(context.Cont
 	mux.HandleFunc("GET /topics/{topic}", s.topic)
 	mux.HandleFunc("GET /covers/{name}", s.cover)
 	mux.HandleFunc("GET /about", s.aboutPage)
+	mux.HandleFunc("GET /search", s.search)
+	if site.Subscriptions != nil {
+		mux.HandleFunc("GET /subscribe", s.subscribePage)
+		mux.HandleFunc("POST /subscribe", s.subscribe)
+		mux.HandleFunc("GET /confirm", s.confirmPage)
+		mux.HandleFunc("POST /confirm", s.confirm)
+		mux.HandleFunc("GET /unsubscribe", s.unsubscribePage)
+		mux.HandleFunc("POST /unsubscribe", s.unsubscribe)
+	}
 	mux.HandleFunc("GET /feed.xml", s.feed)
 	mux.HandleFunc("GET /sitemap.xml", s.sitemap)
 	mux.HandleFunc("GET /robots.txt", s.robots)
@@ -140,7 +154,7 @@ func secure(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
 		h.Set("Content-Security-Policy",
-			"default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self' https:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
+			"default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self' https:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("Referrer-Policy", "strict-origin-when-cross-origin")
 		next.ServeHTTP(w, r)

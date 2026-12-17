@@ -36,7 +36,12 @@ type server struct {
 func NewHandler(d Deps) http.Handler {
 	s := &server{d}
 	api := http.NewServeMux()
+	api.HandleFunc("GET /v1/assets", s.listAssets)
 	api.HandleFunc("POST /v1/assets", s.createAsset)
+	api.HandleFunc("POST /v1/validate", s.validate)
+	api.HandleFunc("POST /v1/preview", s.preview)
+	api.HandleFunc("GET /v1/publication-requests", s.listRequests)
+	api.HandleFunc("POST /v1/publication-requests", s.createRequest)
 	api.HandleFunc("GET /v1/assets/{assetID}", s.getAsset)
 	api.HandleFunc("GET /v1/assets/{assetID}/revisions", s.listRevisions)
 	api.HandleFunc("GET /v1/assets/{assetID}/revisions/{revisionID}", s.getRevision)
@@ -64,7 +69,7 @@ func NewHandler(d Deps) http.Handler {
 		writeJSON(w, 200, map[string]string{"status": "ok"})
 	})
 	root.HandleFunc("GET /readyz", s.ready)
-	root.Handle("/v1/", authenticate(d.Auth, d.Log, api))
+	root.Handle("/v1/", authenticate(d.Auth, d.Log, limitAgents(d.Log, api)))
 	root.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, d.Log, newErr(404, "not_found", "No such route."))
 	})

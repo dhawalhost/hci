@@ -1,0 +1,239 @@
+package admin_test
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"github.com/dhawalhost/hci/internal/newsletter"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"image"
+	"image/color"
+	"image/png"
+	"io"
+	"log/slog"
+	"math"
+	"net"
+	"net/http"
+	"net/http/cookiejar"
+	"net/url"
+	"os"
+	"os/signal"
+	"path/filepath"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"syscall"
+	"testing"
+	"time"
+
+	"github.com/dhawalhost/hci/internal/admin"
+	"github.com/dhawalhost/hci/internal/app"
+	"github.com/dhawalhost/hci/internal/blog"
+	"github.com/dhawalhost/hci/internal/content"
+	"github.com/dhawalhost/hci/internal/identity"
+	"github.com/dhawalhost/hci/internal/media"
+	"github.com/dhawalhost/hci/internal/publishing"
+	"github.com/dhawalhost/hci/internal/testutil/pgtest"
+)
+
+// TestE2EServer is not a test of its own: it serves the real editor, worker and
+// blog over a throwaway database, with a stand-in sign-in provider, for the
+// Playwright tests in e2e/. It runs until interrupted.
+func TestE2EServer(t *testing.T) {
+	blogAddr, adminAddr := os.Getenv("HCI_E2E_BLOG_ADDR"), os.Getenv("HCI_E2E_ADMIN_ADDR")
+	if blogAddr == "" || adminAddr == "" {
+		t.Skip("run by the Playwright tests in e2e/")
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	db := pgtest.New(t)
+	db.Workspace(t, ws, "w")
+	ids := identity.NewSystemGenerator()
+	wsID := identity.MustParse(ws)
+	quiet := slog.New(slog.NewTextHandler(io.Discard, nil))
+	blogURL, adminURL := "http://"+blogAddr, "http://"+adminAddr
+
+	// Publication dates are fixed, so screenshots do not change from day to day.
+	var published atomic.Int64
+	published.Store(time.Date(2026, 1, 5, 9, 0, 0, 0, time.UTC).Unix())
+	adapters := app.NewAdapters(db.Runtime, ids, func() time.Time { return time.Unix(published.Load(), 0).UTC() }, blogURL)
+	pubs := app.NewPublishingService(db.Runtime, ids, time.Now, adapters)
+	dest, err := pubs.RegisterDestination(ctx, publishing.RegisterDestinationCommand{WorkspaceID: wsID,
+		Actor: publishing.Actor{Type: "system", ID: "e2e"}, Kind: "owned_blog", AccountID: "main"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	worker := app.NewPublishingWorker(db.Runtime, ids, time.Now, adapters, "e2e")
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		worker.Run(ctx, 50*time.Millisecond, func(context.Context, publishing.OutboxEvent) error { return nil })
+	}()
+	defer func() { stop(); <-done }()
+
+	serve := func(addr string, h http.Handler) {
+		l, err := net.Listen("tcp", addr)
+		if err != nil {
+			t.Fatal(err)
+		}
+		srv := &http.Server{Handler: h, ReadHeaderTimeout: 5 * time.Second}
+		go func() { _ = srv.Serve(l) }()
+		t.Cleanup(func() { _ = srv.Close() })
+	}
+	idp := newProvider(t)
+	pictures := media.Store{Pool: db.Runtime.Pool, WorkspaceID: ws}
+	editor, err := admin.NewHandler(ctx, admin.Config{BaseURL: adminURL, Issuer: idp.URL, ClientID: "client", ClientSecret: "secret",
+		AllowedEmails: []string{"owner@example.com"}, SessionKey: strings.Repeat("k", 32), WorkspaceID: wsID},
+		admin.Services{Content: app.NewContentService(db.Runtime, ids, time.Now), Publishing: pubs,
+			Posts: admin.PostList{Pool: db.Runtime.Pool}, Media: &pictures,
+			Data: admin.Queries{Pool: db.Runtime.Pool}, BlogURL: blogURL, BlogTitle: "Dhawal Host", Newsletter: &newsletter.List{Pool: db.Runtime.Pool}}, quiet, time.Now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	serve(adminAddr, editor)
+
+	// Posts are written and published the way the owner does it.
+	jar, _ := cookiejar.New(nil)
+	owner := browser{t, adminURL, &http.Client{Jar: jar}}
+	owner.do("GET", "/login", nil, "")
+	// Two posts carry a cover picture, so those layouts are checked too.
+	covers := map[string]string{}
+	for i, name := range []string{"leases-not-locks", "small-services"} {
+		covers[name], err = pictures.Save(ctx, hills(t, i))
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Oldest first: the last one is the newest post on the home page.
+	for i, name := range []string{"publishing-twice", "short-note", "restore-test", "leases-not-locks", "markdown-as-source", "small-services"} {
+		raw, err := os.ReadFile(filepath.Join("..", "..", "e2e", "fixtures", name+".md"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		p, err := content.ParseMarkdown(raw, content.DefaultLimits())
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, body, _ := strings.Cut(strings.TrimPrefix(string(raw), "---\n"), "\n---\n")
+		_, page, _ := owner.do("GET", "/new", nil, "")
+		m := p.Document.Metadata
+		_, page, at := owner.do("POST", "/new", url.Values{"csrf": {field(t, page, "csrf")}, "nonce": {field(t, page, "nonce")}, "do": {"save"},
+			"title": {m.Title}, "slug": {m.Slug}, "description": {m.Description}, "tags": {strings.Join(m.Tags, ", ")},
+			"body": {strings.TrimLeft(body, "\n")}, "cover": {covers[name]}}, adminURL)
+		published.Store(time.Date(2026, 1, 5+7*i, 9, 0, 0, 0, time.UTC).Unix())
+		owner.do("POST", at.Path+"/publish", url.Values{"csrf": {field(t, page, "csrf")}, "nonce": {field(t, page, "nonce")},
+			"base": {field(t, page, "base")}, "destination": {dest.ID.String()}, "do": {"publish"}}, adminURL)
+		wait := time.Now().Add(20 * time.Second)
+		for {
+			var n int
+			if err := db.Owner.QueryRow(ctx, `SELECT count(*) FROM owned_blog_posts`).Scan(&n); err != nil {
+				t.Fatal(err)
+			}
+			if n == i+1 {
+				break
+			}
+			if time.Now().After(wait) {
+				t.Fatalf("%s was not published", name)
+			}
+			time.Sleep(50 * time.Millisecond)
+		}
+	}
+	published.Store(time.Date(2026, 3, 1, 9, 0, 0, 0, time.UTC).Unix())
+
+	// One draft is waiting for the owner's approval, as an assistant would leave it.
+	_, page, _ := owner.do("GET", "/new", nil, "")
+	_, page, at := owner.do("POST", "/new", url.Values{"csrf": {field(t, page, "csrf")}, "nonce": {field(t, page, "nonce")}, "do": {"save"},
+		"title": {"Drafted by an assistant"}, "slug": {"assistant-draft"}, "body": {"A draft waiting for a person to read it."}}, adminURL)
+	_, err = pubs.RequestPublication(ctx, publishing.RequestCommand{WorkspaceID: wsID, Actor: publishing.Actor{Type: publishing.ActorAgent, ID: "assistant"},
+		AssetID: identity.MustParse(strings.TrimPrefix(at.Path, "/posts/")), RevisionID: identity.MustParse(field(t, page, "base")),
+		DestinationID: dest.ID, Note: "Facts: checked against the code. Tone: plain."})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// And one the owner is still writing.
+	_, page, _ = owner.do("GET", "/new", nil, "")
+	owner.do("POST", "/new", url.Values{"csrf": {field(t, page, "csrf")}, "nonce": {field(t, page, "nonce")}, "do": {"save"},
+		"title": {"What a backup is for"}, "slug": {"backup-is-for"}, "body": {"Nobody wants a backup. They want the thing back, on the day it is gone, in less time than it takes to lose patience.\n\nSo the measure is not whether the job ran. It is how long the restore takes, and whether anyone has tried it since the schema last changed."}}, adminURL)
+
+	// Mail goes to a mailbox the tests can read, instead of a mail server.
+	box := &mailbox{}
+	sender := &newsletter.Sender{Pool: db.Runtime.Pool, Mail: box, BlogBaseURL: blogURL, Title: "Dhawal Host", Log: quiet}
+	sent := make(chan struct{})
+	go func() { defer close(sent); sender.Run(ctx, 100*time.Millisecond) }()
+	defer func() { stop(); <-sent }()
+	serve(os.Getenv("HCI_E2E_MAIL_ADDR"), box)
+	if _, err := db.Owner.Exec(ctx, `INSERT INTO newsletter_subscribers (workspace_id, email, status, token, confirm_due, confirmed_at)
+		VALUES ($1,'first.reader@example.com','active','seeded',false,now())`, ws); err != nil {
+		t.Fatal(err)
+	}
+	// The public blog runs as its own database role, as in production.
+	cfg, err := pgxpool.ParseConfig(db.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg.AfterConnect = func(ctx context.Context, c *pgx.Conn) error {
+		_, err := c.Exec(ctx, `SET ROLE hci_blog`)
+		return err
+	}
+	asReader, err := pgxpool.NewWithConfig(ctx, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(asReader.Close)
+	store := blog.PostgresStore{Pool: asReader, WorkspaceID: ws}
+
+	// The blog opens last, so the tests start only when the posts are there.
+	public, err := blog.NewHandler(blog.Site{BaseURL: blogURL, Title: "Dhawal Host", Tagline: "Notes on building and running software.",
+		Author: "Dhawal", About: "I build software and run it. These are the notes I wish I had had.", Media: pictures, Subscriptions: store},
+		store, quiet, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	serve(blogAddr, public)
+	<-ctx.Done()
+}
+
+// hills draws a quiet landscape, standing in for a writer's photograph.
+func hills(t *testing.T, seed int) []byte {
+	const w, h = 1600, 900
+	img := image.NewRGBA(image.Rect(0, 0, w, h))
+	layers := []color.RGBA{{150, 172, 190, 255}, {104, 131, 140, 255}, {62, 90, 92, 255}, {36, 54, 56, 255}}
+	for x := range w {
+		for y := range h {
+			c := color.RGBA{uint8(205 + 35*y/h), uint8(213 + 15*y/h), uint8(222 - 20*y/h), 255}
+			for i, l := range layers {
+				top := float64(h)*(0.45+0.13*float64(i)) + 70*math.Sin(float64(x)/float64(190+40*i)+float64(2*i+3*seed))
+				if float64(y) > top {
+					c = l
+				}
+			}
+			img.SetRGBA(x, y, c)
+		}
+	}
+	var out bytes.Buffer
+	if err := png.Encode(&out, img); err != nil {
+		t.Fatal(err)
+	}
+	return out.Bytes()
+}
+
+type mailbox struct {
+	mu  sync.Mutex
+	got []newsletter.Message
+}
+
+func (m *mailbox) Send(_ context.Context, msg newsletter.Message) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.got = append(m.got, msg)
+	return nil
+}
+
+func (m *mailbox) ServeHTTP(w http.ResponseWriter, _ *http.Request) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	_ = json.NewEncoder(w).Encode(m.got)
+}

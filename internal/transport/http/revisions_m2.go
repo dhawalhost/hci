@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/dhawalhost/hci/internal/auth"
 	"github.com/dhawalhost/hci/internal/content"
 	"github.com/dhawalhost/hci/internal/identity"
 )
@@ -99,6 +100,11 @@ func (s *server) proposeRevision(w http.ResponseWriter, r *http.Request) {
 	var req proposeRevisionRequest
 	if err := decodeBody(w, r, s.MaxBodyBytes, &req); err != nil {
 		writeError(w, r, s.Log, err)
+		return
+	}
+	// Speaking for a source moves its sync state, which is not drafting.
+	if p.Actor.Type == auth.ActorAgent && req.SourceID != nil {
+		writeError(w, r, s.Log, newErr(403, "not_allowed_for_agent", "Agents cannot write on behalf of a source."))
 		return
 	}
 	if req.BaseRevisionID == "" {

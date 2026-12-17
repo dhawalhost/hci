@@ -92,6 +92,8 @@ type RevisionSummary struct {
 
 type AssetRepository interface {
 	Get(ctx context.Context, workspaceID, assetID identity.ID) (Asset, error)
+	// List returns the most recently updated assets, newest first.
+	List(ctx context.Context, workspaceID identity.ID, limit int) ([]Asset, error)
 	GetForUpdate(ctx context.Context, tx uow.Tx, workspaceID, assetID identity.ID) (Asset, error)
 	Create(ctx context.Context, tx uow.Tx, asset Asset) error
 	// UpdateHead advances the head iff the stored version equals expectedVersion,

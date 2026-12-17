@@ -254,6 +254,9 @@ func (s *Service) EnqueueOperation(ctx context.Context, cmd EnqueueCommand) (Enq
 	if err := checkActor(cmd.WorkspaceID, cmd.Actor); err != nil {
 		return EnqueueResult{}, err
 	}
+	if cmd.Actor.Type == ActorAgent {
+		return EnqueueResult{}, ErrApprovalRequired
+	}
 	if l := len(cmd.IdempotencyKey); l < 8 || l > 128 {
 		return EnqueueResult{}, invalid("Idempotency-Key", "required, 8-128 characters")
 	}

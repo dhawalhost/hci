@@ -7,10 +7,6 @@ import (
 	"strings"
 )
 
-// coverVersion is part of every cover URL: raise it when the drawing changes, or
-// readers keep the cached picture.
-const coverVersion = "3"
-
 const inkColour, white = "#141218", "#ffffff"
 
 // hues are the post colours. Their order matches the .h0 to .h5 rules in

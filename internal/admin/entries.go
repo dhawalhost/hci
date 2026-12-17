@@ -15,8 +15,11 @@ type PostList struct{ Pool *pgxpool.Pool }
 // Entries returns the newest 200 posts with how each stands at each destination.
 func (s PostList) Entries(ctx context.Context, ws identity.ID) ([]Entry, error) {
 	rows, err := s.Pool.Query(ctx, `
-		SELECT a.id, COALESCE(NULLIF(r.document->'metadata'->>'title',''), a.title), COALESCE(a.slug,''), COALESCE(r.document->'metadata'->>'cover',''), a.updated_at,
-		       d.kind, p.status, p.delivered_revision_id IS DISTINCT FROM a.head_revision_id AND p.remote_content_id IS NOT NULL
+		SELECT a.id, COALESCE(NULLIF(r.document->'metadata'->>'title',''), a.title), COALESCE(a.slug,''), COALESCE(r.sequence,0), COALESCE(r.document->'metadata'->>'cover',''), a.updated_at,
+		       d.kind, p.status, p.delivered_revision_id IS DISTINCT FROM a.head_revision_id AND p.remote_content_id IS NOT NULL,
+		       EXISTS (SELECT 1 FROM newsletter_issues i JOIN publications m ON m.workspace_id=i.workspace_id AND m.remote_content_id=i.post_id
+		               WHERE m.workspace_id=a.workspace_id AND m.asset_id=a.id)
+		       , COALESCE((SELECT d2.sequence FROM content_revisions d2 WHERE d2.asset_id=a.id AND d2.id=p.delivered_revision_id),0)
 		FROM (SELECT * FROM content_assets WHERE workspace_id=$1 AND deleted_at IS NULL ORDER BY updated_at DESC, id DESC LIMIT 200) a
 		LEFT JOIN content_revisions r ON r.workspace_id=a.workspace_id AND r.id=a.head_revision_id
 		LEFT JOIN publications p ON p.workspace_id=a.workspace_id AND p.asset_id=a.id
@@ -33,8 +36,9 @@ func (s PostList) Entries(ctx context.Context, ws identity.ID) ([]Entry, error) 
 			id           string
 			kind, status *string
 			behind       *bool
+			live         int64
 		)
-		if err := rows.Scan(&id, &e.Title, &e.Slug, &e.Cover, &e.Updated, &kind, &status, &behind); err != nil {
+		if err := rows.Scan(&id, &e.Title, &e.Slug, &e.Version, &e.Cover, &e.Updated, &kind, &status, &behind, &e.Emailed, &live); err != nil {
 			return nil, err
 		}
 		if e.ID, err = identity.Parse(id); err != nil {
@@ -54,7 +58,7 @@ func (s PostList) Entries(ctx context.Context, ws identity.ID) ([]Entry, error) 
 			}
 			last := &out[len(out)-1]
 			last.States = append(last.States, State{Destination: name, Status: publishing.PublicationStatus(*status),
-				Behind: behind != nil && *behind})
+				Behind: behind != nil && *behind, Live: live})
 		}
 	}
 	return out, rows.Err()

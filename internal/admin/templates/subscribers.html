@@ -1,0 +1,10 @@
+{{define "body"}}{{$p := .}}<div class="wrap page narrow">
+<h1 class="heading">Subscribers</h1>
+{{with .Subscribers}}
+<p class="lede">{{.Active}} confirmed. Only confirmed addresses get email.</p>
+{{if .Items}}<ul class="cards">{{range .Items}}<li class="subscriber">
+  <span>{{.Email}} <span class="state s-{{.Status}}">{{.Status}}</span> <span class="when">{{date .Created}}</span></span>
+  <form method="post" action="/subscribers/{{.ID}}/remove"><input type="hidden" name="csrf" value="{{$p.CSRF}}"><button class="pill danger">Delete</button></form>
+</li>{{end}}</ul>{{else}}<p class="empty">Nobody has signed up yet. The form is on your blog.</p>{{end}}
+{{else}}<p class="lede">Email sign-up is off. Set <code>HCI_SMTP_HOST</code> and <code>HCI_MAIL_FROM</code>, then restart. Readers can follow the feed meanwhile.</p>{{end}}
+</div>{{end}}

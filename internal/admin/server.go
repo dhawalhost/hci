@@ -17,10 +17,12 @@ import (
 	"strings"
 	"time"
 
+	"github.com/dhawalhost/hci/internal/adapters/ownedblog"
 	"github.com/dhawalhost/hci/internal/blog"
 	"github.com/dhawalhost/hci/internal/content"
 	"github.com/dhawalhost/hci/internal/identity"
 	"github.com/dhawalhost/hci/internal/media"
+	"github.com/dhawalhost/hci/internal/newsletter"
 	"github.com/dhawalhost/hci/internal/publishing"
 	"github.com/dhawalhost/hci/internal/secrets"
 )
@@ -50,13 +52,16 @@ type Entry struct {
 	Cover   string
 	Updated time.Time
 	States  []State
+	Emailed bool  // sent to subscribers
+	Version int64 // number of the latest saved revision
 }
 
 // State is how one post stands at one destination.
 type State struct {
 	Destination string
 	Status      publishing.PublicationStatus
-	Behind      bool // published, but not the latest saved version
+	Behind      bool  // published, but not the latest saved version
+	Live        int64 // revision number readers have there
 }
 
 // Lister reads the post list.
@@ -75,6 +80,11 @@ type Services struct {
 	Keys  *secrets.Store // nil: no HCI_SECRETS_KEY, so keys cannot be entered here
 	DevTo KeyChecker
 	Data  Queries // workspace-wide lists for the management pages
+
+	BlogURL   string // the public blog, for the "View blog" link
+	BlogTitle string // shown as the editor's name
+
+	Newsletter *newsletter.List // nil: email sign-up is off
 }
 
 // KeyChecker asks a destination whose key this is.
@@ -104,13 +114,34 @@ func NewHandler(ctx context.Context, c Config, svc Services, log *slog.Logger, c
 	s := &server{auth: a, svc: svc, ws: c.WorkspaceID, base: base, log: log, tmpl: map[string]*template.Template{}}
 	labels := map[publishing.PublicationStatus]string{publishing.StatusNotPublished: "not published",
 		publishing.StatusOutOfSync: "changed at destination", publishing.StatusUnknown: "needs checking", publishing.StatusDraft: "draft there"}
-	funcs := template.FuncMap{"words": func(v any) string { return strings.ReplaceAll(fmt.Sprint(v), "_", " ") }, "hue": blog.Hue, "art": blog.Art, "label": func(st publishing.PublicationStatus) string {
-		if l := labels[st]; l != "" {
-			return l
-		}
-		return string(st)
-	}, "date": func(t time.Time) string { return t.UTC().Format("2 Jan 2006 15:04") + " UTC" }}
-	for _, name := range []string{"signin", "list", "editor", "message", "connections", "activity", "conflicts", "conflict", "sources", "source"} {
+	funcs := template.FuncMap{"day": func(t time.Time) string { return t.UTC().Format("2 January") },
+		"job": func(v any) string {
+			switch fmt.Sprint(v) {
+			case "create":
+				return "First published"
+			case "update":
+				return "Updated"
+			case "delete", "unpublish", "takedown":
+				return "Taken down"
+			}
+			return strings.ReplaceAll(fmt.Sprint(v), "_", " ")
+		},
+		"place": func(kind string) string {
+			if kind == ownedblog.Kind || kind == "Blog" {
+				return "your blog"
+			}
+			if n := destinationNames[kind]; n != "" {
+				return n
+			}
+			return kind
+		},
+		"words": func(v any) string { return strings.ReplaceAll(fmt.Sprint(v), "_", " ") }, "label": func(st publishing.PublicationStatus) string {
+			if l := labels[st]; l != "" {
+				return l
+			}
+			return string(st)
+		}, "date": func(t time.Time) string { return t.UTC().Format("2 Jan 2006 15:04") + " UTC" }}
+	for _, name := range []string{"signin", "home", "editor", "message", "connections", "activity", "conflicts", "conflict", "sources", "source", "approvals", "approval", "subscribers"} {
 		t, err := template.New("layout.html").Funcs(funcs).ParseFS(files, "templates/layout.html", "templates/"+name+".html")
 		if err != nil {
 			return nil, err
@@ -157,12 +188,21 @@ func NewHandler(ctx context.Context, c Config, svc Services, log *slog.Logger, c
 	mux.HandleFunc("GET /login", a.start)
 	mux.HandleFunc("GET /auth/callback", s.callback)
 	mux.HandleFunc("GET /{$}", s.signedIn(s.list))
+	mux.HandleFunc("GET /posts", func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "/?"+r.URL.RawQuery, http.StatusSeeOther)
+	})
 	mux.HandleFunc("GET /new", s.signedIn(s.newPost))
 	mux.HandleFunc("POST /new", s.signedIn(s.createPost))
 	mux.HandleFunc("GET /posts/{id}", s.signedIn(s.editPost))
 	mux.HandleFunc("POST /posts/{id}", s.signedIn(s.savePost))
 	mux.HandleFunc("POST /posts/{id}/publish", s.signedIn(s.publish))
 	mux.HandleFunc("POST /posts/{id}/takedown", s.signedIn(s.takedown))
+	mux.HandleFunc("POST /posts/{id}/email", s.signedIn(s.emailPost))
+	mux.HandleFunc("GET /subscribers", s.signedIn(s.subscribers))
+	mux.HandleFunc("POST /subscribers/{id}/remove", s.signedIn(s.removeSubscriber))
+	mux.HandleFunc("GET /approvals", s.signedIn(s.approvals))
+	mux.HandleFunc("GET /approvals/{id}", s.signedIn(s.approval))
+	mux.HandleFunc("POST /approvals/{id}", s.signedIn(s.decide))
 	mux.HandleFunc("GET /connections", s.signedIn(s.connections))
 	mux.HandleFunc("POST /connections/devto", s.signedIn(s.connectDevto))
 	mux.HandleFunc("POST /connections/{id}/forget", s.signedIn(s.forgetKey))
@@ -305,6 +345,13 @@ type page struct {
 	Conflict    *conflictPage
 	Sources     *sourcesPage
 	Source      *sourcePage
+	Approvals   []approvalRow
+	Approval    *approvalPage
+	Subscribers *subscribersPage
+	Home        *homePage
+
+	Waiting, Asking, Clashing int // menu marks
+	BlogURL, Blog             string
 }
 
 type tab struct {
@@ -314,6 +361,13 @@ type tab struct {
 }
 
 func (s *server) render(w http.ResponseWriter, status int, name string, p page) {
+	if p.Email != "" && p.Editor == nil {
+		p.BlogURL, p.Blog = s.svc.BlogURL, s.svc.BlogTitle
+		if p.Blog == "" {
+			p.Blog = "Editor"
+		}
+		s.badges(&p)
+	}
 	var b strings.Builder
 	if err := s.tmpl[name].Execute(&b, p); err != nil {
 		s.log.Error("template failed", "page", name, "err", err.Error())
@@ -323,6 +377,30 @@ func (s *server) render(w http.ResponseWriter, status int, name string, p page) 
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(status)
 	_, _ = w.Write([]byte(b.String()))
+}
+
+// badges counts what waits, for the menu. A failure only hides the numbers.
+func (s *server) badges(p *page) {
+	if s.svc.Data.Pool == nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	todo, err := s.svc.Data.Todo(ctx, s.ws)
+	if err != nil {
+		s.log.Warn("menu counts unavailable", "err", err.Error())
+		return
+	}
+	for _, t := range todo {
+		switch t.Kind {
+		case "approval":
+			p.Asking++
+			p.Waiting++
+		case "conflict":
+			p.Clashing++
+			p.Waiting++
+		}
+	}
 }
 
 func (s *server) message(w http.ResponseWriter, _ *http.Request, status int, sess session, title, msg, text string) {

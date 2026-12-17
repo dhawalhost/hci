@@ -37,6 +37,7 @@ type target struct {
 	Draft     bool // held there, but not public
 	Busy      bool
 	LastError string
+	Post      string // the live post on the owned blog, for emailing it
 }
 
 type editorPage struct {
@@ -51,11 +52,14 @@ type editorPage struct {
 	Targets  []target
 	History  []content.RevisionSummary
 	Restored int64 // sequence of an older version loaded into the form
+	Mail     *mailPanel
 }
 
 func formFrom(r *http.Request) form {
 	f := func(k string) string { return strings.TrimSpace(r.PostForm.Get(k)) }
-	return form{Title: f("title"), Slug: f("slug"), Description: f("description"), Tags: f("tags"), Cover: f("cover"),
+	// The title and summary are one line each, however they were typed.
+	line := func(k string) string { return strings.Join(strings.Fields(f(k)), " ") }
+	return form{Title: line("title"), Slug: f("slug"), Description: line("description"), Tags: f("tags"), Cover: f("cover"),
 		Body: strings.ReplaceAll(r.PostForm.Get("body"), "\r\n", "\n")}
 }
 
@@ -201,14 +205,6 @@ func (s *server) list(w http.ResponseWriter, r *http.Request, sess session) {
 	}
 	q := strings.TrimSpace(r.URL.Query().Get("q"))
 	show := r.URL.Query().Get("show")
-	published := func(e Entry) bool {
-		for _, st := range e.States {
-			if st.Status == publishing.StatusPublished || st.Status == publishing.StatusOutOfSync {
-				return true
-			}
-		}
-		return false
-	}
 	keep := map[string]func(Entry) bool{
 		"":          func(Entry) bool { return true },
 		"drafts":    func(e Entry) bool { return !published(e) },
@@ -217,7 +213,7 @@ func (s *server) list(w http.ResponseWriter, r *http.Request, sess session) {
 	if keep[show] == nil {
 		show = ""
 	}
-	p := page{Title: "Posts", Email: sess.Email, CSRF: sess.CSRF, Query: q, Show: show}
+	p := page{Title: "Posts", Email: sess.Email, CSRF: sess.CSRF, Section: "posts", Query: q, Show: show, Home: &homePage{}}
 	for _, t := range []struct{ key, name, url string }{{"", "All", "/"}, {"drafts", "Drafts", "/?show=drafts"}, {"published", "Published", "/?show=published"}} {
 		n := 0
 		for _, e := range all {
@@ -232,7 +228,34 @@ func (s *server) list(w http.ResponseWriter, r *http.Request, sess session) {
 			p.Entries = append(p.Entries, e)
 		}
 	}
-	s.render(w, http.StatusOK, "list", p)
+	// The plain view is the desk: what waits, the draft in hand, then the rest.
+	listed := p.Entries
+	if show == "" && q == "" {
+		waiting := map[string]bool{}
+		if s.svc.Data.Pool != nil {
+			if p.Home.Todo, err = s.svc.Data.Todo(r.Context(), s.ws); err != nil {
+				s.fail(w, r, sess, err, "")
+				return
+			}
+			for _, todo := range p.Home.Todo {
+				waiting[todo.Asset] = true
+			}
+		}
+		if p.Home.Draft, err = s.desk(r.Context(), all, waiting); err != nil {
+			s.fail(w, r, sess, err, "")
+			return
+		}
+		if d := p.Home.Draft; d != nil {
+			listed = nil
+			for _, e := range p.Entries {
+				if e.ID != d.ID {
+					listed = append(listed, e)
+				}
+			}
+		}
+	}
+	p.Home.Months = byMonth(listed)
+	s.render(w, http.StatusOK, "home", p)
 }
 
 func (s *server) newPost(w http.ResponseWriter, _ *http.Request, sess session) {
@@ -307,7 +330,10 @@ func (s *server) load(ctx context.Context, assetID, rev identity.ID) (content.As
 	for i, j := 0, len(e.History)-1; i < j; i, j = i+1, j-1 {
 		e.History[i], e.History[j] = e.History[j], e.History[i] // newest first
 	}
-	e.Targets, err = s.targets(ctx, assetID, head.ID)
+	if e.Targets, err = s.targets(ctx, assetID, head.ID); err != nil {
+		return asset, head, e, err
+	}
+	e.Mail, err = s.mail(ctx, e.Targets)
 	return asset, head, e, err
 }
 
@@ -337,6 +363,9 @@ func (s *server) targets(ctx context.Context, assetID, head identity.ID) ([]targ
 			t.Draft = t.Exists && p.Draft
 			t.Behind = t.Exists && p.DeliveredRevisionID != nil && *p.DeliveredRevisionID != head
 			t.Busy = p.Status == publishing.StatusPublishing
+			if d.Kind == ownedblog.Kind && p.Status == publishing.StatusPublished {
+				t.Post = p.RemoteContentID
+			}
 		}
 		if !strings.HasPrefix(t.URL, "https://") && !strings.HasPrefix(t.URL, "http://") {
 			t.URL = ""
@@ -370,6 +399,8 @@ func (s *server) editPost(w http.ResponseWriter, r *http.Request, sess session) 
 	switch q := r.URL.Query(); {
 	case q.Get("saved") != "":
 		msg = "Saved. Not public until you publish."
+	case q.Get("emailed") != "":
+		msg = "Email queued. It goes out in the next few minutes."
 	case q.Get("queued") != "":
 		msg = "Sent for publishing. It usually takes a few seconds."
 	}
@@ -479,7 +510,7 @@ func (s *server) deliver(w http.ResponseWriter, r *http.Request, sess session, d
 
 	var problems []string
 	for _, t := range chosen {
-		msg, err := s.send(r.Context(), r, sess, id, head.ID, t, down)
+		msg, _, err := s.send(r.Context(), r, sess, id, head.ID, t, down)
 		if err != nil {
 			s.fail(w, r, sess, err, "")
 			return
@@ -500,11 +531,11 @@ func (s *server) deliver(w http.ResponseWriter, r *http.Request, sess session, d
 
 // send queues one operation and waits briefly for it. A non-empty message is
 // something the writer can act on.
-func (s *server) send(ctx context.Context, r *http.Request, sess session, id, head identity.ID, t target, down bool) (string, error) {
+func (s *server) send(ctx context.Context, r *http.Request, sess session, id, head identity.ID, t target, down bool) (msg string, queued bool, err error) {
 	_, act := actor(sess)
 	pubs, err := s.svc.Publishing.ListPublications(ctx, s.ws, id)
 	if err != nil {
-		return "", err
+		return "", queued, err
 	}
 	var pub publishing.Publication
 	for _, p := range pubs {
@@ -514,13 +545,13 @@ func (s *server) send(ctx context.Context, r *http.Request, sess session, id, he
 	}
 	if pub.ID.IsZero() {
 		if down {
-			return "This post is not published there.", nil
+			return "This post is not published there.", false, nil
 		}
 		canonical := ""
 		if t.Devto { // point readers and search engines at the blog copy
 			targets, err := s.targets(ctx, id, head)
 			if err != nil {
-				return "", err
+				return "", queued, err
 			}
 			for _, other := range targets {
 				if other.Name == destinationNames[ownedblog.Kind] && strings.HasPrefix(other.URL, "https://") {
@@ -531,7 +562,7 @@ func (s *server) send(ctx context.Context, r *http.Request, sess session, id, he
 		pub, err = s.svc.Publishing.CreatePublication(ctx, publishing.CreatePublicationCommand{WorkspaceID: s.ws, Actor: act,
 			RequestID: "admin", AssetID: id, DestinationID: t.ID, CanonicalURL: canonical})
 		if err != nil {
-			return "", err
+			return "", queued, err
 		}
 	}
 	cmd := publishing.EnqueueCommand{WorkspaceID: s.ws, Actor: act, RequestID: "admin", PublicationID: pub.ID}
@@ -551,29 +582,30 @@ func (s *server) send(ctx context.Context, r *http.Request, sess session, id, he
 	res, err := s.svc.Publishing.EnqueueOperation(ctx, cmd)
 	if err != nil {
 		if msg := explain(err); msg != "" {
-			return msg, nil
+			return msg, false, nil
 		}
 		switch {
 		case errors.Is(err, publishing.ErrStateInvalid):
-			return fmt.Sprintf("Not possible in the post's current state (%s).", t.Status), nil
+			return fmt.Sprintf("Not possible in the post's current state (%s).", t.Status), false, nil
 		case errors.Is(err, publishing.ErrCapability):
-			return "That is not supported there.", nil
+			return "That is not supported there.", false, nil
 		}
-		return "", err
+		return "", queued, err
 	}
+	queued = true
 	// Give the worker a moment, so the page usually shows the outcome.
 	for range 20 {
 		op, err := s.svc.Publishing.GetOperation(ctx, s.ws, res.Operation.ID)
 		if err != nil {
-			return "", err
+			return "", queued, err
 		}
 		if op.Status != publishing.OpQueued && op.Status != publishing.OpRunning {
 			if op.Status == publishing.OpFailedTerminal || op.Status == publishing.OpNeedsReconcile || op.LastErrorMessage != "" && op.Status == publishing.OpRetryWait {
-				return "Did not succeed: " + op.LastErrorMessage, nil
+				return "Did not succeed: " + op.LastErrorMessage, true, nil
 			}
 			break
 		}
 		time.Sleep(200 * time.Millisecond)
 	}
-	return "", nil
+	return "", true, nil
 }

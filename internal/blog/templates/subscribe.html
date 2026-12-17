@@ -1,0 +1,13 @@
+{{define "main"}}
+<div class="column notice-page">
+  {{with .Notice}}
+  <h1 class="heading">{{.Heading}}</h1>
+  <p>{{.Text}}</p>
+  {{if .Form}}{{template "signup" .}}{{end}}
+  {{if .Action}}<form method="post" action="{{.Action}}">
+    <input type="hidden" name="token" value="{{.Token}}">
+    <button>{{.Button}}</button>
+  </form>{{end}}
+  {{end}}
+</div>
+{{end}}

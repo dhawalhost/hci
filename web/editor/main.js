@@ -76,6 +76,28 @@ function setUpCover() {
 }
 
 // ---- rich text ----------------------------------------------------------
+// Line icons for the toolbar, drawn as SVG paths so the page needs no images.
+const icons = {
+  Link: "M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1",
+  "Inline code": "M8 7l-5 5 5 5M16 7l5 5-5 5",
+  "Bulleted list": "M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01",
+  "Numbered list": "M10 6h10M10 12h10M10 18h10M4 4l1.5-.5V9M3.5 15.5a1.5 1.5 0 0 1 3 .5c0 1-3 2.5-3 3.5h3",
+  Quote: "M5 17c3-1 4-3 4-6V7H4v5h4M15 17c3-1 4-3 4-6V7h-5v5h4",
+  "Code block": "M4 4h16v16H4zM10 9l-3 3 3 3M14 9l3 3-3 3",
+  Divider: "M4 12h16",
+  "Add a picture": "M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15 9h.01",
+  Undo: "M9 7L4 12l5 5M4 12h10a6 6 0 0 1 6 6",
+  Redo: "M15 7l5 5-5 5M20 12H10a6 6 0 0 0-6 6",
+};
+function icon(d) {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  for (const [k, v] of Object.entries({ viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", "stroke-width": "2", "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true" })) svg.setAttribute(k, v);
+  path.setAttribute("d", d);
+  svg.append(path);
+  return svg;
+}
+
 // The blog has no nested lists, so Tab must not make them.
 const FlatLists = Extension.create({
   name: "flatLists",
@@ -90,6 +112,8 @@ function setUpRichText() {
   const mount = el("div", { className: "rich" });
   const toolbar = el("div", { className: "toolbar", role: "toolbar", ariaLabel: "Formatting" });
   body.before(toolbar, mount);
+  // A toolbar click must not take the cursor out of the text, or fast typing is lost.
+  toolbar.addEventListener("mousedown", (e) => e.preventDefault());
 
   const insertPictures = async (editor, files) => {
     for (const file of files) {
@@ -162,7 +186,7 @@ function setUpRichText() {
   for (const b of buttons) {
     if (!b) { toolbar.append(el("span", { className: "gap" })); continue; }
     const [label, title, action, active, visible] = b;
-    const button = el("button", { type: "button", textContent: label, title, ariaLabel: title });
+    const button = el("button", { type: "button", title, ariaLabel: title }, icons[title] ? icon(icons[title]) : label);
     button.addEventListener("click", () => (action === link || action === describe || label === "Picture" ? action() : run(action)));
     toolbar.append(button);
     if (active) updates.push(() => button.setAttribute("aria-pressed", String(active())));
@@ -187,6 +211,18 @@ function setUpRichText() {
   refresh();
 }
 
+// The title and summary wrap like text but stay one line of it.
+function setUpHeading() {
+  for (const field of document.querySelectorAll("textarea.title, textarea.standfirst")) {
+    field.addEventListener("keydown", (e) => { if (e.key === "Enter") e.preventDefault(); });
+    if (CSS.supports("field-sizing", "content")) continue;
+    const grow = () => { field.style.height = "auto"; field.style.height = `${field.scrollHeight}px`; };
+    field.addEventListener("input", grow);
+    grow();
+  }
+}
+
+setUpHeading();
 setUpCover();
 setUpRichText();
 

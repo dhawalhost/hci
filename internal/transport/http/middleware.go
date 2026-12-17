@@ -94,6 +94,38 @@ func authenticate(a auth.Authenticator, log *slog.Logger, next http.Handler) htt
 	})
 }
 
+// agentRoutes is everything an agent may call, and the scope each needs. A
+// route that is not listed is closed to agents, so new routes start closed.
+var agentRoutes = map[string]string{
+	"GET /v1/assets":                                  auth.ScopeRead,
+	"GET /v1/assets/{assetID}":                        auth.ScopeRead,
+	"GET /v1/assets/{assetID}/revisions":              auth.ScopeRead,
+	"GET /v1/assets/{assetID}/revisions/{revisionID}": auth.ScopeRead,
+	"GET /v1/assets/{assetID}/publications":           auth.ScopeRead,
+	"GET /v1/destinations":                            auth.ScopeRead,
+	"GET /v1/publications/{publicationID}":            auth.ScopeRead,
+	"GET /v1/operations/{operationID}":                auth.ScopeRead,
+	"GET /v1/publication-requests":                    auth.ScopeRead,
+	"POST /v1/validate":                               auth.ScopeRead,
+	"POST /v1/preview":                                auth.ScopeRead,
+	"POST /v1/assets":                                 auth.ScopeDraft,
+	"POST /v1/assets/{assetID}/revisions":             auth.ScopeDraft,
+	"POST /v1/publication-requests":                   auth.ScopeRequestPublish,
+}
+
+func limitAgents(log *slog.Logger, mux *http.ServeMux) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if p := principalFrom(r.Context()); p.Actor.Type == auth.ActorAgent {
+			_, pattern := mux.Handler(r)
+			if scope, ok := agentRoutes[pattern]; !ok || !p.Allows(scope) {
+				writeError(w, r, log, newErr(403, "not_allowed_for_agent", "This agent token does not allow that."))
+				return
+			}
+		}
+		mux.ServeHTTP(w, r)
+	})
+}
+
 func chain(h http.Handler, mws ...func(http.Handler) http.Handler) http.Handler {
 	for i := len(mws) - 1; i >= 0; i-- {
 		h = mws[i](h)
