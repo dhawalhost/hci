@@ -1,0 +1,81 @@
+// Command admin serves the owner's web editor.
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"github.com/dhawalhost/hci/internal/adapters/devto"
+	"github.com/dhawalhost/hci/internal/admin"
+	"github.com/dhawalhost/hci/internal/app"
+	"github.com/dhawalhost/hci/internal/config"
+	"github.com/dhawalhost/hci/internal/identity"
+	"github.com/dhawalhost/hci/internal/media"
+	"github.com/dhawalhost/hci/internal/persistence/postgres"
+	"github.com/dhawalhost/hci/internal/platform/logging"
+)
+
+func main() {
+	if err := run(); err != nil {
+		fmt.Fprintln(os.Stderr, "fatal:", err)
+		os.Exit(1)
+	}
+}
+
+func run() error {
+	cfg, err := config.LoadAdmin(os.Getenv)
+	if err != nil {
+		return err
+	}
+	log, err := logging.New(os.Stderr, cfg.LogLevel, cfg.LogFormat)
+	if err != nil {
+		return err
+	}
+	slog.SetDefault(log)
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	cctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	db, err := postgres.Connect(cctx, cfg.DatabaseURL, nil)
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+
+	sec, err := app.Secrets(db, os.Getenv)
+	if err != nil {
+		return err
+	}
+	ids := identity.NewSystemGenerator()
+	devtoAPI := devto.New("https://dev.to", sec)
+	handler, err := admin.NewHandler(cctx, admin.Config{BaseURL: cfg.BaseURL, Issuer: cfg.Issuer, ClientID: cfg.ClientID,
+		ClientSecret: cfg.ClientSecret, AllowedEmails: cfg.AllowedEmails, SessionKey: cfg.SessionKey, WorkspaceID: cfg.WorkspaceID},
+		admin.Services{Content: app.NewContentService(db, ids, time.Now),
+			Publishing: app.NewPublishingService(db, ids, time.Now, app.WithDevTo(app.NewAdapters(db, ids, time.Now, ""), "https://dev.to", sec)),
+			Keys:       sec.Stored, DevTo: devtoAPI, Data: admin.Queries{Pool: db.Pool},
+			Posts: admin.PostList{Pool: db.Pool}, Media: &media.Store{Pool: db.Pool, WorkspaceID: cfg.WorkspaceID.String()}, Ping: db.Pool.Ping}, log, time.Now)
+	if err != nil {
+		return err
+	}
+	srv := &http.Server{Addr: cfg.HTTPAddr, Handler: handler, ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout: 30 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: time.Minute, MaxHeaderBytes: 32 << 10}
+	go func() {
+		<-ctx.Done()
+		sctx, c := context.WithTimeout(context.Background(), 10*time.Second)
+		defer c()
+		_ = srv.Shutdown(sctx)
+	}()
+	log.Info("editor listening", "addr", cfg.HTTPAddr)
+	if err := srv.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
+		return err
+	}
+	return nil
+}

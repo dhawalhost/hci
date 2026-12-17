@@ -1,0 +1,330 @@
+// Package admin is the owner's web editor: sign in, write, preview, publish.
+// It is a separate program from the public blog, which stays read-only.
+package admin
+
+import (
+	"context"
+	"crypto/subtle"
+	"embed"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"html/template"
+	"io"
+	"log/slog"
+	"net/http"
+	"net/url"
+	"strings"
+	"time"
+
+	"github.com/dhawalhost/hci/internal/blog"
+	"github.com/dhawalhost/hci/internal/content"
+	"github.com/dhawalhost/hci/internal/identity"
+	"github.com/dhawalhost/hci/internal/media"
+	"github.com/dhawalhost/hci/internal/publishing"
+	"github.com/dhawalhost/hci/internal/secrets"
+)
+
+//go:embed templates/*.html static/admin.css static/editor.js
+var files embed.FS
+
+// maxForm bounds a request: the largest Markdown body plus form fields, once encoded.
+const maxForm = 7 << 20
+
+// Config is what the admin needs to run.
+type Config struct {
+	BaseURL       string // where the admin is served, e.g. https://write.example.com
+	Issuer        string
+	ClientID      string
+	ClientSecret  string
+	AllowedEmails []string
+	SessionKey    string
+	WorkspaceID   identity.ID
+}
+
+// Entry is one row of the post list.
+type Entry struct {
+	ID      identity.ID
+	Title   string
+	Slug    string
+	Cover   string
+	Updated time.Time
+	States  []State
+}
+
+// State is how one post stands at one destination.
+type State struct {
+	Destination string
+	Status      publishing.PublicationStatus
+	Behind      bool // published, but not the latest saved version
+}
+
+// Lister reads the post list.
+type Lister interface {
+	Entries(ctx context.Context, workspaceID identity.ID) ([]Entry, error)
+}
+
+// Services are the same ones the API uses.
+type Services struct {
+	Content    *content.Service
+	Publishing *publishing.Service
+	Posts      Lister
+	Media      *media.Store // uploaded pictures
+	Ping       func(context.Context) error
+
+	Keys  *secrets.Store // nil: no HCI_SECRETS_KEY, so keys cannot be entered here
+	DevTo KeyChecker
+	Data  Queries // workspace-wide lists for the management pages
+}
+
+// KeyChecker asks a destination whose key this is.
+type KeyChecker interface {
+	CheckKey(ctx context.Context, key string) (string, error)
+}
+
+type server struct {
+	auth *authenticator
+	svc  Services
+	ws   identity.ID
+	base *url.URL
+	tmpl map[string]*template.Template
+	log  *slog.Logger
+}
+
+// NewHandler discovers the sign-in provider and builds the admin.
+func NewHandler(ctx context.Context, c Config, svc Services, log *slog.Logger, clock func() time.Time) (http.Handler, error) {
+	base, err := url.Parse(c.BaseURL)
+	if err != nil || base.Host == "" {
+		return nil, errors.New("admin: invalid base URL")
+	}
+	a, err := newAuthenticator(ctx, c, clock)
+	if err != nil {
+		return nil, err
+	}
+	s := &server{auth: a, svc: svc, ws: c.WorkspaceID, base: base, log: log, tmpl: map[string]*template.Template{}}
+	labels := map[publishing.PublicationStatus]string{publishing.StatusNotPublished: "not published",
+		publishing.StatusOutOfSync: "changed at destination", publishing.StatusUnknown: "needs checking", publishing.StatusDraft: "draft there"}
+	funcs := template.FuncMap{"words": func(v any) string { return strings.ReplaceAll(fmt.Sprint(v), "_", " ") }, "hue": blog.Hue, "art": blog.Art, "label": func(st publishing.PublicationStatus) string {
+		if l := labels[st]; l != "" {
+			return l
+		}
+		return string(st)
+	}, "date": func(t time.Time) string { return t.UTC().Format("2 Jan 2006 15:04") + " UTC" }}
+	for _, name := range []string{"signin", "list", "editor", "message", "connections", "activity", "conflicts", "conflict", "sources", "source"} {
+		t, err := template.New("layout.html").Funcs(funcs).ParseFS(files, "templates/layout.html", "templates/"+name+".html")
+		if err != nil {
+			return nil, err
+		}
+		s.tmpl[name] = t
+	}
+	css, err := files.ReadFile("static/admin.css")
+	if err != nil {
+		return nil, err
+	}
+
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("ok\n")) })
+	mux.HandleFunc("GET /readyz", func(w http.ResponseWriter, r *http.Request) {
+		if svc.Ping != nil && svc.Ping(r.Context()) != nil {
+			http.Error(w, "database unavailable", http.StatusServiceUnavailable)
+			return
+		}
+		_, _ = w.Write([]byte("ok\n"))
+	})
+	// The blog's stylesheet and font, so the preview looks like the post will.
+	assets := blog.Assets()
+	mux.Handle("GET /style.css", assets)
+	mux.Handle("GET /fonts/", assets)
+	mux.HandleFunc("GET /admin.css", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/css; charset=utf-8")
+		_, _ = w.Write(css)
+	})
+	script, err := files.ReadFile("static/editor.js")
+	if err != nil {
+		return nil, err
+	}
+	mux.HandleFunc("GET /editor.js", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
+		_, _ = w.Write(script)
+	})
+	if svc.Media != nil {
+		mux.HandleFunc("POST /media", s.upload)
+		// Pictures of unpublished posts are only for the signed-in writer here.
+		mux.HandleFunc("GET /media/{name}", s.signedIn(func(w http.ResponseWriter, r *http.Request, _ session) {
+			svc.Media.ServeHTTP(w, r)
+		}))
+	}
+	mux.HandleFunc("GET /login", a.start)
+	mux.HandleFunc("GET /auth/callback", s.callback)
+	mux.HandleFunc("GET /{$}", s.signedIn(s.list))
+	mux.HandleFunc("GET /new", s.signedIn(s.newPost))
+	mux.HandleFunc("POST /new", s.signedIn(s.createPost))
+	mux.HandleFunc("GET /posts/{id}", s.signedIn(s.editPost))
+	mux.HandleFunc("POST /posts/{id}", s.signedIn(s.savePost))
+	mux.HandleFunc("POST /posts/{id}/publish", s.signedIn(s.publish))
+	mux.HandleFunc("POST /posts/{id}/takedown", s.signedIn(s.takedown))
+	mux.HandleFunc("GET /connections", s.signedIn(s.connections))
+	mux.HandleFunc("POST /connections/devto", s.signedIn(s.connectDevto))
+	mux.HandleFunc("POST /connections/{id}/forget", s.signedIn(s.forgetKey))
+	mux.HandleFunc("GET /activity", s.signedIn(s.activity))
+	mux.HandleFunc("POST /activity/{id}", s.signedIn(s.act))
+	mux.HandleFunc("GET /conflicts", s.signedIn(s.conflicts))
+	mux.HandleFunc("GET /conflicts/{id}", s.signedIn(s.conflict))
+	mux.HandleFunc("POST /conflicts/{id}", s.signedIn(s.resolve))
+	mux.HandleFunc("GET /sources", s.signedIn(s.sources))
+	mux.HandleFunc("POST /sources/import", s.signedIn(s.importFile))
+	mux.HandleFunc("POST /sources", s.signedIn(s.registerSource))
+	mux.HandleFunc("GET /sources/{id}", s.signedIn(s.source))
+	mux.HandleFunc("POST /sources/{id}", s.signedIn(s.updateSource))
+	mux.HandleFunc("POST /sources/{id}/file", s.signedIn(s.ingestFile))
+	mux.HandleFunc("POST /logout", s.signedIn(func(w http.ResponseWriter, r *http.Request, _ session) {
+		a.clearCookie(w, "session")
+		http.Redirect(w, r, "/", http.StatusSeeOther)
+	}))
+	return s.secure(mux), nil
+}
+
+func (s *server) secure(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		h := w.Header()
+		h.Set("Content-Security-Policy",
+			"default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' https:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
+		h.Set("X-Content-Type-Options", "nosniff")
+		h.Set("Referrer-Policy", "same-origin")
+		h.Set("Cache-Control", "no-store")
+		if s.auth.secure {
+			h.Set("Strict-Transport-Security", "max-age=31536000")
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+type handler func(http.ResponseWriter, *http.Request, session)
+
+// upload stores one picture. It answers the editor's script, so errors are JSON.
+// The CSRF token travels in a header, which another site cannot set.
+func (s *server) upload(w http.ResponseWriter, r *http.Request) {
+	answer := func(status int, key, value string) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(status)
+		_ = json.NewEncoder(w).Encode(map[string]string{key: value})
+	}
+	sess, ok := s.auth.session(r)
+	if !ok {
+		answer(http.StatusUnauthorized, "error", "You are signed out. Sign in again in another tab.")
+		return
+	}
+	if o := r.Header.Get("Origin"); (o != "" && o != s.base.Scheme+"://"+s.base.Host) ||
+		subtle.ConstantTimeCompare([]byte(r.Header.Get("X-CSRF-Token")), []byte(sess.CSRF)) != 1 {
+		answer(http.StatusForbidden, "error", "Reload the page and try again.")
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, media.MaxBytes+64<<10)
+	file, _, err := r.FormFile("file")
+	if err != nil {
+		answer(http.StatusRequestEntityTooLarge, "error", "Choose one picture of at most 5 MB.")
+		return
+	}
+	defer file.Close()
+	data, err := io.ReadAll(file)
+	if err != nil {
+		answer(http.StatusBadRequest, "error", "The upload was interrupted.")
+		return
+	}
+	address, err := s.svc.Media.Save(r.Context(), data)
+	switch {
+	case errors.Is(err, media.ErrType) || errors.Is(err, media.ErrTooLarge):
+		answer(http.StatusUnsupportedMediaType, "error", strings.ToUpper(err.Error()[:1])+err.Error()[1:]+".")
+	case err != nil:
+		s.log.Error("picture not stored", "err", err.Error())
+		answer(http.StatusInternalServerError, "error", "The picture could not be saved.")
+	default:
+		answer(http.StatusOK, "url", address)
+	}
+}
+
+// signedIn guards every page that reads or changes content. Writes also need the
+// session's CSRF token and, if the browser says where it came from, this origin.
+func (s *server) signedIn(next handler) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		sess, ok := s.auth.session(r)
+		if r.Method == http.MethodPost {
+			r.Body = http.MaxBytesReader(w, r.Body, maxForm)
+			parse := r.ParseForm
+			if strings.HasPrefix(r.Header.Get("Content-Type"), "multipart/form-data") {
+				parse = func() error { return r.ParseMultipartForm(maxForm) }
+			}
+			if err := parse(); err != nil {
+				s.message(w, r, http.StatusRequestEntityTooLarge, session{}, "Too large", "That is more text than one post can hold.", "")
+				return
+			}
+			if !ok {
+				// Hand the text back, so an expired session does not lose writing.
+				s.message(w, r, http.StatusUnauthorized, session{}, "You are signed out",
+					"Nothing was saved. Copy your text below, sign in again and paste it back.", r.PostForm.Get("body"))
+				return
+			}
+			if o := r.Header.Get("Origin"); (o != "" && o != s.base.Scheme+"://"+s.base.Host) ||
+				subtle.ConstantTimeCompare([]byte(r.PostForm.Get("csrf")), []byte(sess.CSRF)) != 1 {
+				s.message(w, r, http.StatusForbidden, sess, "Request refused", "Reload the page and try again.", r.PostForm.Get("body"))
+				return
+			}
+		} else if !ok {
+			s.render(w, http.StatusOK, "signin", page{Title: "Sign in"})
+			return
+		}
+		next(w, r, sess)
+	}
+}
+
+func (s *server) callback(w http.ResponseWriter, r *http.Request) {
+	if err := s.auth.finish(w, r); err != nil {
+		s.log.Warn("sign-in refused", "reason", err.Error())
+		s.message(w, r, http.StatusForbidden, session{}, "Not signed in", strings.ToUpper(err.Error()[:1])+err.Error()[1:]+".", "")
+		return
+	}
+	http.Redirect(w, r, "/", http.StatusSeeOther)
+}
+
+type page struct {
+	Title   string
+	Email   string
+	CSRF    string
+	Message string
+	Text    string // the user's own text, handed back
+	Entries []Entry
+	Editor  *editorPage
+	Query   string
+	Show    string
+	Tabs    []tab
+
+	Section     string // which menu entry is current
+	Connections *connectionsPage
+	Activity    []ActivityRow
+	Conflicts   []ConflictRow
+	Conflict    *conflictPage
+	Sources     *sourcesPage
+	Source      *sourcePage
+}
+
+type tab struct {
+	Name, URL string
+	Count     int
+	Current   bool
+}
+
+func (s *server) render(w http.ResponseWriter, status int, name string, p page) {
+	var b strings.Builder
+	if err := s.tmpl[name].Execute(&b, p); err != nil {
+		s.log.Error("template failed", "page", name, "err", err.Error())
+		http.Error(w, "internal error", http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.WriteHeader(status)
+	_, _ = w.Write([]byte(b.String()))
+}
+
+func (s *server) message(w http.ResponseWriter, _ *http.Request, status int, sess session, title, msg, text string) {
+	s.render(w, status, "message", page{Title: title, Email: sess.Email, CSRF: sess.CSRF, Message: msg, Text: text})
+}

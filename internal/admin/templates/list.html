@@ -1,0 +1,17 @@
+{{define "body"}}<div class="wrap">
+<div class="intro"><h1 class="heading">Posts</h1><a class="pill big" href="/new">New post</a></div>
+<div class="filters">
+  <p class="topics">{{range .Tabs}}<a href="{{.URL}}" {{if .Current}}aria-current="page"{{end}}>{{.Name}} {{.Count}}</a>{{end}}</p>
+  <form method="get" action="/" role="search"><input type="hidden" name="show" value="{{.Show}}"><label class="visually-hidden" for="q">Search titles</label><input id="q" type="search" name="q" value="{{.Query}}" placeholder="Search titles"></form>
+</div>
+{{if .Entries}}<ul class="rows">
+{{range .Entries}}<li class="h{{hue .Slug}}">
+  <div class="thumb">{{if .Cover}}<img src="{{.Cover}}" alt="" loading="lazy">{{else}}{{art .Slug}}{{end}}</div>
+  <div class="text">
+    <h3><a href="/posts/{{.ID}}">{{.Title}}</a></h3>
+    <p class="meta"><span>Edited {{date .Updated}}</span></p>
+  </div>
+  <p class="states">{{range .States}}<span class="state s-{{.Status}}">{{.Destination}}: {{if .Behind}}changes not published{{else}}{{label .Status}}{{end}}</span>{{else}}<span class="state">Draft</span>{{end}}</p>
+</li>
+{{end}}</ul>{{else}}<p class="empty">{{if .Query}}Nothing matches that search.{{else}}No posts here yet. Start with New post.{{end}}</p>{{end}}
+</div>{{end}}

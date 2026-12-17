@@ -1,0 +1,17 @@
+{{define "body"}}{{$p := .}}{{with .Conflict}}<div class="wrap">
+<h1 class="heading">{{if .Title}}{{.Title}}{{else}}Conflict{{end}}</h1>
+<p class="lede">Lines marked minus are only in the latest version. Lines marked plus are only in the other one. <a href="/posts/{{.Asset}}">Open the post</a></p>
+{{if .Diff}}<pre class="diff">{{range .Diff}}<span class="{{if eq .Mark "+"}}add{{else if eq .Mark "-"}}del{{else}}same{{end}}">{{if .Mark}}{{.Mark}}{{else}} {{end}} {{.Text}}
+</span>{{end}}</pre>{{end}}
+{{if .Open}}<form method="post" action="/conflicts/{{.ID}}">
+  <input type="hidden" name="csrf" value="{{$p.CSRF}}"><input type="hidden" name="head" value="{{.Head}}">
+  <label class="field">Merged text (starts as the latest version)
+  <textarea name="body" rows="20">
+{{.Text}}</textarea></label>
+  <div class="actions">
+    <button class="pill" name="do" value="merge">Save merged text</button>
+    <button class="pill quiet" name="do" value="other">Use the other version</button>
+    <button class="pill quiet" name="do" value="keep">Keep the latest, dismiss</button>
+  </div>
+</form>{{else}}<p class="notice">This conflict is {{.Status}}.</p>{{end}}
+</div>{{end}}{{end}}

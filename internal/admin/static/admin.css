@@ -1,0 +1,127 @@
+/* The blog's stylesheet is loaded first: type, colours, header, hero, cards and
+   post layout come from there. This adds only what writing needs. */
+.admin { padding-bottom: 5rem; }
+.admin header.site nav { flex-wrap: wrap; align-items: center; }
+.admin header.site nav form { margin: 0; display: flex; gap: .75rem; align-items: center; }
+.admin .who { font-weight: 600; color: var(--soft); overflow-wrap: anywhere; }
+
+.pill { display: inline-block; padding: .55rem 1.2rem; border: 3px solid var(--ink); border-radius: 99px; background: var(--ink); color: var(--bg); font: 800 .95rem/1.2 var(--head); text-decoration: none; cursor: pointer; transition: transform .15s, box-shadow .15s; }
+.pill:hover { transform: translate(-2px, -2px); box-shadow: 4px 4px 0 var(--hot); }
+.pill.big { padding: .8rem 1.7rem; font-size: 1.1rem; }
+.pill.quiet { background: transparent; color: var(--ink); }
+.pill.danger { background: transparent; color: var(--ink); border-color: var(--hot); }
+
+.admin .notice { margin: 0 0 1.5rem; padding: .8rem 1.2rem; border-radius: 14px; background: #ffc21a; color: #141218; font: 700 1rem/1.5 var(--head); }
+.admin > main > .wrap:first-child > .notice { margin-top: .5rem; }
+
+.admin .intro { padding-top: 2rem; }
+.admin .intro .heading { margin: 0; }
+.states { display: flex; flex-wrap: wrap; gap: .4rem; margin: 0 0 1rem; }
+.state { display: inline-block; padding: .1rem .7rem; border: 2px solid currentColor; border-radius: 99px; font: 800 .8rem/1.6 var(--head); }
+.state.s-published { background: #12b98c; border-color: #12b98c; color: #141218; }
+.state.s-failed, .state.s-unknown, .state.s-out_of_sync { background: #ff5436; border-color: #ff5436; color: #141218; }
+
+.desk aside h2 { margin: 0 0 .25rem; font-size: 1.35rem; font-weight: 800; letter-spacing: -.02em; }
+.desk aside .hint { margin: 0 0 1rem; color: var(--soft); font-size: 1rem; }
+.target { margin: 0 0 1.25rem; padding: 1.1rem 1.25rem 1.25rem; border-radius: 20px; background: var(--panel); font-family: var(--head); }
+.target p { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem; margin: 0 0 .5rem; }
+.target .check { display: block; font-size: .95rem; }
+.history { margin: .5rem 0 0; padding: 0; list-style: none; border-left: 3px solid var(--line); font: 1rem/1.4 var(--head); }
+.history li { padding: .4rem 0 .4rem 1rem; }
+.history span { display: block; color: var(--soft); font-size: .85rem; }
+
+/* Posts: compact rows with the post's picture. */
+.filters { display: flex; flex-wrap: wrap; gap: 1rem 2rem; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; }
+.filters .topics { margin: 0; }
+.filters form { margin: 0; flex: 0 1 20rem; }
+.filters input[type=search] { width: 100%; padding: .55rem 1.1rem; border: 3px solid var(--line); border-radius: 99px; background: transparent; color: inherit; font: 600 1rem var(--head); }
+.rows { margin: 0; padding: 0; list-style: none; }
+.rows li { position: relative; display: grid; grid-template-columns: 9rem minmax(0, 1fr) auto; gap: 1.25rem; align-items: center; padding: 1rem; margin: 0 -1rem; border-radius: 18px; }
+.rows li:hover { background: var(--panel); }
+.rows li:focus-within { outline: 4px solid var(--accent); }
+.rows .thumb { overflow: hidden; border-radius: 12px; border-bottom: 6px solid var(--hue); }
+.rows .thumb svg, .rows .thumb img { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: cover; }
+.rows h3 { margin: 0 0 .25rem; font-size: 1.35rem; font-weight: 800; letter-spacing: -.02em; line-height: 1.2; }
+.rows h3 a { color: inherit; text-decoration: none; }
+.rows h3 a::after { content: ""; position: absolute; inset: 0; }
+.rows .meta { color: var(--soft); }
+.rows .states { margin: 0; justify-content: flex-end; }
+@media (max-width: 40rem) { .rows li { grid-template-columns: 5.5rem minmax(0, 1fr); } .rows .states { grid-column: 1 / -1; justify-content: flex-start; } }
+
+/* Writing: a bar of actions, then a calm single column. The post's colour is an accent. */
+.actionbar { position: sticky; top: 0; z-index: 4; background: var(--bg); border-bottom: 5px solid var(--hue); }
+.actionbar .wrap { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; padding-top: .6rem; padding-bottom: .6rem; }
+.actionbar .status { margin-right: auto; color: var(--soft); font: 700 .95rem var(--head); }
+.actionbar .status.bad { color: var(--ink); background: #ff5436; border-radius: 99px; padding: .1rem .8rem; }
+.pill.hot { background: var(--hue); border-color: var(--hue); color: var(--on); }
+.desk { display: grid; grid-template-columns: minmax(0, 48rem); justify-content: center; gap: 3rem; padding-top: 2rem; }
+.desk > * { min-width: 0; }
+@media (min-width: 70rem) {
+  .desk { grid-template-columns: minmax(0, 48rem) 18rem; }
+  .desk aside { position: sticky; top: 6rem; align-self: start; max-height: calc(100vh - 7rem); overflow: auto; }
+}
+.desk aside { scroll-margin-top: 5rem; }
+.coverbox img { display: block; width: 100%; max-height: 24rem; object-fit: cover; border-radius: 18px; }
+.coveractions { display: flex; flex-wrap: wrap; gap: .6rem; margin: .75rem 0 1.25rem; }
+.desk .writing input.title, .desk .writing input.standfirst, .details input { width: 100%; border: 0; background: transparent; color: inherit; padding: .2rem 0; }
+.desk .writing input::placeholder { color: var(--soft); opacity: .7; }
+.desk .writing input.title { font: 800 clamp(2.1rem, 5vw, 3.25rem)/1.1 var(--head); letter-spacing: -.03em; }
+.desk .writing input.standfirst { margin: 0 0 .75rem; color: var(--soft); font: 1.3rem/1.45 var(--serif); }
+.details { display: flex; flex-wrap: wrap; gap: .5rem 2rem; margin-bottom: 1.5rem; padding-bottom: 1rem; border-bottom: 2px solid var(--line); font: 800 .9rem var(--head); }
+.details label { display: flex; flex: 1 1 16rem; gap: .6rem; align-items: center; }
+.details input { flex: 1; min-width: 0; font: 600 .95rem var(--head); }
+.admin textarea { display: block; width: 100%; padding: 1.5rem; border: 0; border-radius: 16px; background: var(--panel); color: var(--ink); font: 1rem/1.8 var(--mono); resize: vertical; tab-size: 4; }
+.admin textarea[hidden] { display: none; }
+.actions { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 1rem; }
+
+.toolbar { position: sticky; top: 4.2rem; z-index: 3; display: flex; flex-wrap: wrap; gap: .2rem; align-items: center; margin: 0 0 1rem; padding: .4rem; border-radius: 16px; background: var(--ink); color: var(--bg); }
+.toolbar button { min-width: 1.85rem; padding: .35rem .35rem; border: 0; border-radius: 10px; background: transparent; color: inherit; font: 800 .85rem/1.2 var(--head); cursor: pointer; }
+.toolbar button:hover { background: color-mix(in srgb, var(--bg) 22%, transparent); }
+.toolbar button[aria-pressed=true] { background: var(--hue); color: var(--on); }
+.toolbar button:disabled { opacity: .35; cursor: default; }
+.toolbar button[hidden] { display: none; }
+.toolbar .gap { width: 2px; height: 1.4rem; margin: 0 .1rem; background: color-mix(in srgb, var(--bg) 30%, transparent); }
+.toolbar .mode { margin-left: auto; }
+
+/* What is typed looks like what readers get. ProseMirror needs the first rules. */
+.ProseMirror { position: relative; min-height: 24rem; padding-bottom: 4rem; word-wrap: break-word; white-space: pre-wrap; white-space: break-spaces; font-variant-ligatures: none; outline: 0; }
+.ProseMirror li > p { margin: 0; }
+.rich.empty .ProseMirror > p:first-child::before { content: "Start writing. Drop or paste pictures anywhere."; float: left; height: 0; color: var(--soft); pointer-events: none; }
+.ProseMirror img.ProseMirror-selectednode, .ProseMirror hr.ProseMirror-selectednode { outline: 4px solid var(--accent); outline-offset: 3px; }
+.ProseMirror-gapcursor { position: relative; display: block; border-top: 2px solid var(--ink); width: 2rem; }
+
+.preview { margin-top: 4rem; border-top: 6px solid var(--ink); scroll-margin-top: 1rem; }
+.previewing { font: 800 1rem var(--head); padding-top: 1rem; padding-bottom: 1rem; margin-top: 0; margin-bottom: 0; }
+.preview header.post { margin-bottom: 2.5rem; }
+.admin section.narrow label { display: block; font: 800 1rem var(--head); margin-bottom: .5rem; }
+@media (prefers-reduced-motion: reduce) { .pill:hover { transform: none; } }
+/* A workspace reloads on every save: covers stay still here. */
+.admin .hero .tile, .admin .band .tile { animation: none; }
+@media (max-width: 40rem) { .admin .who { display: none; } .details label { flex-basis: 100%; } .toolbar { position: static; } .actionbar .status { flex-basis: 100%; } }
+.admin a.button, .admin a.pill { text-decoration: none; }
+@view-transition { navigation: none; }
+
+/* Management pages. */
+.admin .narrow { max-width: 46rem; }
+.lede { margin: 0 0 2rem; color: var(--soft); }
+.admin .cards { margin: 0 0 2.5rem; padding: 0; list-style: none; }
+.cards li { padding: 1.1rem 0; border-top: 2px solid var(--line); }
+.cards h2, .panel h2 { margin: 0 0 .4rem; font-size: 1.3rem; }
+.cards h2 a { color: inherit; }
+.cards p { margin: .3rem 0; }
+.cards form { margin: 0; }
+.account, .when { color: var(--soft); font-weight: 600; font-size: .9rem; }
+.problem { padding: .4rem .8rem; border-left: 6px solid #ff5436; }
+.panel { margin: 0 0 2rem; padding: 1.5rem; border-radius: 16px; background: var(--panel); }
+.field { display: block; margin: 0 0 1rem; font: 800 .95rem var(--head); }
+.field input, .field select { display: block; width: 100%; max-width: 30rem; margin-top: .3rem; padding: .55rem .8rem; border: 2px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--ink); font: 1rem var(--head); }
+.field textarea { margin-top: .3rem; font-weight: 400; }
+.panel fieldset { border: 0; padding: 0; margin: 0 0 1rem; }
+.panel .check { display: block; margin-bottom: .6rem; }
+.diff { overflow: auto; max-height: 26rem; padding: 1rem; border-radius: 16px; background: var(--panel); color: var(--ink); font: .9rem/1.6 var(--mono); }
+.diff span { display: block; white-space: pre-wrap; }
+.diff .add { background: color-mix(in srgb, #13b57a 28%, transparent); }
+.diff .del { background: color-mix(in srgb, #ff5436 28%, transparent); }
+.admin header.site nav { flex-wrap: wrap; }
+.admin header.site nav a[aria-current=page] { text-decoration: underline; text-decoration-thickness: 4px; text-underline-offset: 6px; }
+.target .check strong { font-size: 1.05rem; }
