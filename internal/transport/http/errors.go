@@ -6,10 +6,10 @@ import (
 	"log/slog"
 	"net/http"
 
-	"hci/internal/content"
-	"hci/internal/idempotency"
-	"hci/internal/identity"
-	"hci/internal/publishing"
+	"github.com/dhawalhost/hci/internal/content"
+	"github.com/dhawalhost/hci/internal/idempotency"
+	"github.com/dhawalhost/hci/internal/identity"
+	"github.com/dhawalhost/hci/internal/publishing"
 )
 
 type apiError struct {

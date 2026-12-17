@@ -10,11 +10,11 @@ import (
 	"sync"
 	"testing"
 
-	"hci/internal/content"
-	"hci/internal/idempotency"
-	"hci/internal/identity"
-	"hci/internal/persistence/postgres"
-	"hci/internal/uow"
+	"github.com/dhawalhost/hci/internal/content"
+	"github.com/dhawalhost/hci/internal/idempotency"
+	"github.com/dhawalhost/hci/internal/identity"
+	"github.com/dhawalhost/hci/internal/persistence/postgres"
+	"github.com/dhawalhost/hci/internal/uow"
 )
 
 func docText(t string) content.CanonicalDocument {

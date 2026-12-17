@@ -5,8 +5,8 @@ import (
 	"net/http"
 	"time"
 
-	"hci/internal/auth"
-	"hci/internal/publishing"
+	"github.com/dhawalhost/hci/internal/auth"
+	"github.com/dhawalhost/hci/internal/publishing"
 )
 
 type destinationDTO struct {
@@ -34,6 +34,8 @@ type publicationDTO struct {
 	RemoteContentID     *string         `json:"remote_content_id"`
 	RemoteURL           *string         `json:"remote_url"`
 	CanonicalURL        *string         `json:"canonical_url"`
+	RequestedCanonical  *string         `json:"requested_canonical_url"`
+	Draft               bool            `json:"draft"`
 	DeliveredRevisionID *string         `json:"delivered_revision_id"`
 	RemoteVersionToken  *string         `json:"remote_version_token"`
 	LastVerifiedAt      *time.Time      `json:"last_verified_at"`
@@ -52,6 +54,7 @@ func strp(s string) *string {
 func toPublicationDTO(p publishing.Publication) publicationDTO {
 	return publicationDTO{ID: p.ID.String(), AssetID: p.AssetID.String(), DestinationID: p.DestinationID.String(), Status: string(p.Status),
 		RemoteContentID: strp(p.RemoteContentID), RemoteURL: strp(p.RemoteURL), CanonicalURL: strp(p.CanonicalURL),
+		RequestedCanonical: strp(p.RequestedCanonical), Draft: p.Draft,
 		DeliveredRevisionID: idPtr(p.DeliveredRevisionID), RemoteVersionToken: strp(p.RemoteVersionToken),
 		LastVerifiedAt: p.LastVerifiedAt, LastObservation: p.LastObservation, CreatedAt: p.CreatedAt, UpdatedAt: p.UpdatedAt}
 }
@@ -62,6 +65,7 @@ type operationDTO struct {
 	Type              string     `json:"type"`
 	DesiredRevisionID string     `json:"desired_revision_id"`
 	OverwriteRemote   bool       `json:"overwrite_remote"`
+	Draft             bool       `json:"draft"`
 	Status            string     `json:"status"`
 	AttemptCount      int        `json:"attempt_count"`
 	NextAttemptAt     *time.Time `json:"next_attempt_at"`
@@ -73,7 +77,7 @@ type operationDTO struct {
 
 func toOperationDTO(o publishing.Operation) operationDTO {
 	return operationDTO{ID: o.ID.String(), PublicationID: o.PublicationID.String(), Type: string(o.Type),
-		DesiredRevisionID: o.DesiredRevisionID.String(), OverwriteRemote: o.OverwriteRemote, Status: string(o.Status),
+		DesiredRevisionID: o.DesiredRevisionID.String(), OverwriteRemote: o.OverwriteRemote, Draft: o.Draft, Status: string(o.Status),
 		AttemptCount: o.AttemptCount, NextAttemptAt: o.NextAttemptAt, LastErrorCode: strp(o.LastErrorCode),
 		LastErrorMessage: strp(o.LastErrorMessage), CreatedAt: o.CreatedAt, UpdatedAt: o.UpdatedAt}
 }
@@ -128,6 +132,7 @@ func (s *server) createPublication(w http.ResponseWriter, r *http.Request) {
 	}
 	var req struct {
 		DestinationID string `json:"destination_id"`
+		CanonicalURL  string `json:"canonical_url"`
 	}
 	if err := decodeBody(w, r, s.MaxBodyBytes, &req); err != nil {
 		writeError(w, r, s.Log, err)
@@ -139,7 +144,7 @@ func (s *server) createPublication(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	pub, err := s.Publishing.CreatePublication(r.Context(), publishing.CreatePublicationCommand{WorkspaceID: p.WorkspaceID, Actor: pubActor(p),
-		RequestID: RequestIDFrom(r.Context()), AssetID: aid, DestinationID: did})
+		RequestID: RequestIDFrom(r.Context()), AssetID: aid, DestinationID: did, CanonicalURL: req.CanonicalURL})
 	if err != nil {
 		writeError(w, r, s.Log, err)
 		return
@@ -201,13 +206,14 @@ func (s *server) enqueueOperation(w http.ResponseWriter, r *http.Request) {
 		Type              string  `json:"type"`
 		DesiredRevisionID *string `json:"desired_revision_id"`
 		OverwriteRemote   bool    `json:"overwrite_remote"`
+		Draft             bool    `json:"draft"`
 	}
 	if err := decodeBody(w, r, s.MaxBodyBytes, &req); err != nil {
 		writeError(w, r, s.Log, err)
 		return
 	}
 	cmd := publishing.EnqueueCommand{WorkspaceID: p.WorkspaceID, Actor: pubActor(p), RequestID: RequestIDFrom(r.Context()),
-		IdempotencyKey: key, PublicationID: id, Type: publishing.OperationType(req.Type), OverwriteRemote: req.OverwriteRemote}
+		IdempotencyKey: key, PublicationID: id, Type: publishing.OperationType(req.Type), OverwriteRemote: req.OverwriteRemote, Draft: req.Draft}
 	if req.DesiredRevisionID != nil {
 		rid, err := parseID(*req.DesiredRevisionID, "desired_revision_id")
 		if err != nil {

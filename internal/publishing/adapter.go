@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"time"
 
-	"hci/internal/content"
-	"hci/internal/identity"
+	"github.com/dhawalhost/hci/internal/content"
+	"github.com/dhawalhost/hci/internal/identity"
 )
 
 // Target identifies the destination a call is scoped to (tenant isolation at the remote).
@@ -24,6 +24,8 @@ type Capabilities struct {
 	IdempotencyReference  bool   `json:"idempotency_reference"`  // FindByIdempotencyReference is reliable
 	OptimisticConcurrency bool   `json:"optimistic_concurrency"` // honours ExpectedVersionToken
 	UnsupportedBlocks     string `json:"unsupported_blocks"`     // how unsupported blocks are rendered
+	Draft                 bool   `json:"draft"`                  // implements Drafter
+	CanonicalURL          bool   `json:"canonical_url"`          // stores and reports PublishRequest.CanonicalURL
 }
 
 type PublishRequest struct {
@@ -35,6 +37,8 @@ type PublishRequest struct {
 	Slug         string
 	Document     content.CanonicalDocument
 	ContentHash  string
+	CanonicalURL string // empty = destination default
+	Draft        bool   // deliver without making it public
 	// ExpectedVersionToken is the remote version this update is based on. Empty = overwrite.
 	ExpectedVersionToken string
 }
@@ -54,6 +58,13 @@ type RemotePublication struct {
 	// actually stores, not echoed from the request.
 	ContentHash string
 	Slug        string
+	Draft       bool // only reported by GetDraft
+}
+
+// Drafter is implemented by adapters with Capabilities.Draft. GetDraft reads the
+// object whether or not it is public and sets RemotePublication.Draft.
+type Drafter interface {
+	GetDraft(ctx context.Context, t Target, remoteID string) (RemotePublication, error)
 }
 
 // Adapter is a destination integration. Calls must be safe to retry with the

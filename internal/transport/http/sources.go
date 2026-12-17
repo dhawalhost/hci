@@ -4,7 +4,7 @@ import (
 	"net/http"
 	"time"
 
-	"hci/internal/content"
+	"github.com/dhawalhost/hci/internal/content"
 )
 
 type sourceDTO struct {

@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"hci/internal/app"
-	"hci/internal/identity"
+	"github.com/dhawalhost/hci/internal/app"
+	"github.com/dhawalhost/hci/internal/identity"
 )
 
 func TestPublishingOverHTTP(t *testing.T) {

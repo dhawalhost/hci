@@ -10,8 +10,8 @@ import (
 	"encoding/json"
 	"time"
 
-	"hci/internal/identity"
-	"hci/internal/uow"
+	"github.com/dhawalhost/hci/internal/identity"
+	"github.com/dhawalhost/hci/internal/uow"
 )
 
 type PublicationStatus string
@@ -19,6 +19,7 @@ type PublicationStatus string
 const (
 	StatusNotPublished PublicationStatus = "not_published"
 	StatusPublishing   PublicationStatus = "publishing"
+	StatusDraft        PublicationStatus = "draft" // remote object exists, not public
 	StatusPublished    PublicationStatus = "published"
 	StatusOutOfSync    PublicationStatus = "out_of_sync"
 	StatusFailed       PublicationStatus = "failed"
@@ -74,7 +75,9 @@ type Publication struct {
 	DestinationID       identity.ID       `json:"destination_id"`
 	RemoteContentID     string            `json:"remote_content_id"`
 	RemoteURL           string            `json:"remote_url"`
-	CanonicalURL        string            `json:"canonical_url"`
+	CanonicalURL        string            `json:"canonical_url"` // as reported by the destination
+	RequestedCanonical  string            `json:"requested_canonical_url"`
+	Draft               bool              `json:"draft"`
 	DeliveredRevisionID *identity.ID      `json:"delivered_revision_id"`
 	RemoteVersionToken  string            `json:"remote_version_token"`
 	Status              PublicationStatus `json:"status"`
@@ -92,6 +95,7 @@ type Operation struct {
 	Type              OperationType   `json:"type"`
 	DesiredRevisionID identity.ID     `json:"desired_revision_id"`
 	OverwriteRemote   bool            `json:"overwrite_remote"`
+	Draft             bool            `json:"draft"`
 	IdempotencyKey    string          `json:"idempotency_key"`
 	RequestHash       string          `json:"-"`
 	Status            OperationStatus `json:"status"`
@@ -132,6 +136,7 @@ type Store interface {
 	CreateDestination(ctx context.Context, tx uow.Tx, d Destination) error
 	GetDestination(ctx context.Context, tx uow.Tx, ws, id identity.ID) (Destination, error)
 	ListDestinations(ctx context.Context, ws identity.ID) ([]Destination, error)
+	SetDestinationRef(ctx context.Context, tx uow.Tx, ws, id identity.ID, ref string) error
 
 	CreatePublication(ctx context.Context, tx uow.Tx, p Publication) error
 	// GetPublication with forUpdate=true takes the row lock that serialises operations.

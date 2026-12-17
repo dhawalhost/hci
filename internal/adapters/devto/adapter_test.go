@@ -8,10 +8,10 @@ import (
 	"strings"
 	"testing"
 
-	"hci/internal/content"
-	"hci/internal/identity"
-	"hci/internal/publishing"
-	"hci/internal/secrets"
+	"github.com/dhawalhost/hci/internal/content"
+	"github.com/dhawalhost/hci/internal/identity"
+	"github.com/dhawalhost/hci/internal/publishing"
+	"github.com/dhawalhost/hci/internal/secrets"
 )
 
 func TestRenderMarkdownAndFrontMatterGuard(t *testing.T) {

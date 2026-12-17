@@ -1,19 +1,31 @@
 package app
 
 import (
+	"strings"
 	"time"
 
-	"hci/internal/adapters/devto"
-	"hci/internal/adapters/ownedblog"
-	"hci/internal/identity"
-	"hci/internal/persistence/postgres"
-	"hci/internal/publishing"
-	"hci/internal/secrets"
+	"github.com/dhawalhost/hci/internal/adapters/devto"
+	"github.com/dhawalhost/hci/internal/adapters/ownedblog"
+	"github.com/dhawalhost/hci/internal/identity"
+	"github.com/dhawalhost/hci/internal/persistence/postgres"
+	"github.com/dhawalhost/hci/internal/publishing"
+	"github.com/dhawalhost/hci/internal/secrets"
 )
 
-// WithDevTo adds the DEV.to adapter. Secrets are read from the environment per call.
-func WithDevTo(r publishing.Registry, baseURL string, getenv func(string) string) publishing.Registry {
-	r[devto.Kind] = devto.New(baseURL, secrets.Env{Getenv: getenv})
+// Secrets reads keys from the environment (env:NAME) and, when
+// HCI_SECRETS_KEY is set, from the encrypted store (db:NAME).
+func Secrets(db *postgres.DB, getenv func(string) string) (secrets.Combined, error) {
+	store, err := secrets.NewStore(db.Pool, getenv("HCI_SECRETS_KEY"))
+	return secrets.Combined{Env: secrets.Env{Getenv: getenv}, Stored: store}, err
+}
+
+// WithDevTo adds the DEV.to adapter. Secrets are read per call.
+func WithDevTo(r publishing.Registry, baseURL string, sec secrets.Resolver) publishing.Registry {
+	d := devto.New(baseURL, sec)
+	if own, ok := r[ownedblog.Kind].(*ownedblog.Adapter); ok {
+		d.MediaBase = strings.TrimRight(own.BaseURL, "/")
+	}
+	r[devto.Kind] = d
 	return r
 }
 

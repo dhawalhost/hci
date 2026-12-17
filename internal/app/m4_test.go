@@ -10,13 +10,13 @@ import (
 	"testing"
 	"time"
 
-	"hci/internal/adapters/ownedblog"
-	"hci/internal/app"
-	"hci/internal/content"
-	"hci/internal/idempotency"
-	"hci/internal/identity"
-	"hci/internal/publishing"
-	"hci/internal/uow"
+	"github.com/dhawalhost/hci/internal/adapters/ownedblog"
+	"github.com/dhawalhost/hci/internal/app"
+	"github.com/dhawalhost/hci/internal/content"
+	"github.com/dhawalhost/hci/internal/idempotency"
+	"github.com/dhawalhost/hci/internal/identity"
+	"github.com/dhawalhost/hci/internal/publishing"
+	"github.com/dhawalhost/hci/internal/uow"
 )
 
 // faultAdapter decorates the real owned-blog adapter with scripted failures.

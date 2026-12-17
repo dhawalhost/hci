@@ -25,8 +25,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"hci/internal/publishing"
-	"hci/internal/secrets"
+	"github.com/dhawalhost/hci/internal/publishing"
+	"github.com/dhawalhost/hci/internal/secrets"
 )
 
 // Kind is the destination kind.
@@ -46,9 +46,10 @@ const (
 // Adapter implements publishing.Adapter.
 type Adapter struct {
 	BaseURL       string // https://dev.to
-	Secrets       secrets.Env
+	Secrets       secrets.Resolver
 	HTTP          *http.Client
 	WriteInterval time.Duration // DEV allows one write per second per key
+	MediaBase     string        // public address that serves uploaded pictures
 	PerPage       int
 	MaxPages      int
 
@@ -58,7 +59,7 @@ type Adapter struct {
 
 // New returns an adapter with production defaults. Redirects are never followed:
 // Go would forward the custom api-key header to the redirect target.
-func New(baseURL string, sec secrets.Env) *Adapter {
+func New(baseURL string, sec secrets.Resolver) *Adapter {
 	return &Adapter{BaseURL: strings.TrimRight(baseURL, "/"), Secrets: sec, WriteInterval: 1100 * time.Millisecond,
 		HTTP: &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
 }
@@ -66,7 +67,7 @@ func New(baseURL string, sec secrets.Env) *Adapter {
 // Capabilities: delete means unpublish; version checks are read-then-write only.
 func (a *Adapter) Capabilities(context.Context) (publishing.Capabilities, error) {
 	return publishing.Capabilities{Update: true, Delete: true, IdempotencyReference: true, OptimisticConcurrency: false,
-		UnsupportedBlocks: "verbatim_markdown"}, nil
+		UnsupportedBlocks: "verbatim_markdown", Draft: true, CanonicalURL: true}, nil
 }
 
 // ValidateConfig requires a secret reference.
@@ -77,6 +78,7 @@ type payload struct {
 	body  string
 	desc  string
 	tags  []string
+	cover string
 }
 
 func build(req publishing.PublishRequest) (payload, error) {
@@ -98,6 +100,23 @@ func build(req publishing.PublishRequest) (payload, error) {
 	return payload{title: title, body: body, desc: req.Document.Metadata.Description, tags: devTags(req.Document.Metadata.Tags)}, nil
 }
 
+// build makes addresses of uploaded pictures whole, so DEV can fetch them.
+func (a *Adapter) build(req publishing.PublishRequest) (payload, error) {
+	p, err := build(req)
+	if err != nil {
+		return p, err
+	}
+	cover := req.Document.Metadata.Cover
+	if strings.HasPrefix(cover, "/") {
+		cover = a.MediaBase + cover
+	}
+	if strings.HasPrefix(cover, "https://") {
+		p.cover = cover
+	}
+	p.body = strings.ReplaceAll(p.body, "](/media/", "]("+a.MediaBase+"/media/")
+	return p, nil
+}
+
 func hashOf(v any) string {
 	b, _ := json.Marshal(v)
 	h := sha256.Sum256(append([]byte("devto:v1\n"), b...))
@@ -112,7 +131,7 @@ func contentHash(title, body string) string {
 
 // Fingerprint implements publishing.Adapter.
 func (a *Adapter) Fingerprint(req publishing.PublishRequest) (string, error) {
-	p, err := build(req)
+	p, err := a.build(req)
 	if err != nil {
 		return "", err
 	}
@@ -147,6 +166,20 @@ func (a *Adapter) key(t publishing.Target) (string, error) {
 		return "", publishing.NewAdapterError(publishing.ClassAuth, "secret_unavailable", err.Error())
 	}
 	return k, nil
+}
+
+// CheckKey asks DEV whose key this is. The key is used for this call only.
+func (a *Adapter) CheckKey(ctx context.Context, key string) (string, error) {
+	var me struct {
+		Username string `json:"username"`
+	}
+	if err := a.do(ctx, http.MethodGet, "/api/users/me", key, nil, &me); err != nil {
+		return "", err
+	}
+	if me.Username == "" {
+		return "", errors.New("devto: the response named no user")
+	}
+	return me.Username, nil
 }
 
 // throttle spaces writes made with one key.
@@ -301,21 +334,31 @@ type articleBody struct {
 	BodyMarkdown *string   `json:"body_markdown,omitempty"`
 	Description  *string   `json:"description,omitempty"`
 	Tags         *[]string `json:"tags,omitempty"`
+	CanonicalURL string    `json:"canonical_url,omitempty"`
 	Published    bool      `json:"published"`
+	MainImage    string    `json:"main_image,omitempty"`
 }
 
-func writeBody(p payload, ref string) map[string]articleBody {
+func writeBody(p payload, ref, canonical string, draft bool) map[string]articleBody {
 	body := withMarker(p.body, ref)
-	b := articleBody{Title: &p.title, BodyMarkdown: &body, Tags: &p.tags, Published: true}
+	b := articleBody{Title: &p.title, BodyMarkdown: &body, Tags: &p.tags, CanonicalURL: canonical, Published: !draft, MainImage: p.cover}
 	if p.desc != "" {
 		b.Description = &p.desc
 	}
 	return map[string]articleBody{"article": b}
 }
 
+// writeReply is all we read from a create or update response. DEV answers writes
+// in the single-article shape, where tag_list is a string rather than the array
+// the list endpoint returns, so the reply must not be decoded as an article.
+type writeReply struct {
+	ID  int64  `json:"id"`
+	URL string `json:"url"`
+}
+
 // written reads the id from a create/update response; the representation used
 // for verification always comes from a later Get.
-func written(x article) (publishing.RemotePublication, error) {
+func written(x writeReply) (publishing.RemotePublication, error) {
 	if x.ID <= 0 {
 		return publishing.RemotePublication{}, &publishing.AdapterError{Class: publishing.ClassAmbiguous, Code: "missing_remote_id",
 			Message: "DEV accepted the write but returned no article id", RetryAfter: writeSettle}
@@ -325,7 +368,7 @@ func written(x article) (publishing.RemotePublication, error) {
 
 // Create publishes a new article.
 func (a *Adapter) Create(ctx context.Context, req publishing.PublishRequest) (publishing.RemotePublication, error) {
-	p, err := build(req)
+	p, err := a.build(req)
 	if err != nil {
 		return publishing.RemotePublication{}, err
 	}
@@ -333,8 +376,8 @@ func (a *Adapter) Create(ctx context.Context, req publishing.PublishRequest) (pu
 	if err != nil {
 		return publishing.RemotePublication{}, err
 	}
-	var out article
-	if err := a.do(ctx, http.MethodPost, "/api/articles", key, writeBody(p, req.OperationRef), &out); err != nil {
+	var out writeReply
+	if err := a.do(ctx, http.MethodPost, "/api/articles", key, writeBody(p, req.OperationRef, req.CanonicalURL, req.Draft), &out); err != nil {
 		return publishing.RemotePublication{}, err
 	}
 	return written(out)
@@ -351,7 +394,7 @@ func validID(id string) error {
 // check is read-then-write and cannot exclude a concurrent remote edit.
 func (a *Adapter) Update(ctx context.Context, req publishing.PublishRequest) (publishing.RemotePublication, error) {
 	var none publishing.RemotePublication
-	p, err := build(req)
+	p, err := a.build(req)
 	if err != nil {
 		return none, err
 	}
@@ -373,8 +416,8 @@ func (a *Adapter) Update(ctx context.Context, req publishing.PublishRequest) (pu
 			return none, publishing.NewAdapterError(publishing.ClassRemoteChanged, "version_mismatch", "article changed on DEV since the last delivery")
 		}
 	}
-	var out article
-	if err := a.do(ctx, http.MethodPut, "/api/articles/"+req.RemoteID, key, writeBody(p, req.OperationRef), &out); err != nil {
+	var out writeReply
+	if err := a.do(ctx, http.MethodPut, "/api/articles/"+req.RemoteID, key, writeBody(p, req.OperationRef, req.CanonicalURL, req.Draft), &out); err != nil {
 		return none, err
 	}
 	return written(out)
@@ -414,6 +457,25 @@ func (a *Adapter) Get(ctx context.Context, t publishing.Target, id string) (publ
 	return x.remote(), nil
 }
 
+// GetDraft returns the article whether or not it is published.
+func (a *Adapter) GetDraft(ctx context.Context, t publishing.Target, id string) (publishing.RemotePublication, error) {
+	var none publishing.RemotePublication
+	key, err := a.key(t)
+	if err != nil {
+		return none, err
+	}
+	x, ok, err := a.find(ctx, key, byID(id))
+	if err != nil {
+		return none, err
+	}
+	if !ok {
+		return none, publishing.NewAdapterError(publishing.ClassNotFound, "not_found", "no article with this id")
+	}
+	r := x.remote()
+	r.Draft = !x.Published
+	return r, nil
+}
+
 // FindByIdempotencyReference looks for the marker left by an earlier write.
 func (a *Adapter) FindByIdempotencyReference(ctx context.Context, t publishing.Target, ref string) (publishing.RemotePublication, bool, error) {
 	var none publishing.RemotePublication
@@ -432,4 +494,5 @@ func (a *Adapter) FindByIdempotencyReference(ctx context.Context, t publishing.T
 var (
 	_ publishing.Adapter         = (*Adapter)(nil)
 	_ publishing.ConfigValidator = (*Adapter)(nil)
+	_ publishing.Drafter         = (*Adapter)(nil)
 )

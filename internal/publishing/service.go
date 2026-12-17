@@ -7,15 +7,16 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/url"
 	"regexp"
 	"time"
 	"unicode/utf8"
 
-	"hci/internal/audit"
-	"hci/internal/content"
-	"hci/internal/idempotency"
-	"hci/internal/identity"
-	"hci/internal/uow"
+	"github.com/dhawalhost/hci/internal/audit"
+	"github.com/dhawalhost/hci/internal/content"
+	"github.com/dhawalhost/hci/internal/idempotency"
+	"github.com/dhawalhost/hci/internal/identity"
+	"github.com/dhawalhost/hci/internal/uow"
 )
 
 // Service implements publication commands. All state changes of one command
@@ -120,6 +121,30 @@ func (s *Service) RegisterDestination(ctx context.Context, cmd RegisterDestinati
 	return d, err
 }
 
+// SetDestinationKey records that a destination's key was stored, replaced or
+// removed. ref is a secret reference, never a credential.
+func (s *Service) SetDestinationKey(ctx context.Context, ws identity.ID, actor Actor, requestID string, id identity.ID, ref string) error {
+	if err := checkActor(ws, actor); err != nil {
+		return err
+	}
+	return s.UoW.WithinTransaction(ctx, func(ctx context.Context, tx uow.Tx) error {
+		d, err := s.Store.GetDestination(ctx, tx, ws, id)
+		if err != nil {
+			return err
+		}
+		if v, ok := s.Adapters[d.Kind].(ConfigValidator); ok && ref != "" {
+			if err := v.ValidateConfig(ref); err != nil {
+				return invalid("config_ref", err.Error())
+			}
+		}
+		if err := s.Store.SetDestinationRef(ctx, tx, ws, id, ref); err != nil {
+			return err
+		}
+		return s.emit(ctx, tx, actorCtx{ws, actor, requestID, s.Clock().UTC()}, "destination.key_changed", "destination", id,
+			map[string]any{"configured": ref != ""})
+	})
+}
+
 func (s *Service) ListDestinations(ctx context.Context, ws identity.ID) ([]Destination, error) {
 	return s.Store.ListDestinations(ctx, ws)
 }
@@ -132,6 +157,7 @@ type CreatePublicationCommand struct {
 	RequestID     string
 	AssetID       identity.ID
 	DestinationID identity.ID
+	CanonicalURL  string // optional; absolute HTTPS URL of the original
 }
 
 // CreatePublication binds an asset to a destination (one per asset/destination).
@@ -142,15 +168,27 @@ func (s *Service) CreatePublication(ctx context.Context, cmd CreatePublicationCo
 	if cmd.DestinationID.IsZero() {
 		return Publication{}, invalid("destination_id", "required")
 	}
+	if c := cmd.CanonicalURL; c != "" {
+		u, err := url.Parse(c)
+		if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil || u.Fragment != "" || len(c) > 2000 {
+			return Publication{}, invalid("canonical_url", "must be an absolute https URL without credentials or fragment")
+		}
+	}
 	now := s.Clock().UTC()
 	p := Publication{ID: s.IDs.New(), WorkspaceID: cmd.WorkspaceID, AssetID: cmd.AssetID, DestinationID: cmd.DestinationID,
-		Status: StatusNotPublished, CreatedAt: now, UpdatedAt: now}
+		RequestedCanonical: cmd.CanonicalURL, Status: StatusNotPublished, CreatedAt: now, UpdatedAt: now}
 	err := s.UoW.WithinTransaction(ctx, func(ctx context.Context, tx uow.Tx) error {
 		if _, err := s.Assets.GetForUpdate(ctx, tx, cmd.WorkspaceID, cmd.AssetID); err != nil {
 			return err
 		}
-		if _, err := s.Store.GetDestination(ctx, tx, cmd.WorkspaceID, cmd.DestinationID); err != nil {
+		dest, err := s.Store.GetDestination(ctx, tx, cmd.WorkspaceID, cmd.DestinationID)
+		if err != nil {
 			return err
+		}
+		var caps Capabilities
+		_ = json.Unmarshal(dest.Capabilities, &caps)
+		if cmd.CanonicalURL != "" && !caps.CanonicalURL {
+			return ErrCapability
 		}
 		if err := s.Store.CreatePublication(ctx, tx, p); err != nil {
 			return err
@@ -187,6 +225,7 @@ type EnqueueCommand struct {
 	Type              OperationType
 	DesiredRevisionID *identity.ID // required for create/update; never inferred from the head
 	OverwriteRemote   bool         // update only: ignore remote drift
+	Draft             bool         // create and update only: do not make it public
 }
 
 type EnqueueResult struct {
@@ -199,7 +238,11 @@ func requestHash(cmd EnqueueCommand) string {
 	if cmd.DesiredRevisionID != nil {
 		d = cmd.DesiredRevisionID.String()
 	}
-	b, _ := json.Marshal(map[string]any{"pub": cmd.PublicationID, "type": cmd.Type, "desired": d, "overwrite": cmd.OverwriteRemote})
+	m := map[string]any{"pub": cmd.PublicationID, "type": cmd.Type, "desired": d, "overwrite": cmd.OverwriteRemote}
+	if cmd.Draft { // omitted when false so earlier keys still replay
+		m["draft"] = true
+	}
+	b, _ := json.Marshal(m)
 	h := sha256.Sum256(b)
 	return hex.EncodeToString(h[:])
 }
@@ -224,6 +267,12 @@ func (s *Service) EnqueueOperation(ctx context.Context, cmd EnqueueCommand) (Enq
 	}
 	if cmd.OverwriteRemote && cmd.Type != OpUpdate {
 		return EnqueueResult{}, invalid("overwrite_remote", "only valid for update")
+	}
+	if cmd.Draft && cmd.Type != OpCreate && cmd.Type != OpUpdate {
+		return EnqueueResult{}, invalid("draft", "only valid for create and update")
+	}
+	if cmd.Draft && cmd.OverwriteRemote { // would unpublish an article someone made public
+		return EnqueueResult{}, invalid("draft", "cannot be combined with overwrite_remote")
 	}
 	reqHash := requestHash(cmd)
 	var res EnqueueResult
@@ -256,6 +305,9 @@ func (s *Service) EnqueueOperation(ctx context.Context, cmd EnqueueCommand) (Enq
 		var caps Capabilities
 		_ = json.Unmarshal(dest.Capabilities, &caps)
 
+		if cmd.Draft && !caps.Draft {
+			return ErrCapability
+		}
 		hasRemote := pub.RemoteContentID != ""
 		switch cmd.Type {
 		case OpCreate:
@@ -268,6 +320,9 @@ func (s *Service) EnqueueOperation(ctx context.Context, cmd EnqueueCommand) (Enq
 			}
 			if !caps.Update {
 				return ErrCapability
+			}
+			if cmd.Draft && !pub.Draft {
+				return fmt.Errorf("%w: a published object cannot become a draft; delete unpublishes it", ErrStateInvalid)
 			}
 		case OpDelete:
 			if !hasRemote {
@@ -303,7 +358,7 @@ func (s *Service) EnqueueOperation(ctx context.Context, cmd EnqueueCommand) (Enq
 			desired = *asset.HeadRevisionID
 		}
 		op := Operation{ID: s.IDs.New(), WorkspaceID: cmd.WorkspaceID, PublicationID: pub.ID, AssetID: pub.AssetID, Type: cmd.Type,
-			DesiredRevisionID: desired, OverwriteRemote: cmd.OverwriteRemote, IdempotencyKey: cmd.IdempotencyKey, RequestHash: reqHash,
+			DesiredRevisionID: desired, OverwriteRemote: cmd.OverwriteRemote, Draft: cmd.Draft, IdempotencyKey: cmd.IdempotencyKey, RequestHash: reqHash,
 			Status: OpQueued, NextAttemptAt: &now, Actor: cmd.Actor, RequestID: cmd.RequestID, CreatedAt: now, UpdatedAt: now}
 		if err := s.Store.CreateOperation(ctx, tx, op); err != nil {
 			return err
@@ -314,7 +369,7 @@ func (s *Service) EnqueueOperation(ctx context.Context, cmd EnqueueCommand) (Enq
 				return err
 			}
 		}
-		md := map[string]any{"operation_id": op.ID.String(), "publication_id": pub.ID.String(), "type": op.Type, "desired_revision_id": desired.String()}
+		md := map[string]any{"operation_id": op.ID.String(), "publication_id": pub.ID.String(), "type": op.Type, "desired_revision_id": desired.String(), "draft": op.Draft}
 		if err := s.outbox(ctx, tx, ac, "publication_operation", op.ID, "publication.operation.enqueued", md); err != nil {
 			return err
 		}

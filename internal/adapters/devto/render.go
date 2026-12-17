@@ -6,7 +6,7 @@ import (
 	"regexp"
 	"strings"
 
-	"hci/internal/content"
+	"github.com/dhawalhost/hci/internal/content"
 )
 
 // DEV (Forem) limits.

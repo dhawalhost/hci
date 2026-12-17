@@ -8,10 +8,10 @@ import (
 	"net/http"
 	"time"
 
-	"hci/internal/auth"
-	"hci/internal/content"
-	"hci/internal/identity"
-	"hci/internal/publishing"
+	"github.com/dhawalhost/hci/internal/auth"
+	"github.com/dhawalhost/hci/internal/content"
+	"github.com/dhawalhost/hci/internal/identity"
+	"github.com/dhawalhost/hci/internal/publishing"
 )
 
 type Pinger interface {
