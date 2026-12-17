@@ -35,7 +35,12 @@ var (
 	stopFn    func()
 )
 
-const templateDB = "hci_template"
+// Each test binary has its own template: with a shared server, packages run in
+// parallel and would drop each other's.
+var templateDB = fmt.Sprintf("hci_template_%d", os.Getpid())
+
+// Migrations create cluster-wide roles, so only one binary migrates at a time.
+const migrateLock = 0x68636974 // "hcit"
 
 func start() {
 	if u := os.Getenv("TEST_DATABASE_URL"); u != "" {
@@ -86,7 +91,10 @@ func buildTemplate() error {
 	if err != nil {
 		return err
 	}
-	defer c.Close(ctx)
+	defer c.Close(ctx) // closing also releases the lock
+	if _, err := c.Exec(ctx, `SELECT pg_advisory_lock($1)`, migrateLock); err != nil {
+		return err
+	}
 	_, _ = c.Exec(ctx, `DROP DATABASE IF EXISTS `+templateDB)
 	if _, err := c.Exec(ctx, `CREATE DATABASE `+templateDB); err != nil {
 		return err
@@ -111,6 +119,12 @@ func withDB(base, db string) string {
 
 // Stop shuts down the embedded server; call from TestMain after m.Run.
 func Stop() {
+	if adminURL != "" && stopFn == nil { // a server we do not own: leave it clean
+		if c, err := pgx.Connect(context.Background(), adminURL); err == nil {
+			_, _ = c.Exec(context.Background(), `DROP DATABASE IF EXISTS `+templateDB)
+			_ = c.Close(context.Background())
+		}
+	}
 	if stopFn != nil {
 		stopFn()
 	}
