@@ -6,8 +6,8 @@ import (
 	"errors"
 	"time"
 
-	"hci/internal/identity"
-	"hci/internal/uow"
+	"github.com/dhawalhost/hci/internal/identity"
+	"github.com/dhawalhost/hci/internal/uow"
 )
 
 // ErrKeyReused: same key, different request hash.

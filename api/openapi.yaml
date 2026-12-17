@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Content Identity API
-  version: 0.5.0-m5
+  version: 0.6.0-m6
   description: M1 (assets, revisions) and M2 (shared authority, sources, conflicts, merge). Git ingestion and publication arrive later.
 servers: [{ url: /v1 }]
 security: [{ bearerAuth: [] }]
@@ -211,7 +211,7 @@ paths:
       summary: Bind the asset to a destination (one publication per asset/destination)
       requestBody:
         required: true
-        content: { application/json: { schema: { type: object, additionalProperties: false, required: [destination_id], properties: { destination_id: { type: string } } } } }
+        content: { application/json: { schema: { type: object, additionalProperties: false, required: [destination_id], properties: { destination_id: { type: string }, canonical_url: { type: string, description: absolute https URL of the original; needs the canonical_url capability; fixed after creation } } } } }
       responses:
         '201': { description: Created, status not_published }
         '404': { $ref: '#/components/responses/Error' }
@@ -234,7 +234,7 @@ paths:
       parameters: [ { $ref: '#/components/parameters/IdempotencyKey' } ]
       requestBody:
         required: true
-        content: { application/json: { schema: { type: object, additionalProperties: false, required: [type], properties: { type: { type: string, enum: [create, update, delete, reconcile] }, desired_revision_id: { type: string, description: required for create/update; never inferred from head }, overwrite_remote: { type: boolean, description: update only; ignore remote drift } } } } }
+        content: { application/json: { schema: { type: object, additionalProperties: false, required: [type], properties: { type: { type: string, enum: [create, update, delete, reconcile] }, desired_revision_id: { type: string, description: required for create/update; never inferred from head }, overwrite_remote: { type: boolean, description: update only; ignore remote drift }, draft: { type: boolean, description: create/update only; deliver without publishing. Needs the draft capability; a published object cannot become a draft } } } } }
       responses:
         '202': { description: Queued, or replay of the same key (Idempotent-Replayed header) }
         '404': { $ref: '#/components/responses/Error' }

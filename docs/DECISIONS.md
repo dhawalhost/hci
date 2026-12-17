@@ -238,3 +238,47 @@ Items marked **[review]** need an owner ruling; they are not blocking.
     DEV; a change to the renderer would make `reconcile` report drift for old publications until republished.
 
 **Review (2026-12-16):** M5 reviewed; defaults accepted for items 53, 54, 55 and 56.
+
+## M6 (2026-12-16)
+
+61. **Draft mode** (replaces the "no drafts" part of item 54). `create` and `update` take `draft`; the default is still public.
+    New publication status `draft`. A published article cannot become a draft through `update`, and `draft` cannot be
+    combined with `overwrite_remote`, so a draft update never unpublishes something a person made public.
+62. **Canonical URL** (replaces item 56). Optional per publication, absolute HTTPS, fixed at creation. Sent to the
+    destination and verified on delivery and on `reconcile`. It is not part of the content hash.
+63. **Capabilities** `draft` and `canonical_url` are required to use either. The owned blog has neither. A destination
+    registered before M6 has neither stored and would need registering under a new account id.
+64. **Live test** is opt-in (`make live-devto`), reads the key from the environment and leaves a draft unless
+    `HCI_LIVE_DEVTO_PUBLISH=1`.
+
+## M7 (public blog)
+65. **Drift check for the owned blog** compares the stored HTML with a hash taken when it was written, instead of
+    re-rendering. This replaces the "renderer version" idea in the P2 plan: no old renderers need to be kept.
+66. **Renderer:** goldmark with the raw-HTML parsers removed, so HTML appears as text. Links allow `http`, `https`,
+    `mailto` and relative URLs; images `https` and relative. Code is highlighted when published (chroma, CSS classes).
+67. **Public surface:** `cmd/blog` is separate from the API, connects as the read-only role `hci_blog`, serves no
+    JavaScript and sends a `default-src 'none'` Content-Security-Policy.
+68. **Reader features** (owner asked for a more engaging design): magazine layout, cover art generated from the slug
+    as `/covers/{slug}.svg`, topic pages, contents list, reading time, related posts and a CSS progress bar. Still no
+    JavaScript or analytics, so whether readers stay longer is not measured.
+69. **Third design round** (owner: cover art, colours, layout, motion): every post has one of six colours derived from
+    its slug; covers are generated shape mosaics; the large cover animates with CSS only and respects reduced motion.
+    Replaces the revision-graph covers of item 68. Headlines use Bricolage Grotesque (OFL), served by the blog
+    itself; body text uses system serifs.
+70. **Deployment:** one distroless image with four programs; Helm chart in `deploy/helm/hci`. Migrations run as an
+    Argo CD Sync hook between the database and the programs. The blog is created only once its workspace and
+    destination ids are set. Migrations are tested as a non-superuser owner. Backups and monitoring are not set up.
+71. **Compose self-hosting** (owner: Docker, CasaOS, Portainer): `deploy/compose` runs PostgreSQL, a repeatable
+    `migrate setup` step (migrations, two least-privilege logins, workspace, blog destination), API, worker and blog.
+    The API is bound to loopback by default. The blog's destination id is optional; unset means the whole workspace.
+72. **Editor** (owner: public access): `cmd/admin`, separate from the read-only blog. OpenID Connect code flow with
+    PKCE, state and nonce; an allow list of verified emails; signed, HttpOnly cookies (12 h, not revocable one by one);
+    CSRF token plus Origin check; no JavaScript. It calls the same content and publishing services as the API.
+73. **Title precedence:** a publication now takes its title from the revision being published, falling back to the
+    asset's. Before, an edited title never reached a destination. The slug still comes from the asset.
+74. Uploaded pictures (JPEG, PNG, GIF, at most 5 MB) are stored in PostgreSQL, named by the hash of their bytes: one backup covers everything and self-hosting needs no object store. Location and other metadata are removed on upload. A picture stays at its address after a post is taken down.
+75. A post's cover is `metadata.cover` in the canonical document (frontmatter `cover`). It is hashed only when set, so earlier revision hashes stay valid. Without one the blog keeps drawing its own cover art.
+76. The editor uses one bundled script (TipTap, MIT) from `web/editor`; the built file is committed, so Go builds and images need no Node. The public blog still sends no script. The textarea remains the data: without scripting the editor works as plain Markdown, and posts with tables or HTML open that way so nothing is lost.
+77. Provider keys may be entered in the editor (owner's choice, 2026-12-16). This narrows the spec §13 rule "never provider tokens in ordinary tables": they are stored only as AES-256-GCM ciphertext in a dedicated `secrets` table, under a master key that is not in the database (`HCI_SECRETS_KEY`), bound to workspace and name, unreadable by the blog role, never displayed or logged. Destinations still hold only a reference (`db:NAME` or `env:NAME`). The runtime role may update `destinations.config_ref` and nothing else there.
+78. One Publish action delivers the saved head to every ticked destination, the blog first so others can name it as canonical. Saving never publishes.
+

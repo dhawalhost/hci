@@ -10,12 +10,12 @@ import (
 	"syscall"
 	"time"
 
-	"hci/internal/app"
-	"hci/internal/config"
-	"hci/internal/identity"
-	"hci/internal/persistence/postgres"
-	"hci/internal/platform/logging"
-	"hci/internal/publishing"
+	"github.com/dhawalhost/hci/internal/app"
+	"github.com/dhawalhost/hci/internal/config"
+	"github.com/dhawalhost/hci/internal/identity"
+	"github.com/dhawalhost/hci/internal/persistence/postgres"
+	"github.com/dhawalhost/hci/internal/platform/logging"
+	"github.com/dhawalhost/hci/internal/publishing"
 )
 
 func main() {
@@ -46,9 +46,13 @@ func run() error {
 	}
 	defer db.Close()
 
+	sec, err := app.Secrets(db, os.Getenv)
+	if err != nil {
+		return err
+	}
 	ids := identity.NewSystemGenerator()
 	host, _ := os.Hostname()
-	w := app.NewPublishingWorker(db, ids, time.Now, app.WithDevTo(app.NewAdapters(db, ids, time.Now, cfg.BlogBaseURL), cfg.DevToBaseURL, os.Getenv),
+	w := app.NewPublishingWorker(db, ids, time.Now, app.WithDevTo(app.NewAdapters(db, ids, time.Now, cfg.BlogBaseURL), cfg.DevToBaseURL, sec),
 		fmt.Sprintf("%s-%d", host, os.Getpid()))
 	w.Log = log
 	log.Info("worker started", "owner", w.Owner, "poll", cfg.WorkerPoll.String())

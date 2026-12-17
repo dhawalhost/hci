@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "blog-preview",
+      "runtimeExecutable": "go",
+      "runtimeArgs": ["run", "./cmd/blogpreview"],
+      "port": 8090
+    }
+  ]
+}
