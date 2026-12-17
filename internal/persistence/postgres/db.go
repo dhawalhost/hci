@@ -68,7 +68,7 @@ func (d *DB) WithinTransaction(ctx context.Context, fn func(context.Context, uow
 			_ = tx.Rollback(context.WithoutCancel(ctx))
 		}
 	}()
-	if err = fn(ctx, pgTx{tx}); err != nil {
+	if err = fn(context.WithValue(ctx, txKey{d}, tx), pgTx{tx}); err != nil {
 		return err
 	}
 	if err = tx.Commit(ctx); err != nil {
@@ -91,6 +91,19 @@ type queryer interface {
 	Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error)
 	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
 	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
+}
+
+// txKey finds the transaction a context is running in, per database.
+type txKey struct{ db *DB }
+
+// read is for queries that take no transaction argument. Inside a transaction
+// they must use it: asking the pool for a second connection while holding one
+// deadlocks once every connection is held that way.
+func (d *DB) read(ctx context.Context) queryer {
+	if tx, ok := ctx.Value(txKey{d}).(pgx.Tx); ok {
+		return tx
+	}
+	return d.Pool
 }
 
 // q returns the transaction's queryer, or the pool when tx is nil.

@@ -166,7 +166,9 @@ func New(t testing.TB) *DB {
 	if err != nil {
 		t.Fatal(err)
 	}
-	rt, err := postgres.Connect(ctx, url, func(ctx context.Context, c *pgx.Conn) error {
+	// A small pool on every machine, so code that needs a second connection while
+	// holding one deadlocks here, not in production.
+	rt, err := postgres.Connect(ctx, url+"&pool_max_conns=4", func(ctx context.Context, c *pgx.Conn) error {
 		_, err := c.Exec(ctx, `SET ROLE hci_runtime`)
 		return err
 	})

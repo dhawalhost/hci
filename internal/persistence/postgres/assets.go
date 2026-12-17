@@ -52,7 +52,7 @@ func scanAsset(r rowScanner) (content.Asset, error) {
 }
 
 func (r AssetRepo) Get(ctx context.Context, ws, id identity.ID) (content.Asset, error) {
-	a, err := scanAsset(r.DB.Pool.QueryRow(ctx,
+	a, err := scanAsset(r.DB.read(ctx).QueryRow(ctx,
 		`SELECT `+assetCols+` FROM content_assets WHERE workspace_id=$1 AND id=$2 AND deleted_at IS NULL`,
 		ws.String(), id.String()))
 	if errors.Is(err, pgx.ErrNoRows) {

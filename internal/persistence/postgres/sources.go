@@ -77,7 +77,7 @@ func (r SourceRepo) Get(ctx context.Context, tx uow.Tx, ws, id identity.ID) (con
 }
 
 func (r SourceRepo) ListByAsset(ctx context.Context, ws, assetID identity.ID) ([]content.Source, error) {
-	rows, err := r.DB.Pool.Query(ctx, `SELECT `+sourceCols+` FROM content_sources
+	rows, err := r.DB.read(ctx).Query(ctx, `SELECT `+sourceCols+` FROM content_sources
 		WHERE workspace_id=$1 AND asset_id=$2 ORDER BY id`, ws.String(), assetID.String())
 	if err != nil {
 		return nil, err

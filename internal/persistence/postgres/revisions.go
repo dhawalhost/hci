@@ -72,7 +72,7 @@ func (r RevisionRepo) AddParents(ctx context.Context, tx uow.Tx, ws, assetID, re
 
 func (r RevisionRepo) parents(ctx context.Context, assetID identity.ID, revIDs []string) (map[string][]identity.ID, error) {
 	out := map[string][]identity.ID{}
-	rows, err := r.DB.Pool.Query(ctx, `SELECT revision_id, parent_id FROM content_revision_parents
+	rows, err := r.DB.read(ctx).Query(ctx, `SELECT revision_id, parent_id FROM content_revision_parents
 		WHERE asset_id=$1 AND revision_id = ANY($2) ORDER BY revision_id, parent_id`, assetID.String(), revIDs)
 	if err != nil {
 		return nil, err
@@ -102,7 +102,7 @@ func (r RevisionRepo) Get(ctx context.Context, ws, assetID, revID identity.ID) (
 		srcHash       *string
 		createdAt     time.Time
 	)
-	err := r.DB.Pool.QueryRow(ctx, `SELECT id, workspace_id, asset_id, sequence, schema_version,
+	err := r.DB.read(ctx).QueryRow(ctx, `SELECT id, workspace_id, asset_id, sequence, schema_version,
 		canonicalization_version, document, original_format, original_raw, original_frontmatter,
 		original_metadata, source_hash, content_hash, created_by_type, created_by_id, message, created_at
 		FROM content_revisions WHERE workspace_id=$1 AND asset_id=$2 AND id=$3`,
@@ -140,7 +140,7 @@ func (r RevisionRepo) Get(ctx context.Context, ws, assetID, revID identity.ID) (
 }
 
 func (r RevisionRepo) List(ctx context.Context, ws, assetID identity.ID, after int64, limit int) ([]content.RevisionSummary, error) {
-	rows, err := r.DB.Pool.Query(ctx, `SELECT id, asset_id, sequence, schema_version, canonicalization_version,
+	rows, err := r.DB.read(ctx).Query(ctx, `SELECT id, asset_id, sequence, schema_version, canonicalization_version,
 		source_hash, content_hash, created_by_type, created_by_id, message, created_at
 		FROM content_revisions WHERE workspace_id=$1 AND asset_id=$2 AND sequence > $3
 		ORDER BY sequence ASC LIMIT $4`, ws.String(), assetID.String(), after, limit)

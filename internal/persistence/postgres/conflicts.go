@@ -68,7 +68,7 @@ func (r ConflictRepo) Create(ctx context.Context, tx uow.Tx, c content.Conflict)
 }
 
 func (r ConflictRepo) Get(ctx context.Context, ws, id identity.ID) (content.Conflict, error) {
-	c, err := scanConflict(r.DB.Pool.QueryRow(ctx, `SELECT `+conflictCols+` FROM content_conflicts WHERE workspace_id=$1 AND id=$2`,
+	c, err := scanConflict(r.DB.read(ctx).QueryRow(ctx, `SELECT `+conflictCols+` FROM content_conflicts WHERE workspace_id=$1 AND id=$2`,
 		ws.String(), id.String()))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return c, content.ErrConflictNotFound
@@ -77,7 +77,7 @@ func (r ConflictRepo) Get(ctx context.Context, ws, id identity.ID) (content.Conf
 }
 
 func (r ConflictRepo) List(ctx context.Context, ws, assetID identity.ID, status content.ConflictStatus, afterID string, limit int) ([]content.Conflict, error) {
-	rows, err := r.DB.Pool.Query(ctx, `SELECT `+conflictCols+` FROM content_conflicts
+	rows, err := r.DB.read(ctx).Query(ctx, `SELECT `+conflictCols+` FROM content_conflicts
 		WHERE workspace_id=$1 AND asset_id=$2 AND ($3 = '' OR status=$3) AND id > $4
 		ORDER BY id LIMIT $5`, ws.String(), assetID.String(), string(status), afterID, limit)
 	if err != nil {

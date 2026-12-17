@@ -76,7 +76,7 @@ func (r ObservationRepo) GetByToken(ctx context.Context, tx uow.Tx, ws, sid iden
 }
 
 func (r ObservationRepo) List(ctx context.Context, ws, sid identity.ID, afterID string, limit int) ([]content.Observation, error) {
-	rows, err := r.DB.Pool.Query(ctx, `SELECT `+obsCols+` FROM source_observations
+	rows, err := r.DB.read(ctx).Query(ctx, `SELECT `+obsCols+` FROM source_observations
 		WHERE workspace_id=$1 AND source_id=$2 AND id > $3 ORDER BY id LIMIT $4`, ws.String(), sid.String(), afterID, limit)
 	if err != nil {
 		return nil, err

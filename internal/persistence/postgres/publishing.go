@@ -75,7 +75,7 @@ func (s PublishingStore) GetDestination(ctx context.Context, tx uow.Tx, ws, id i
 }
 
 func (s PublishingStore) ListDestinations(ctx context.Context, ws identity.ID) ([]publishing.Destination, error) {
-	rows, err := s.DB.Pool.Query(ctx, `SELECT `+destCols+` FROM destinations WHERE workspace_id=$1 ORDER BY id`, ws.String())
+	rows, err := s.DB.read(ctx).Query(ctx, `SELECT `+destCols+` FROM destinations WHERE workspace_id=$1 ORDER BY id`, ws.String())
 	if err != nil {
 		return nil, err
 	}
@@ -150,7 +150,7 @@ func (s PublishingStore) GetPublication(ctx context.Context, tx uow.Tx, ws, id i
 }
 
 func (s PublishingStore) ListPublications(ctx context.Context, ws, assetID identity.ID) ([]publishing.Publication, error) {
-	rows, err := s.DB.Pool.Query(ctx, `SELECT `+pubCols+` FROM publications WHERE workspace_id=$1 AND asset_id=$2 ORDER BY id`,
+	rows, err := s.DB.read(ctx).Query(ctx, `SELECT `+pubCols+` FROM publications WHERE workspace_id=$1 AND asset_id=$2 ORDER BY id`,
 		ws.String(), assetID.String())
 	if err != nil {
 		return nil, err
