@@ -1,0 +1,18 @@
+{{define "body"}}{{$p := .}}{{with .Source}}<div class="wrap narrow">
+<h1 class="heading">{{.Title}}</h1>
+<p class="lede">{{.S.Kind}} source: {{.S.Provider}} / {{.S.ExternalAccount}} / {{.S.ExternalID}}. <a href="/posts/{{.S.AssetID}}">Open the post</a></p>
+<section class="panel"><h2>Permissions</h2>
+  <form method="post" action="/sources/{{.S.ID}}"><input type="hidden" name="csrf" value="{{$p.CSRF}}">
+    <label class="field">Location <input name="location" value="{{.S.Location}}"></label>
+    <label class="field">Authority <select name="authority"><option value="shared" {{if eq .S.Authority "shared"}}selected{{end}}>Shared</option><option value="read_only" {{if eq .S.Authority "read_only"}}selected{{end}}>Read only</option></select></label>
+    <label class="check"><input type="checkbox" name="write" value="1" {{if .S.WriteEnabled}}checked{{end}}> May change the post</label>
+    <button class="pill">Save</button>
+  </form></section>
+<section class="panel"><h2>Upload the latest file</h2>
+  <form method="post" action="/sources/{{.S.ID}}/file" enctype="multipart/form-data"><input type="hidden" name="csrf" value="{{$p.CSRF}}">
+    <label class="field">File <input type="file" name="file" accept=".md,.markdown,text/markdown" required></label>
+    <button class="pill">Read it</button>
+  </form></section>
+<h2>What was seen</h2>
+<ol class="history">{{range .Seen}}<li>{{words .Outcome}} <span>{{date .ObservedAt}}</span></li>{{else}}<li>Nothing yet.</li>{{end}}</ol>
+</div>{{end}}{{end}}

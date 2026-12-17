@@ -1,0 +1,32 @@
+{{define "body"}}{{$p := .}}{{with .Sources}}<div class="wrap">
+<h1 class="heading">Sources</h1>
+<p class="lede">Files and systems your posts come from.{{if .Post}} Showing one post. <a href="/sources">Show all</a>{{end}}</p>
+{{if .Items}}<ul class="cards">{{range .Items}}<li>
+  <h2><a href="/sources/{{.ID}}">{{.Title}}</a></h2>
+  <p>{{.Provider}} <code>{{.Location}}</code> <span class="state">{{if .Write}}can change the post{{else}}cannot change the post{{end}}</span></p>
+</li>{{end}}</ul>{{else}}<p class="empty">No sources yet.</p>{{end}}
+<section class="panel">
+  <h2>Import a Markdown file</h2>
+  <p>A new file becomes a draft post. Uploading a file with the same name updates that post.</p>
+  <form method="post" action="/sources/import" enctype="multipart/form-data"><input type="hidden" name="csrf" value="{{$p.CSRF}}">
+    <label class="field">File <input type="file" name="file" accept=".md,.markdown,text/markdown" required></label>
+    {{if .Candidates}}<fieldset><legend>{{.Name}} matches:</legend>
+      {{range .Candidates}}<label class="check"><input type="radio" name="same" value="{{.ID}}"> the same file as <code>{{.Location}}</code></label>{{end}}
+      <label class="check"><input type="checkbox" name="new" value="1"> a new, separate post</label></fieldset>{{end}}
+    <button class="pill">Import</button>
+  </form>
+</section>
+{{if .Post}}<section class="panel">
+  <h2>Connect a source to this post</h2>
+  <form method="post" action="/sources" class="grid"><input type="hidden" name="csrf" value="{{$p.CSRF}}"><input type="hidden" name="post" value="{{.Post}}">
+    <label class="field">Kind <select name="kind"><option value="git">Git</option><option value="cms">CMS</option><option value="native">Native</option></select></label>
+    <label class="field">Provider <input name="provider" required placeholder="github"></label>
+    <label class="field">Account <input name="account" required></label>
+    <label class="field">Item id <input name="external_id" required></label>
+    <label class="field">Location <input name="location" placeholder="posts/hello.md"></label>
+    <label class="field">Authority <select name="authority"><option value="shared">Shared</option><option value="read_only">Read only</option></select></label>
+    <label class="check"><input type="checkbox" name="write" value="1"> May change the post</label>
+    <button class="pill">Connect</button>
+  </form>
+</section>{{end}}
+</div>{{end}}{{end}}

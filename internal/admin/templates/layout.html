@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>{{.Title}} · Editor</title>
+<link rel="preload" href="/fonts/bricolage-1.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/admin.css">
+</head>
+<body class="admin">
+<a class="skip" href="#main">Skip to content</a>
+<header class="site">
+  <a class="name" href="/">Editor</a>
+  {{if .Email}}<nav><a href="/">Posts</a><a href="/new">New post</a><a href="/activity" {{if eq .Section "activity"}}aria-current="page"{{end}}>Activity</a><a href="/conflicts" {{if eq .Section "conflicts"}}aria-current="page"{{end}}>Conflicts</a><a href="/sources" {{if eq .Section "sources"}}aria-current="page"{{end}}>Sources</a><a href="/connections" {{if eq .Section "connections"}}aria-current="page"{{end}}>Connections</a>
+  <form method="post" action="/logout"><input type="hidden" name="csrf" value="{{.CSRF}}"><span class="who">{{.Email}}</span> <button class="pill quiet">Sign out</button></form></nav>{{end}}
+</header>
+<main id="main">
+{{if .Message}}<div class="wrap"><p class="notice" role="status">{{.Message}}</p></div>{{end}}
+{{block "body" .}}{{end}}
+</main>
+</body>
+</html>

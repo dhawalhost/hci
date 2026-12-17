@@ -1,0 +1,15 @@
+{{define "body"}}{{$p := .}}<div class="wrap">
+<h1 class="heading">Activity</h1>
+<p class="lede">The latest 100 publishing jobs. <a href="/activity">Reload</a></p>
+{{if .Activity}}<ul class="cards">{{range .Activity}}<li>
+  <h2><a href="/posts/{{.Asset}}">{{.Title}}</a></h2>
+  <p><strong>{{.Kind}}</strong> {{.Type}} <span class="state s-{{.Status}}">{{words .Status}}</span> <span class="when">{{date .Updated}}</span></p>
+  {{if .Error}}<p class="problem">{{.Error}}</p>{{end}}
+  <div class="actions">{{if .URL}}<a href="{{.URL}}" rel="noreferrer" target="_blank">View it</a>{{end}}
+  {{if or .Retry .Check .Overwrite}}<form method="post" action="/activity/{{.Operation}}"><input type="hidden" name="csrf" value="{{$p.CSRF}}">
+    {{if .Retry}}<button class="pill" name="do" value="retry">Try again</button>{{end}}
+    {{if .Check}}<button class="pill quiet" name="do" value="check">Check destination</button>{{end}}
+    {{if .Overwrite}}<button class="pill danger" name="do" value="overwrite">Replace their changes with mine</button>{{end}}
+  </form>{{end}}</div>
+</li>{{end}}</ul>{{else}}<p class="empty">Nothing has been published yet.</p>{{end}}
+</div>{{end}}

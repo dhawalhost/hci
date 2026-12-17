@@ -1,0 +1,8 @@
+{{define "body"}}<div class="wrap">
+<h1 class="heading">Conflicts</h1>
+<p class="lede">A conflict appears when a post was changed in two places. Nothing is overwritten until you decide.</p>
+{{if .Conflicts}}<ul class="cards">{{range .Conflicts}}<li>
+  <h2><a href="/conflicts/{{.ID}}">{{.Title}}</a></h2>
+  <p><span class="state s-{{.Status}}">{{.Status}}</span> <span class="when">{{date .Detected}}</span></p>
+</li>{{end}}</ul>{{else}}<p class="empty">No conflicts.</p>{{end}}
+</div>{{end}}
