@@ -1,4 +1,4 @@
-.PHONY: build test test-race vet lint cover db-up migrate run live-devto
+.PHONY: build e2e test test-race vet lint cover db-up migrate run live-devto
 build:
 	go build -o bin/api ./cmd/api
 	go build -o bin/migrate ./cmd/migrate
@@ -20,3 +20,5 @@ run:
 	go run ./cmd/api
 live-devto:
 	go test -count=1 -v -timeout 45m -run "^TestLiveDevTo$$" ./internal/app/
+e2e:
+	cd e2e && npm ci && npx playwright test

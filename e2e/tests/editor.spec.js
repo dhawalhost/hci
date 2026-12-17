@@ -1,0 +1,59 @@
+const { test, expect } = require('@playwright/test');
+const { editor, watch, settle, noSidewaysScroll, signIn } = require('./helpers');
+
+test('the sign-in page looks right', async ({ page }) => {
+  await page.goto(editor);
+  await settle(page);
+  await expect(page).toHaveScreenshot('editor-signin.png', { fullPage: true });
+});
+
+// The posts are written when the server starts, so their dates are today's.
+// Fixed text keeps the screenshots the same from one run to the next.
+async function freezeClock(page) {
+  await page.evaluate(() => {
+    const fixed = { '.when, .history span': '1 Mar 2026 09:00 UTC', '.slip .when': 'edited 1 March', '.ledger .day': '1', '.month h2': 'March 2026' };
+    for (const [selector, text] of Object.entries(fixed)) document.querySelectorAll(selector).forEach((e) => { e.textContent = text; });
+  });
+}
+
+const screens = {
+  posts: async () => {},
+  writing: (page) => page.getByRole('link', { name: 'Keep it one service until it hurts' }).click(),
+  activity: (page) => page.goto(editor + '/activity'),
+  approvals: (page) => page.goto(editor + '/approvals'),
+  approval: async (page) => {
+    await page.goto(editor + '/approvals');
+    await page.getByRole('link', { name: 'Drafted by an assistant' }).click();
+  },
+  subscribers: (page) => page.goto(editor + '/subscribers'),
+  connections: (page) => page.goto(editor + '/connections'),
+};
+
+for (const [name, open] of Object.entries(screens)) {
+  test(`the ${name} screen looks right`, async ({ page }) => {
+    const problems = watch(page);
+    await signIn(page);
+    await open(page);
+    await settle(page);
+    await noSidewaysScroll(page);
+    await freezeClock(page);
+    await expect(page).toHaveScreenshot(`editor-${name}.png`, { fullPage: true });
+    expect(problems).toEqual([]);
+  });
+}
+
+test('a long summary stays readable while writing', async ({ page }) => {
+  await signIn(page);
+  await page.getByRole('link', { name: 'Keep it one service until it hurts' }).click();
+  const hidden = await page.locator('textarea.standfirst').evaluate((t) => t.scrollWidth > t.clientWidth || t.scrollHeight > t.clientHeight + 1);
+  expect(hidden).toBe(false);
+});
+
+test('the More menu opens', async ({ page }) => {
+  await signIn(page);
+  const link = page.getByRole('link', { name: 'Connections' });
+  await expect(link).toBeHidden();
+  await page.getByText('More').click();
+  await expect(link).toBeVisible();
+  await noSidewaysScroll(page);
+});
