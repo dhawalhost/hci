@@ -10,3 +10,4 @@ graphify-out
 web
 e2e
 *.dump
+hci-db-secrets.yaml

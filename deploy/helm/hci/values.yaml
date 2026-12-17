@@ -1,12 +1,13 @@
 image:
   repository: ghcr.io/dhawalhost/hci
-  tag: ""                       # set to the commit SHA the pipeline pushed
+  tag: "58e9f924716a59b25ea6d4edeed96623ada76502"  # the commit SHA the pipeline pushed
   pullPolicy: IfNotPresent
-  pullSecret: ""                # needed while the package is private
+  pullSecret: "ghcr"            # needed while the package is private
 
-# PostgreSQL run by the CloudNativePG operator. The operator must already be installed.
+# false: use a hosted PostgreSQL, set up with scripts/setup-database.sh.
+# true: run it in the cluster with the CloudNativePG operator, installed first.
 postgres:
-  enabled: true
+  enabled: false
   # The major version the tests run on. A restore needs the same one as the
   # backup, so do not leave it to the operator's default.
   image: ghcr.io/cloudnative-pg/postgresql:16-standard-trixie

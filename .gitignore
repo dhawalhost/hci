@@ -7,3 +7,4 @@ graphify-out/
 deploy/compose/.env
 web/editor/node_modules/
 *.dump
+hci-db-secrets.yaml

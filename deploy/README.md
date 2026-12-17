@@ -75,17 +75,20 @@ With the port-forward running, use the API (`api/openapi.yaml`): create an asset
 destination, then create a `create` operation.
 
 ## External database
-Set `postgres.enabled: false`. Create the database, then as its administrator:
+This is the default (`postgres.enabled: false`). Use an empty database of its own, on PostgreSQL 16 or later, with a
+user that owns it and may create roles. Connect directly, not through a transaction pooler. If your provider serves
+the `public` schema over its own web API (Supabase does), turn that off: it would expose subscriber addresses.
 
-```sql
-CREATE ROLE hci_runtime NOLOGIN;
-CREATE ROLE hci_blog NOLOGIN;
-CREATE ROLE hci_app LOGIN PASSWORD '...' IN ROLE hci_runtime;
-CREATE ROLE hci_blog_app LOGIN PASSWORD '...' IN ROLE hci_blog;
+On your own machine, this creates the schema, logins, workspace and blog, and writes the database secrets:
+
+```bash
+scripts/setup-database.sh
 ```
 
-Create `hci-migrate`, `hci-app` and `hci-blog` as in step 2, with your server's host in place of `hci-db-rw`. The
-`hci-db-*` secrets are not needed.
+It prints `blog.workspaceId` and `blog.destinationId` for `values.yaml`. Apply the file it wrote and delete it; steps 2
+and 4 are then not needed, except `HCI_STATIC_TOKENS` if you want API access. Each deploy applies new migrations
+before the programs start. Backups are your provider's: turn them on and restore one. The CloudNativePG operator and
+the [backups](#backups) section are only for `postgres.enabled: true`.
 
 ## Editor
 Create a web client at your sign-in provider with redirect URI `https://write.dhawalhost.com/auth/callback`, then
