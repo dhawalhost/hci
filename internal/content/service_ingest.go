@@ -429,13 +429,22 @@ func (s *Service) importTx(ctx context.Context, tx uow.Tx, ac actorCtx, cmd Impo
 	if other, ok, err := s.Sources.FindByLocation(ctx, tx, ac.ws, SourceGit, cmd.Provider, cmd.ExternalAccount, cmd.Location); err != nil {
 		return IngestResult{}, err
 	} else if ok {
-		_ = other
+		// A concurrent first import of this same file can commit between the
+		// lookup above and this one. That is a known file, not a clash.
+		if other.ExternalID == cmd.ExternalID {
+			return s.ingestExisting(ctx, tx, ac, other.ID, snap)
+		}
 		return IngestResult{}, ErrLocationInUse
 	}
 	if !cmd.ForceNew {
 		same, err := s.Sources.FindByHash(ctx, tx, ac.ws, SourceGit, cmd.Provider, cmd.ExternalAccount, snap.Hash)
 		if err != nil {
 			return IngestResult{}, err
+		}
+		for _, c := range same {
+			if c.ExternalID == cmd.ExternalID { // as above
+				return s.ingestExisting(ctx, tx, ac, c.ID, snap)
+			}
 		}
 		if len(same) > 0 {
 			amb := &IdentityAmbiguousError{}
