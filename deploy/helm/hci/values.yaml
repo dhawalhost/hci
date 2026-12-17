@@ -7,9 +7,24 @@ image:
 # PostgreSQL run by the CloudNativePG operator. The operator must already be installed.
 postgres:
   enabled: true
+  # The major version the tests run on. A restore needs the same one as the
+  # backup, so do not leave it to the operator's default.
+  image: ghcr.io/cloudnative-pg/postgresql:16-standard-trixie
   instances: 1
   storage: 5Gi
   storageClass: ""
+
+# Backups of that database to S3-compatible storage. Needs the Barman Cloud
+# plugin and a bucket, see deploy/README.md.
+backup:
+  enabled: false
+  destinationPath: ""           # s3://bucket/folder
+  endpointURL: ""               # empty for AWS
+  secret: hci-backup            # keys ACCESS_KEY_ID, ACCESS_SECRET_KEY
+  retention: 30d                # how far back you can restore
+  schedule: "0 30 2 * * *"      # second minute hour day month weekday, UTC
+  serverName: ""                # folder this database writes to; empty: <release>-db
+  restoreFrom: ""               # folder to restore from when creating the database
 
 # Secrets are created by hand (see deploy/README.md). Only their names appear here.
 secrets:
@@ -31,6 +46,12 @@ blog:
   author: ""
   about: ""
   replicas: 2
+
+# Email sign-up and newsletters. The secret holds HCI_SMTP_HOST, HCI_SMTP_PORT,
+# HCI_SMTP_USERNAME, HCI_SMTP_PASSWORD and HCI_MAIL_FROM.
+mail:
+  enabled: false
+  secret: hci-smtp
 
 # The editor. Needs sign-in set up and a secret, see deploy/README.md.
 admin:

@@ -1,0 +1,59 @@
+{{- if .Values.backup.enabled }}
+{{- if not .Values.postgres.enabled }}
+{{- fail "backup.enabled needs postgres.enabled: back up an external database where it runs" }}
+{{- end }}
+# Where backups go. Needs the Barman Cloud plugin, see deploy/README.md.
+apiVersion: barmancloud.cnpg.io/v1
+kind: ObjectStore
+metadata:
+  name: {{ .Release.Name }}-backup
+  labels: {{- include "hci.labels" . | nindent 4 }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "-3"
+spec:
+  retentionPolicy: {{ .Values.backup.retention | quote }}
+  configuration:
+    destinationPath: {{ required "backup.destinationPath is required" .Values.backup.destinationPath | quote }}
+    {{- with .Values.backup.endpointURL }}
+    endpointURL: {{ . | quote }}
+    {{- end }}
+    s3Credentials:
+      accessKeyId:
+        name: {{ .Values.backup.secret }}
+        key: ACCESS_KEY_ID
+      secretAccessKey:
+        name: {{ .Values.backup.secret }}
+        key: ACCESS_SECRET_KEY
+    wal:
+      compression: gzip
+    data:
+      compression: gzip
+  {{- if .Values.backup.endpointURL }}
+  # Stores other than AWS often reject the newer default checksums.
+  instanceSidecarConfiguration:
+    env:
+      - name: AWS_REQUEST_CHECKSUM_CALCULATION
+        value: when_required
+      - name: AWS_RESPONSE_CHECKSUM_VALIDATION
+        value: when_required
+  {{- end }}
+---
+# A full backup every day, and one as soon as this is first applied. Between
+# them the write-ahead log is copied continuously.
+apiVersion: postgresql.cnpg.io/v1
+kind: ScheduledBackup
+metadata:
+  name: {{ .Release.Name }}-db-daily
+  labels: {{- include "hci.labels" . | nindent 4 }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  cluster:
+    name: {{ .Release.Name }}-db
+  schedule: {{ .Values.backup.schedule | quote }}  # seconds come first
+  immediate: true
+  backupOwnerReference: self
+  method: plugin
+  pluginConfiguration:
+    name: barman-cloud.cloudnative-pg.io
+{{- end }}

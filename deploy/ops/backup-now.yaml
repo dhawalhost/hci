@@ -1,0 +1,12 @@
+# Takes a full backup now. Run after a restore, and before anything risky:
+# kubectl -n hci create -f deploy/ops/backup-now.yaml
+apiVersion: postgresql.cnpg.io/v1
+kind: Backup
+metadata:
+  generateName: hci-db-manual-
+spec:
+  cluster:
+    name: hci-db
+  method: plugin
+  pluginConfiguration:
+    name: barman-cloud.cloudnative-pg.io

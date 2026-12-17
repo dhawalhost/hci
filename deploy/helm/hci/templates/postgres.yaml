@@ -1,4 +1,13 @@
 {{- if .Values.postgres.enabled }}
+{{- $archive := .Values.backup.serverName | default (printf "%s-db" .Release.Name) }}
+{{- if .Values.backup.restoreFrom }}
+{{- if not .Values.backup.enabled }}
+{{- fail "backup.restoreFrom needs backup.enabled" }}
+{{- end }}
+{{- if eq .Values.backup.restoreFrom $archive }}
+{{- fail "backup.serverName must differ from backup.restoreFrom: a restored database may not write over the backups it came from" }}
+{{- end }}
+{{- end }}
 apiVersion: postgresql.cnpg.io/v1
 kind: Cluster
 metadata:
@@ -10,12 +19,38 @@ metadata:
     argocd.argoproj.io/sync-options: Prune=false,Delete=false
     helm.sh/resource-policy: keep
 spec:
+  imageName: {{ .Values.postgres.image }}
   instances: {{ .Values.postgres.instances }}
   storage:
     size: {{ .Values.postgres.storage }}
     {{- with .Values.postgres.storageClass }}
     storageClass: {{ . }}
     {{- end }}
+  {{- if .Values.backup.enabled }}
+  plugins:
+    - name: barman-cloud.cloudnative-pg.io
+      isWALArchiver: true
+      parameters:
+        barmanObjectName: {{ .Release.Name }}-backup
+        serverName: {{ $archive }}
+  {{- end }}
+  {{- if .Values.backup.restoreFrom }}
+  # Used only when the database is created. The roles come back with the data.
+  bootstrap:
+    recovery:
+      source: backup
+      database: hci
+      owner: hci_owner
+      secret:
+        name: {{ .Values.secrets.ownerRole }}
+  externalClusters:
+    - name: backup
+      plugin:
+        name: barman-cloud.cloudnative-pg.io
+        parameters:
+          barmanObjectName: {{ .Release.Name }}-backup
+          serverName: {{ .Values.backup.restoreFrom }}
+  {{- else }}
   bootstrap:
     initdb:
       database: hci
@@ -26,6 +61,7 @@ spec:
       postInitSQL:
         - CREATE ROLE hci_runtime NOLOGIN
         - CREATE ROLE hci_blog NOLOGIN
+  {{- end }}
   managed:
     roles:
       - name: hci_app

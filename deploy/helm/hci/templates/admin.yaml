@@ -23,6 +23,11 @@ spec:
                 name: {{ .Values.admin.secret }}
           env:
             - {name: HCI_SECRETS_KEY, valueFrom: {secretKeyRef: {name: {{ .Values.secrets.keys }}, key: HCI_SECRETS_KEY, optional: true}}}
+            {{- if .Values.mail.enabled }}
+            - {name: HCI_BLOG_NEWSLETTER, value: "1"}
+            {{- end }}
+            - {name: HCI_BLOG_BASE_URL, value: {{ printf "https://%s" .Values.blog.host | quote }}}
+            - {name: HCI_BLOG_TITLE, value: {{ .Values.blog.title | quote }}}
             - name: HCI_ADMIN_DATABASE_URL
               valueFrom:
                 secretKeyRef:

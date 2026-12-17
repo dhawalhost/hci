@@ -1,10 +1,10 @@
 # Deploying the blog
 
 Needs in the cluster: Argo CD, CloudNativePG operator, ingress-nginx, and cert-manager with a ClusterIssuer named
-`letsencrypt-prod`. Change names in `helm/hci/values.yaml` if yours differ.
+`letsencrypt-prod`. Backups also need the Barman Cloud plugin. Change names in `helm/hci/values.yaml` if yours differ.
 
-**Not set up yet: database backups and monitoring.** Do not keep the only copy of your writing here until a backup
-has been restored once.
+**Turn on [backups](#backups) and run one restore before this holds the only copy of your writing.** Monitoring is
+not set up.
 
 ## 1. Repository and image
 Push this repository to GitHub. The `ci` workflow tests and, on `main`, pushes `ghcr.io/dhawalhost/hci:<commit sha>`.
@@ -103,3 +103,67 @@ To connect DEV.to from the editor, create the key that encrypts stored provider 
 ```bash
 kubectl -n hci create secret generic hci-keys --from-literal=HCI_SECRETS_KEY="$(openssl rand -hex 32)"
 ```
+
+## Backups
+The database holds posts, versions, images, subscribers and stored provider keys. With backups on, a full copy is
+taken daily and changes are copied continuously, so you can restore to within minutes.
+
+Needs CloudNativePG 1.30 or newer, cert-manager, and the Barman Cloud plugin beside the operator:
+
+```bash
+helm repo add cnpg https://cloudnative-pg.github.io/charts --force-update
+```
+```bash
+helm upgrade --install plugin-barman-cloud --namespace cnpg-system cnpg/plugin-barman-cloud
+```
+
+Make a private bucket outside this cluster (AWS S3, Cloudflare R2, Backblaze B2 or similar) and a key that can
+only use that bucket. Create the secret yourself:
+
+```bash
+read -rp "Access key id: " ID; read -rsp "Secret access key: " KEY; echo
+kubectl -n hci create secret generic hci-backup --from-literal=ACCESS_KEY_ID="$ID" \
+  --from-literal=ACCESS_SECRET_KEY="$KEY"
+```
+
+In `values.yaml` set `backup.enabled: true`, `backup.destinationPath` and, unless you use AWS,
+`backup.endpointURL`. Commit and sync. Then check that a backup says `completed`:
+
+```bash
+kubectl -n hci get backups
+```
+
+**Not in the database, keep a copy in a password manager:** `HCI_SECRETS_KEY` (without it stored provider keys
+cannot be read), and the values in the other secrets above.
+
+### Prove a restore
+Do this once now, and again now and then. It builds a second database from the backup and leaves the live one alone.
+
+```bash
+kubectl -n hci apply -f deploy/ops/restore-drill.yaml
+```
+```bash
+kubectl -n hci wait --for=condition=Ready cluster/hci-restore-drill --timeout=15m
+```
+```bash
+kubectl -n hci exec hci-restore-drill-1 -c postgres -- psql -d hci -c "select count(*) as posts, max(updated_at) as latest from content_assets"
+```
+Compare with what the editor shows, then remove the copy:
+
+```bash
+kubectl -n hci delete cluster hci-restore-drill
+```
+
+### Restore after a loss
+The live database is never deleted by Argo CD. If it is gone or damaged beyond use:
+
+1. In `values.yaml` set `backup.restoreFrom: hci-db` and `backup.serverName: hci-db-2`. The new database must write
+   to a new folder. Commit.
+2. If the broken cluster still exists, delete it. **This destroys its disk**, so be sure the drill above works first:
+   `kubectl -n hci delete cluster hci-db`
+3. Sync. Then take a full backup at once, because the new folder has none until the nightly one:
+   `kubectl -n hci create -f deploy/ops/backup-now.yaml`
+4. Leave both values in place afterwards. The next restore uses `restoreFrom: hci-db-2` and `serverName: hci-db-3`.
+
+This restores to the latest point. To go back to before a mistake, add `recoveryTarget.targetTime` under
+`bootstrap.recovery` in `templates/postgres.yaml` first.

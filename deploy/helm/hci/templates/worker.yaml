@@ -24,5 +24,13 @@ spec:
             - {name: HCI_SECRETS_KEY, valueFrom: {secretKeyRef: {name: {{ .Values.secrets.keys }}, key: HCI_SECRETS_KEY, optional: true}}}
             - name: HCI_BLOG_BASE_URL
               value: https://{{ .Values.blog.host }}
+            {{- if .Values.mail.enabled }}
+            - {name: HCI_BLOG_TITLE, value: {{ .Values.blog.title | quote }}}
+            - {name: HCI_SMTP_HOST, valueFrom: {secretKeyRef: {name: {{ .Values.mail.secret }}, key: HCI_SMTP_HOST}}}
+            - {name: HCI_SMTP_PORT, valueFrom: {secretKeyRef: {name: {{ .Values.mail.secret }}, key: HCI_SMTP_PORT, optional: true}}}
+            - {name: HCI_SMTP_USERNAME, valueFrom: {secretKeyRef: {name: {{ .Values.mail.secret }}, key: HCI_SMTP_USERNAME, optional: true}}}
+            - {name: HCI_SMTP_PASSWORD, valueFrom: {secretKeyRef: {name: {{ .Values.mail.secret }}, key: HCI_SMTP_PASSWORD, optional: true}}}
+            - {name: HCI_MAIL_FROM, valueFrom: {secretKeyRef: {name: {{ .Values.mail.secret }}, key: HCI_MAIL_FROM}}}
+            {{- end }}
           resources: {{- toYaml .Values.resources | nindent 12 }}
           {{- include "hci.containerSecurity" . | nindent 10 }}
