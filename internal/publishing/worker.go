@@ -8,10 +8,10 @@ import (
 	"math/rand"
 	"time"
 
-	"hci/internal/audit"
-	"hci/internal/content"
-	"hci/internal/identity"
-	"hci/internal/uow"
+	"github.com/dhawalhost/hci/internal/audit"
+	"github.com/dhawalhost/hci/internal/content"
+	"github.com/dhawalhost/hci/internal/identity"
+	"github.com/dhawalhost/hci/internal/uow"
 )
 
 // Worker executes publication operations. It claims a lease in one transaction,
@@ -265,12 +265,15 @@ func (x *exec) request() PublishRequest {
 	if slug == "" {
 		slug = x.rev.Document.Metadata.Slug
 	}
-	title := x.asset.Title
+	// The title belongs to the content, so an edit reaches the destination. The
+	// slug stays the asset's, so a post keeps its address.
+	title := x.rev.Document.Metadata.Title
 	if title == "" {
-		title = x.rev.Document.Metadata.Title
+		title = x.asset.Title
 	}
 	req := PublishRequest{Target: x.target, AssetID: x.c.AssetID, RemoteID: x.pub.RemoteContentID, OperationRef: x.c.ID.String(),
-		Title: title, Slug: slug, Document: x.rev.Document, ContentHash: x.rev.ContentHash}
+		Title: title, Slug: slug, Document: x.rev.Document, ContentHash: x.rev.ContentHash,
+		CanonicalURL: x.pub.RequestedCanonical, Draft: x.c.Draft}
 	if x.c.Type == OpUpdate && !x.c.OverwriteRemote {
 		req.ExpectedVersionToken = x.pub.RemoteVersionToken
 	}
@@ -400,7 +403,7 @@ func (x *exec) verify(ctx context.Context, rem RemotePublication) result {
 	}
 	cctx, cancel := x.call(ctx)
 	defer cancel()
-	got, err := x.ad.Get(cctx, x.target, rem.RemoteID)
+	got, err := x.read(cctx, rem.RemoteID, x.c.Draft)
 	if err != nil {
 		// The write may well have landed; do not resend, reconcile instead.
 		r := x.failure(asAmbiguous(err), true)
@@ -409,12 +412,22 @@ func (x *exec) verify(ctx context.Context, rem RemotePublication) result {
 		}
 		return r
 	}
-	if got.ContentHash != exp {
-		return result{status: OpFailedTerminal, code: "verification_failed", msg: "remote content differs from the desired revision",
+	mismatch := ""
+	switch {
+	case got.ContentHash != exp:
+		mismatch = "remote content differs from the desired revision"
+	case x.pub.RequestedCanonical != "" && got.CanonicalURL != x.pub.RequestedCanonical:
+		mismatch = "remote canonical URL differs from the requested one"
+	case x.c.Draft && !got.Draft:
+		mismatch = "remote object is public but a draft was requested"
+	}
+	if mismatch != "" {
+		return result{status: OpFailedTerminal, code: "verification_failed", msg: mismatch,
 			events: []pubEvent{{action: "publication.verification_failed", md: map[string]any{"expected_content_hash": exp, "remote_content_hash": got.ContentHash}}},
 			apply: func(p *Publication, now time.Time) {
 				p.RemoteContentID, p.RemoteURL, p.CanonicalURL, p.RemoteVersionToken = got.RemoteID, got.URL, got.CanonicalURL, got.VersionToken
 				p.Status = StatusOutOfSync // delivered_revision_id deliberately unchanged
+				p.Draft = got.Draft
 				b, _ := json.Marshal(map[string]any{"observed_at": now.Format(time.RFC3339Nano), "reason": "verification_failed",
 					"expected_content_hash": exp, "remote_content_hash": got.ContentHash, "remote_version_token": got.VersionToken})
 				p.LastObservation = b
@@ -425,8 +438,28 @@ func (x *exec) verify(ctx context.Context, rem RemotePublication) result {
 		"revision_id": revID.String(), "content_hash": x.rev.ContentHash, "remote_content_id": got.RemoteID, "remote_version_token": got.VersionToken}}},
 		apply: func(p *Publication, now time.Time) {
 			p.RemoteContentID, p.RemoteURL, p.CanonicalURL, p.RemoteVersionToken = got.RemoteID, got.URL, got.CanonicalURL, got.VersionToken
-			p.DeliveredRevisionID, p.Status, p.LastVerifiedAt, p.LastObservation = &revID, StatusPublished, &now, nil
+			p.DeliveredRevisionID, p.Status, p.LastVerifiedAt, p.LastObservation = &revID, liveStatus(got.Draft), &now, nil
+			p.Draft = got.Draft
 		}}
+}
+
+func liveStatus(draft bool) PublicationStatus {
+	if draft {
+		return StatusDraft
+	}
+	return StatusPublished
+}
+
+// read fetches the remote object. draft=true also sees objects that are not public.
+func (x *exec) read(ctx context.Context, id string, draft bool) (RemotePublication, error) {
+	if !draft {
+		return x.ad.Get(ctx, x.target, id)
+	}
+	d, ok := x.ad.(Drafter)
+	if !ok {
+		return RemotePublication{}, NewAdapterError(ClassUnsupported, "drafts_unsupported", "adapter cannot read drafts")
+	}
+	return d.GetDraft(ctx, x.target, id)
 }
 
 // asAmbiguous downgrades any verify failure to "unknown effect": the write was accepted.
@@ -458,6 +491,7 @@ func (x *exec) unpublished() result {
 	return result{status: OpSucceeded, events: []pubEvent{{action: "publication.unpublished", md: map[string]any{"remote_content_id": x.pub.RemoteContentID}}},
 		apply: func(p *Publication, _ time.Time) {
 			p.RemoteContentID, p.RemoteURL, p.CanonicalURL, p.RemoteVersionToken = "", "", "", ""
+			p.Draft = false
 			p.DeliveredRevisionID, p.Status, p.LastVerifiedAt, p.LastObservation = nil, StatusNotPublished, nil, nil
 		}}
 }
@@ -490,11 +524,8 @@ func (x *exec) reconcileAmbiguous(ctx context.Context) (result, bool) {
 		}
 		return result{}, false
 	case OpUpdate:
-		got, err := x.ad.Get(cctx, x.target, x.pub.RemoteContentID)
+		got, err := x.read(cctx, x.pub.RemoteContentID, x.pub.Draft)
 		if err != nil {
-			if classify(err).Class == ClassNotFound {
-				return x.failure(err, true), true
-			}
 			return x.failure(err, true), true
 		}
 		if x.c.OverwriteRemote || got.VersionToken == x.pub.RemoteVersionToken {
@@ -519,7 +550,7 @@ func (x *exec) reconcileAmbiguous(ctx context.Context) (result, bool) {
 func (x *exec) reconcileRemote(ctx context.Context) result {
 	cctx, cancel := x.call(ctx)
 	defer cancel()
-	got, err := x.ad.Get(cctx, x.target, x.pub.RemoteContentID)
+	got, err := x.read(cctx, x.pub.RemoteContentID, x.pub.Draft)
 	if err != nil {
 		if classify(err).Class == ClassNotFound {
 			return result{status: OpSucceeded, events: []pubEvent{{action: "publication.out_of_sync", md: map[string]any{"reason": "remote_missing"}}},
@@ -538,19 +569,25 @@ func (x *exec) reconcileRemote(ctx context.Context) result {
 	switch {
 	case x.pub.DeliveredRevisionID == nil:
 		return result{status: OpFailedTerminal, code: "nothing_delivered", msg: "publication has no delivered revision to compare with"}
-	case got.ContentHash == exp && got.VersionToken == x.pub.RemoteVersionToken:
+	case got.ContentHash == exp && got.VersionToken == x.pub.RemoteVersionToken && got.Draft == x.pub.Draft &&
+		(x.pub.RequestedCanonical == "" || got.CanonicalURL == x.pub.RequestedCanonical):
 		was := x.pub.Status
 		r := result{status: OpSucceeded, apply: func(p *Publication, now time.Time) {
-			p.Status, p.LastVerifiedAt, p.LastObservation = StatusPublished, &now, nil
+			p.Status, p.LastVerifiedAt, p.LastObservation = liveStatus(p.Draft), &now, nil
 		}}
-		if was != StatusPublished {
+		if was != liveStatus(x.pub.Draft) {
 			r.events = []pubEvent{{action: "publication.verified", md: map[string]any{"previous_status": was}}}
 		}
 		return r
 	default:
 		reason := "version_mismatch"
-		if got.ContentHash != exp {
+		switch {
+		case x.pub.Draft && !got.Draft:
+			reason = "published_remotely"
+		case got.ContentHash != exp:
 			reason = "content_mismatch"
+		case x.pub.RequestedCanonical != "" && got.CanonicalURL != x.pub.RequestedCanonical:
+			reason = "canonical_url_mismatch"
 		}
 		return result{status: OpSucceeded, events: []pubEvent{{action: "publication.out_of_sync", md: map[string]any{
 			"reason": reason, "expected_content_hash": exp, "remote_content_hash": got.ContentHash, "remote_version_token": got.VersionToken}}},

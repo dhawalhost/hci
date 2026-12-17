@@ -3,7 +3,7 @@ package publishing
 import (
 	"errors"
 
-	"hci/internal/identity"
+	"github.com/dhawalhost/hci/internal/identity"
 )
 
 var (

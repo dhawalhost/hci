@@ -15,11 +15,11 @@ import (
 	"testing"
 	"time"
 
-	"hci/internal/app"
-	"hci/internal/auth"
-	"hci/internal/identity"
-	"hci/internal/testutil/pgtest"
-	httptransport "hci/internal/transport/http"
+	"github.com/dhawalhost/hci/internal/app"
+	"github.com/dhawalhost/hci/internal/auth"
+	"github.com/dhawalhost/hci/internal/identity"
+	"github.com/dhawalhost/hci/internal/testutil/pgtest"
+	httptransport "github.com/dhawalhost/hci/internal/transport/http"
 )
 
 func TestMain(m *testing.M) {

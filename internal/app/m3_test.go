@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"hci/internal/content"
-	"hci/internal/idempotency"
-	"hci/internal/identity"
+	"github.com/dhawalhost/hci/internal/content"
+	"github.com/dhawalhost/hci/internal/idempotency"
+	"github.com/dhawalhost/hci/internal/identity"
 )
 
 var t0 = time.Date(2026, 12, 1, 8, 0, 0, 0, time.UTC)

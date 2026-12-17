@@ -4,9 +4,9 @@ package app
 import (
 	"time"
 
-	"hci/internal/content"
-	"hci/internal/identity"
-	"hci/internal/persistence/postgres"
+	"github.com/dhawalhost/hci/internal/content"
+	"github.com/dhawalhost/hci/internal/identity"
+	"github.com/dhawalhost/hci/internal/persistence/postgres"
 )
 
 // NewContentService assembles the content service over PostgreSQL.

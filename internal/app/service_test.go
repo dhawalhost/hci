@@ -11,13 +11,13 @@ import (
 	"testing"
 	"time"
 
-	"hci/internal/app"
-	"hci/internal/audit"
-	"hci/internal/content"
-	"hci/internal/idempotency"
-	"hci/internal/identity"
-	"hci/internal/testutil/pgtest"
-	"hci/internal/uow"
+	"github.com/dhawalhost/hci/internal/app"
+	"github.com/dhawalhost/hci/internal/audit"
+	"github.com/dhawalhost/hci/internal/content"
+	"github.com/dhawalhost/hci/internal/idempotency"
+	"github.com/dhawalhost/hci/internal/identity"
+	"github.com/dhawalhost/hci/internal/testutil/pgtest"
+	"github.com/dhawalhost/hci/internal/uow"
 )
 
 func TestMain(m *testing.M) {

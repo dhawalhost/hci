@@ -8,8 +8,8 @@ import (
 	"runtime/debug"
 	"time"
 
-	"hci/internal/auth"
-	"hci/internal/identity"
+	"github.com/dhawalhost/hci/internal/auth"
+	"github.com/dhawalhost/hci/internal/identity"
 )
 
 type ctxKey int

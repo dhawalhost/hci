@@ -12,12 +12,12 @@ import (
 	"testing"
 	"time"
 
-	"hci/internal/adapters/devto"
-	"hci/internal/app"
-	"hci/internal/content"
-	"hci/internal/identity"
-	"hci/internal/publishing"
-	"hci/internal/secrets"
+	"github.com/dhawalhost/hci/internal/adapters/devto"
+	"github.com/dhawalhost/hci/internal/app"
+	"github.com/dhawalhost/hci/internal/content"
+	"github.com/dhawalhost/hci/internal/identity"
+	"github.com/dhawalhost/hci/internal/publishing"
+	"github.com/dhawalhost/hci/internal/secrets"
 )
 
 const fakeKey = "test-api-key-not-real"
@@ -29,6 +29,7 @@ type fakeArticle struct {
 	Published bool     `json:"published"`
 	URL       string   `json:"url"`
 	Tags      []string `json:"tag_list"`
+	Canonical string   `json:"canonical_url"`
 }
 
 // fakeDev imitates the parts of the Forem v1 API the adapter uses. faults are
@@ -78,6 +79,7 @@ func (f *fakeDev) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			Body      *string   `json:"body_markdown"`
 			Published bool      `json:"published"`
 			Tags      *[]string `json:"tags"`
+			Canonical string    `json:"canonical_url"`
 		} `json:"article"`
 	}
 	_ = json.NewDecoder(r.Body).Decode(&in)
@@ -124,6 +126,9 @@ func (f *fakeDev) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		a.Tags = *in.Article.Tags
 	}
 	a.Published = in.Article.Published
+	if in.Article.Canonical != "" {
+		a.Canonical = in.Article.Canonical
+	}
 	switch fault {
 	case "drop":
 		panic(http.ErrAbortHandler)
@@ -132,7 +137,10 @@ func (f *fakeDev) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(a)
+	// Real DEV answers writes in the single-article shape, where tag_list is a
+	// string. Only the list endpoint returns it as an array.
+	_ = json.NewEncoder(w).Encode(map[string]any{"id": a.ID, "title": a.Title, "body_markdown": a.Body,
+		"url": a.URL, "canonical_url": a.Canonical, "tag_list": strings.Join(a.Tags, ", "), "tags": a.Tags})
 }
 
 type denv struct {
@@ -183,8 +191,12 @@ func TestDevToPublishUpdateUnpublish(t *testing.T) {
 	d.dev.articles = []*fakeArticle{{ID: 1, Published: true}, {ID: 2, Published: true}}
 	asset, r1, r2 := d.devRevs(t, "dev-flow")
 	pub := d.bind(t, asset)
-	d.must(t, pub.ID, publishing.OpCreate, &r1, "dv-create-001")
-	d.runAll(t)
+	// A clean write must succeed on the first attempt, without reconciliation.
+	create := d.must(t, pub.ID, publishing.OpCreate, &r1, "dv-create-001")
+	d.step(t)
+	if o := d.opState(t, create.ID); o.Status != publishing.OpSucceeded || o.AttemptCount != 1 {
+		t.Fatalf("create: %+v", o)
+	}
 	s := d.pubState(t, pub.ID)
 	if s.Status != publishing.StatusPublished || *s.DeliveredRevisionID != r1 || s.RemoteContentID != "1002" {
 		t.Fatalf("%+v", s)

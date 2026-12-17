@@ -16,10 +16,10 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"hci/internal/content"
-	"hci/internal/identity"
-	"hci/internal/persistence/postgres"
-	"hci/internal/publishing"
+	"github.com/dhawalhost/hci/internal/content"
+	"github.com/dhawalhost/hci/internal/identity"
+	"github.com/dhawalhost/hci/internal/persistence/postgres"
+	"github.com/dhawalhost/hci/internal/publishing"
 )
 
 const Kind = "owned_blog"
@@ -46,6 +46,7 @@ type post struct {
 	doc     []byte
 	version int64
 	removed bool
+	htmlSHA string
 }
 
 func token(v int64) string { return strconv.FormatInt(v, 10) }
@@ -56,9 +57,15 @@ func (a *Adapter) remote(p post) publishing.RemotePublication {
 		ContentHash: storedHash(p)}
 }
 
-// storedHash recomputes the canonical hash from what is actually stored, and
-// poisons it if the rendered HTML no longer matches the stored document, so
-// out-of-band edits to either column are visible to verification.
+func htmlHash(h string) string {
+	sum := sha256.Sum256([]byte(h))
+	return hex.EncodeToString(sum[:])
+}
+
+// storedHash recomputes the canonical hash from the stored document, and poisons
+// it if the stored HTML no longer matches the hash taken when it was written, so
+// out-of-band edits to either column are visible to verification. It does not
+// re-render: a renderer upgrade must not look like an edit.
 func storedHash(p post) string {
 	var doc content.CanonicalDocument
 	if err := json.Unmarshal(p.doc, &doc); err != nil {
@@ -68,9 +75,8 @@ func storedHash(p post) string {
 	if err != nil {
 		return "unhashable-document"
 	}
-	if Render(doc) != p.html {
-		sum := sha256.Sum256([]byte(p.html))
-		return "html-mismatch:" + hex.EncodeToString(sum[:])
+	if got := htmlHash(p.html); got != p.htmlSHA {
+		return "html-mismatch:" + got
 	}
 	return h
 }
@@ -86,13 +92,13 @@ func dbErr(err error) error {
 }
 
 func (a *Adapter) loadPost(ctx context.Context, q pgx.Tx, t publishing.Target, id string, forUpdate bool) (post, error) {
-	sql := `SELECT id, slug, title, html, document, version, removed_at IS NOT NULL FROM owned_blog_posts
+	sql := `SELECT id, slug, title, html, document, version, removed_at IS NOT NULL, html_sha256 FROM owned_blog_posts
 		WHERE workspace_id=$1 AND destination_id=$2 AND id=$3`
 	if forUpdate {
 		sql += ` FOR UPDATE`
 	}
 	var p post
-	err := q.QueryRow(ctx, sql, t.WorkspaceID.String(), t.DestinationID.String(), id).Scan(&p.id, &p.slug, &p.title, &p.html, &p.doc, &p.version, &p.removed)
+	err := q.QueryRow(ctx, sql, t.WorkspaceID.String(), t.DestinationID.String(), id).Scan(&p.id, &p.slug, &p.title, &p.html, &p.doc, &p.version, &p.removed, &p.htmlSHA)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return p, publishing.NewAdapterError(publishing.ClassNotFound, "not_found", "post not found")
 	}
@@ -160,8 +166,9 @@ func (a *Adapter) Create(ctx context.Context, req publishing.PublishRequest) (pu
 		}
 		now := a.Clock().UTC()
 		p := post{id: a.IDs.New().String(), slug: slug, title: req.Title, html: Render(req.Document), doc: docJSON, version: 1}
-		_, err := tx.Exec(ctx, `INSERT INTO owned_blog_posts (id, workspace_id, destination_id, slug, title, html, document, version, created_at, updated_at)
-			VALUES ($1,$2,$3,$4,$5,$6,$7,1,$8,$8)`, p.id, req.Target.WorkspaceID.String(), req.Target.DestinationID.String(), p.slug, p.title, p.html, p.doc, now)
+		p.htmlSHA = htmlHash(p.html)
+		_, err := tx.Exec(ctx, `INSERT INTO owned_blog_posts (id, workspace_id, destination_id, slug, title, html, document, version, created_at, updated_at, html_sha256)
+			VALUES ($1,$2,$3,$4,$5,$6,$7,1,$8,$8,$9)`, p.id, req.Target.WorkspaceID.String(), req.Target.DestinationID.String(), p.slug, p.title, p.html, p.doc, now, p.htmlSHA)
 		if err != nil {
 			if pe := pgErrCode(err); pe == "23505" {
 				return publishing.RemotePublication{}, publishing.NewAdapterError(publishing.ClassTerminal, "slug_taken", "a live post already uses this slug")
@@ -205,8 +212,9 @@ func (a *Adapter) Update(ctx context.Context, req publishing.PublishRequest) (pu
 		}
 		now := a.Clock().UTC()
 		p.title, p.html, p.doc, p.version = req.Title, Render(req.Document), docJSON, p.version+1
-		if _, err := tx.Exec(ctx, `UPDATE owned_blog_posts SET title=$2, html=$3, document=$4, version=$5, updated_at=$6 WHERE id=$1`,
-			p.id, p.title, p.html, p.doc, p.version, now); err != nil {
+		p.htmlSHA = htmlHash(p.html)
+		if _, err := tx.Exec(ctx, `UPDATE owned_blog_posts SET title=$2, html=$3, document=$4, version=$5, updated_at=$6, html_sha256=$7 WHERE id=$1`,
+			p.id, p.title, p.html, p.doc, p.version, now, p.htmlSHA); err != nil {
 			return publishing.RemotePublication{}, err
 		}
 		if err := a.recordOp(ctx, tx, req.Target, req.OperationRef, p.id, "update", p.version, now); err != nil {
