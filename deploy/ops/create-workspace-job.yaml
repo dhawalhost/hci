@@ -1,0 +1,22 @@
+# Run once: kubectl -n hci apply -f deploy/ops/create-workspace-job.yaml
+# Then:     kubectl -n hci logs job/hci-create-workspace     (prints the workspace id)
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: hci-create-workspace
+spec:
+  backoffLimit: 0 # never create a second workspace by retrying
+  template:
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext: {runAsNonRoot: true, runAsUser: 65532, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: create-workspace
+          image: ghcr.io/dhawalhost/hci:TAG # same image as the chart
+          command: ["/migrate", "create-workspace", "blog"]
+          env:
+            - name: HCI_MIGRATE_DATABASE_URL
+              valueFrom:
+                secretKeyRef: {name: hci-migrate, key: HCI_MIGRATE_DATABASE_URL}
+          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: ["ALL"]}}

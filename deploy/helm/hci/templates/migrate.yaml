@@ -1,0 +1,32 @@
+# Runs on every sync, after the database (wave -2) and before the programs (wave 0).
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ .Release.Name }}-migrate
+  labels: {{- include "hci.labels" . | nindent 4 }}
+  annotations:
+    argocd.argoproj.io/hook: Sync
+    argocd.argoproj.io/sync-wave: "-1"
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+spec:
+  backoffLimit: 10 # a new database takes a while to accept connections
+  activeDeadlineSeconds: 900
+  template:
+    metadata:
+      labels: {{- include "hci.selector" (dict "root" . "component" "migrate") | nindent 8 }}
+    spec:
+      restartPolicy: OnFailure
+      {{- include "hci.podSecurity" . | nindent 6 }}
+      containers:
+        - name: migrate
+          image: {{ include "hci.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: ["/migrate", "up"]
+          env:
+            - name: HCI_MIGRATE_DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.secrets.migrate }}
+                  key: HCI_MIGRATE_DATABASE_URL
+          resources: {{- toYaml .Values.resources | nindent 12 }}
+          {{- include "hci.containerSecurity" . | nindent 10 }}

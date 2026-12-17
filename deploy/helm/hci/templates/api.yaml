@@ -1,0 +1,49 @@
+# The API is reachable only inside the cluster (use kubectl port-forward): its
+# static tokens are for development only.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}-api
+  labels: {{- include "hci.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {{- include "hci.selector" (dict "root" . "component" "api") | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "hci.selector" (dict "root" . "component" "api") | nindent 8 }}
+    spec:
+      {{- include "hci.podSecurity" . | nindent 6 }}
+      containers:
+        - name: api
+          image: {{ include "hci.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: ["/api"]
+          envFrom:
+            - secretRef:
+                name: {{ .Values.secrets.app }}
+          env:
+            - name: HCI_BLOG_BASE_URL
+              value: https://{{ .Values.blog.host }}
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet: {path: /readyz, port: http}
+          livenessProbe:
+            httpGet: {path: /healthz, port: http}
+          resources: {{- toYaml .Values.resources | nindent 12 }}
+          {{- include "hci.containerSecurity" . | nindent 10 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Release.Name }}-api
+  labels: {{- include "hci.labels" . | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector: {{- include "hci.selector" (dict "root" . "component" "api") | nindent 4 }}
+  ports:
+    - name: http
+      port: 80
+      targetPort: http

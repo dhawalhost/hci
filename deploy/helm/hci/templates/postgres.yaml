@@ -1,0 +1,43 @@
+{{- if .Values.postgres.enabled }}
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: {{ .Release.Name }}-db
+  labels: {{- include "hci.labels" . | nindent 4 }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "-2"
+    # Removing the application must not delete the database.
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+    helm.sh/resource-policy: keep
+spec:
+  instances: {{ .Values.postgres.instances }}
+  storage:
+    size: {{ .Values.postgres.storage }}
+    {{- with .Values.postgres.storageClass }}
+    storageClass: {{ . }}
+    {{- end }}
+  bootstrap:
+    initdb:
+      database: hci
+      owner: hci_owner
+      secret:
+        name: {{ .Values.secrets.ownerRole }}
+      # Group roles exist before the logins below join them. Migrations grant to them.
+      postInitSQL:
+        - CREATE ROLE hci_runtime NOLOGIN
+        - CREATE ROLE hci_blog NOLOGIN
+  managed:
+    roles:
+      - name: hci_app
+        ensure: present
+        login: true
+        inRoles: [hci_runtime]
+        passwordSecret:
+          name: {{ .Values.secrets.appRole }}
+      - name: hci_blog_app
+        ensure: present
+        login: true
+        inRoles: [hci_blog]
+        passwordSecret:
+          name: {{ .Values.secrets.blogRole }}
+{{- end }}

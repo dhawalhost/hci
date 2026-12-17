@@ -1,0 +1,80 @@
+{{- if include "hci.blogEnabled" . }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}-blog
+  labels: {{- include "hci.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.blog.replicas }}
+  selector:
+    matchLabels: {{- include "hci.selector" (dict "root" . "component" "blog") | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "hci.selector" (dict "root" . "component" "blog") | nindent 8 }}
+    spec:
+      {{- include "hci.podSecurity" . | nindent 6 }}
+      containers:
+        - name: blog
+          image: {{ include "hci.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: ["/blog"]
+          env:
+            - name: HCI_BLOG_DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.secrets.blog }}
+                  key: HCI_BLOG_DATABASE_URL
+            - {name: HCI_BLOG_WORKSPACE_ID, value: {{ .Values.blog.workspaceId | quote }}}
+            - {name: HCI_BLOG_DESTINATION_ID, value: {{ .Values.blog.destinationId | quote }}}
+            - {name: HCI_BLOG_BASE_URL, value: {{ printf "https://%s" .Values.blog.host | quote }}}
+            - {name: HCI_BLOG_TITLE, value: {{ .Values.blog.title | quote }}}
+            - {name: HCI_BLOG_TAGLINE, value: {{ .Values.blog.tagline | quote }}}
+            - {name: HCI_BLOG_AUTHOR, value: {{ .Values.blog.author | quote }}}
+            - {name: HCI_BLOG_ABOUT, value: {{ .Values.blog.about | quote }}}
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet: {path: /readyz, port: http}
+          livenessProbe:
+            httpGet: {path: /healthz, port: http}
+          resources: {{- toYaml .Values.resources | nindent 12 }}
+          {{- include "hci.containerSecurity" . | nindent 10 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Release.Name }}-blog
+  labels: {{- include "hci.labels" . | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector: {{- include "hci.selector" (dict "root" . "component" "blog") | nindent 4 }}
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ .Release.Name }}-blog
+  labels: {{- include "hci.labels" . | nindent 4 }}
+  annotations:
+    cert-manager.io/cluster-issuer: {{ .Values.ingress.clusterIssuer | quote }}
+    nginx.ingress.kubernetes.io/limit-rps: {{ .Values.ingress.limitRps | quote }}
+spec:
+  ingressClassName: {{ .Values.ingress.className }}
+  tls:
+    - hosts: [{{ .Values.blog.host | quote }}]
+      secretName: {{ .Values.ingress.tlsSecret }}
+  rules:
+    - host: {{ .Values.blog.host | quote }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ .Release.Name }}-blog
+                port: {name: http}
+{{- end }}
