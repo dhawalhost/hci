@@ -1,4 +1,4 @@
-.PHONY: build test test-race vet lint cover db-up migrate run
+.PHONY: build test test-race vet lint cover db-up migrate run live-devto
 build:
 	go build -o bin/api ./cmd/api
 	go build -o bin/migrate ./cmd/migrate
@@ -18,3 +18,5 @@ migrate:
 	go run ./cmd/migrate up
 run:
 	go run ./cmd/api
+live-devto:
+	go test -count=1 -v -timeout 45m -run "^TestLiveDevTo$$" ./internal/app/

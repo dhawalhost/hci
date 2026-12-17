@@ -110,9 +110,25 @@ Endpoints: `GET /healthz`, `GET /readyz` (pings DB), then under `/v1`:
 Publishing: run the API and, separately, `go run ./cmd/worker` (same `HCI_DATABASE_URL`). The worker claims operations with leases,
 calls the destination, verifies by reading back, then advances `delivered_revision_id`. Reports: [docs/M4_REPORT.md](docs/M4_REPORT.md).
 
-DEV.to (experiment): give the **worker** `HCI_SECRET_<WORKSPACE_ULID>_DEVTO=<your DEV API key>`, then register
-`{"kind":"devto","account_id":"<username>","config_ref":"env:DEVTO"}`. A `create` publishes a **public** article (no draft mode);
-`delete` unpublishes it to a draft. Never put the key in `config_ref`. See [docs/M5_REPORT.md](docs/M5_REPORT.md).
+DEV.to: easiest is the editor's Connections page (needs `HCI_SECRETS_KEY`). Or give the **worker** `HCI_SECRET_<WORKSPACE_ULID>_DEVTO=<your DEV API key>`, then register
+`{"kind":"devto","account_id":"<username>","config_ref":"env:DEVTO"}`. A `create` publishes a **public** article unless the
+operation has `"draft": true`; a later `update` without it publishes the draft. Set `canonical_url` when creating the
+publication to point DEV at your original. `delete` unpublishes to a draft. Never put the key in `config_ref`.
+See [docs/M5_REPORT.md](docs/M5_REPORT.md) and [docs/M6_REPORT.md](docs/M6_REPORT.md).
+
+Live check against real dev.to (opt-in; the key stays in your shell):
+
+```bash
+read -rs "HCI_LIVE_DEVTO_KEY?DEV API key: " && export HCI_LIVE_DEVTO_KEY
+```
+
+```bash
+make live-devto                              # creates and updates a draft
+```
+
+```bash
+HCI_LIVE_DEVTO_PUBLISH=1 make live-devto     # also publishes briefly, then unpublishes
+```
 
 Ingestion example: `POST /v1/imports` `{provider, external_account, external_id, location, observed_token, observed_at, content, write_enabled:true}`
 → then per commit `POST /v1/sources/$S/ingestions` `{observed_token, observed_at, location, content}`. Unchanged bytes → `unchanged`;
@@ -140,3 +156,25 @@ Each test gets its own database cloned from a migrated template, and the app poo
 Files in `migrations/` are applied in version order, each in its own transaction under an advisory lock;
 applied versions are tracked as a set in `schema_migrations`. Never edit an applied migration. Numbers
 `000002–000004` are reserved for the sources/conflicts/publication migrations of M2–M4 (spec numbering).
+
+## Public blog (M7, in progress)
+
+Preview the design with local Markdown files, no database (<http://127.0.0.1:8090>):
+
+```bash
+go run ./cmd/blogpreview
+```
+
+`cmd/blog` serves the published posts of one owned-blog destination. It needs `HCI_BLOG_DATABASE_URL` (a login in the
+read-only role `hci_blog`), `HCI_BLOG_BASE_URL`, `HCI_BLOG_WORKSPACE_ID` and `HCI_BLOG_DESTINATION_ID`; see
+`.env.example`. Plan: `docs/P2_PLAN.md`.
+
+## Deployment
+
+- Docker, Portainer, CasaOS: [deploy/compose/README.md](deploy/compose/README.md)
+- Kubernetes (Helm, Argo CD): [deploy/README.md](deploy/README.md)
+- Editor (`cmd/admin`): after sign-in, write, preview and publish to the blog and DEV.to; publishing activity
+  and retry; merge conflicts; import Markdown files and manage sources. Setup in the two guides above.
+  Rich text with pictures and a cover image (JPEG, PNG, GIF, 5 MB each), stored in the database.
+  After changing the editor script: `cd web/editor && npm ci && npm run build`, then commit
+  `internal/admin/static/editor.js`.

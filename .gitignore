@@ -4,3 +4,5 @@
 .env
 graphify-out/
 .DS_Store
+deploy/compose/.env
+web/editor/node_modules/

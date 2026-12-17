@@ -10,8 +10,8 @@ import (
 	"net/http"
 	"strings"
 
-	"hci/internal/content"
-	"hci/internal/identity"
+	"github.com/dhawalhost/hci/internal/content"
+	"github.com/dhawalhost/hci/internal/identity"
 )
 
 var ErrUnauthenticated = errors.New("unauthenticated")
