@@ -7,7 +7,7 @@ import (
 	"regexp"
 	"strings"
 
-	"hci/internal/identity"
+	"github.com/dhawalhost/hci/internal/identity"
 )
 
 // ErrBadReference and ErrNotFound never include secret values.

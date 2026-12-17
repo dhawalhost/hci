@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	"hci/internal/identity"
+	"github.com/dhawalhost/hci/internal/identity"
 )
 
 func TestReferencesAreWorkspaceScoped(t *testing.T) {
