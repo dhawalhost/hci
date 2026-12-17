@@ -83,7 +83,7 @@ ingress:
   # Requests per second allowed per client address.
   limitRps: "10"
   # Namespace of the ingress controller, the only one allowed to reach the blog.
-  controllerNamespace: ingress-nginx
+  controllerNamespace: ingress     # MicroK8s; ingress-nginx for the upstream chart
 
 resources:
   requests:
