@@ -12,6 +12,25 @@ The chart, `argocd/application.yaml` and `ops/create-workspace-job.yaml` point a
 if you fork. Set `image.tag` (and `TAG` in the job) to the pushed SHA. Commit and push. If the package is private, create a pull secret and set
 `image.pullSecret`. If the repository is private, give Argo CD access to it.
 
+## Secrets from Vault
+
+With `externalSecrets.enabled: true` (the default) you create no Secrets by hand.
+The chart adds a `SecretStore` and `ExternalSecret`s, and the External Secrets
+operator, which must be installed, copies the values from Vault.
+
+```bash
+scripts/setup-database.sh   # creates the schema, writes hci-db-secrets.yaml
+scripts/vault-load.py       # puts those values into Vault
+rm hci-db-secrets.yaml
+```
+
+`vault-load.py` asks at hidden prompts for a Vault token and for a GitHub token
+with `read:packages`, used to pull the private image. It turns on Vault's
+Kubernetes sign-in if it is off, and lets only the `hci-vault` account in the
+`hci` namespace read `secret/hci/*`. Set `VAULT_ADDR` for another Vault. More
+secrets (for example `hci-admin`) go under `secret/hci/<name>` in Vault, with the
+name added to `externalSecrets.extra`.
+
 ## 2. Secrets
 Run these yourself. They generate passwords and never write them to disk or Git.
 

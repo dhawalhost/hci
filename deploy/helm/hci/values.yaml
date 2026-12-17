@@ -27,7 +27,19 @@ backup:
   serverName: ""                # folder this database writes to; empty: <release>-db
   restoreFrom: ""               # folder to restore from when creating the database
 
-# Secrets are created by hand (see deploy/README.md). Only their names appear here.
+# true: the External Secrets operator copies the secrets from Vault, loaded there
+# with scripts/vault-load.py. false: create them in Kubernetes by hand.
+externalSecrets:
+  enabled: true
+  server: http://vault.vault.svc:8200
+  mount: secret                 # a KV version 2 store
+  prefix: hci                   # secrets live at <mount>/<prefix>/<name>
+  role: hci                     # Vault Kubernetes sign-in role
+  serviceAccount: hci-vault
+  extra: []                     # more secret names to copy, e.g. [hci-admin, hci-keys]
+
+# Secrets come from Vault (above) or are created by hand (deploy/README.md).
+# Only their names appear here.
 secrets:
   ownerRole: hci-db-owner     # kubernetes.io/basic-auth, username hci_owner
   appRole: hci-db-app         # kubernetes.io/basic-auth, username hci_app
