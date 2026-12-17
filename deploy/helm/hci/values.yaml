@@ -39,8 +39,8 @@ secrets:
 
 blog:
   # The blog starts only once both ids are set.
-  workspaceId: ""
-  destinationId: ""
+  workspaceId: "01J0000000000000000000HC10"
+  destinationId: "01MA2G8A05Z4P4MN63AV9NYBTN"
   host: blog.dhawalhost.com
   title: "Dhawal Host"
   tagline: ""
