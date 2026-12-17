@@ -28,7 +28,7 @@ immutable revision DAG, explicit merge, workspace scoping.
 | Capability | State |
 |---|---|
 | Identity, immutable revisions, DAG, conflicts, merge | Built |
-| Git ingestion | Parser, rename and idempotency built. A client must send the observations: no Git protocol, webhook or polling |
+| Git ingestion | `hci push` and a GitHub Action send commits (`docs/GIT.md`). No webhook or polling |
 | Owned blog | Stores rendered posts. **Serves no public page**, so its URLs do not resolve |
 | DEV.to | Built; live run passed 2026-12-16 |
 | Drift detection | Detects remote edits. Cannot import one as a revision |

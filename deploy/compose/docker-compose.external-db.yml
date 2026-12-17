@@ -38,6 +38,7 @@ services:
       HCI_BLOG_TAGLINE: ${HCI_BLOG_TAGLINE:-}
       HCI_BLOG_AUTHOR: ${HCI_BLOG_AUTHOR:-}
       HCI_BLOG_ABOUT: ${HCI_BLOG_ABOUT:-}
+      HCI_BLOG_NEWSLETTER: ${HCI_SMTP_HOST:+1}
 
   api:
     <<: *app
@@ -46,7 +47,7 @@ services:
     ports: ["${HCI_API_BIND:-127.0.0.1}:${HCI_API_PORT:-8081}:8080"]
     environment:
       HCI_DATABASE_URL: postgres://hci_app:${HCI_APP_DB_PASSWORD}@${HCI_DB_HOST:?set HCI_DB_HOST}:${HCI_DB_PORT:-5432}/${HCI_DB_NAME:-hci}?sslmode=${HCI_DB_SSLMODE:-require}
-      HCI_STATIC_TOKENS: ${HCI_API_TOKEN:?set HCI_API_TOKEN}=${HCI_WORKSPACE_ID:-01J0000000000000000000HC10}:owner
+      HCI_STATIC_TOKENS: ${HCI_API_TOKEN:?set HCI_API_TOKEN}=${HCI_WORKSPACE_ID:-01J0000000000000000000HC10}:owner${HCI_AGENT_TOKEN:+,${HCI_AGENT_TOKEN}=${HCI_WORKSPACE_ID:-01J0000000000000000000HC10}:assistant:agent}
       HCI_BLOG_BASE_URL: ${HCI_BLOG_BASE_URL:-https://blog.dhawalhost.com}
 
   # The editor. Off unless COMPOSE_PROFILES=admin. See README.md: it needs sign-in set up.
@@ -65,6 +66,9 @@ services:
       HCI_ADMIN_OIDC_CLIENT_SECRET: ${HCI_ADMIN_OIDC_CLIENT_SECRET:-}
       HCI_ADMIN_ALLOWED_EMAILS: ${HCI_ADMIN_ALLOWED_EMAILS:-}
       HCI_ADMIN_SESSION_KEY: ${HCI_ADMIN_SESSION_KEY:-}
+      HCI_BLOG_NEWSLETTER: ${HCI_SMTP_HOST:+1}
+      HCI_BLOG_BASE_URL: ${HCI_BLOG_BASE_URL:-https://blog.dhawalhost.com}
+      HCI_BLOG_TITLE: ${HCI_BLOG_TITLE:-Dhawal Host}
 
   worker:
     <<: *app
@@ -72,6 +76,12 @@ services:
     environment:
       - HCI_DATABASE_URL=postgres://hci_app:${HCI_APP_DB_PASSWORD}@${HCI_DB_HOST:?set HCI_DB_HOST}:${HCI_DB_PORT:-5432}/${HCI_DB_NAME:-hci}?sslmode=${HCI_DB_SSLMODE:-require}
       - HCI_BLOG_BASE_URL=${HCI_BLOG_BASE_URL:-https://blog.dhawalhost.com}
+      - HCI_SMTP_HOST=${HCI_SMTP_HOST:-}
+      - HCI_SMTP_PORT=${HCI_SMTP_PORT:-587}
+      - HCI_SMTP_USERNAME=${HCI_SMTP_USERNAME:-}
+      - HCI_SMTP_PASSWORD=${HCI_SMTP_PASSWORD:-}
+      - HCI_MAIL_FROM=${HCI_MAIL_FROM:-}
+      - HCI_BLOG_TITLE=${HCI_BLOG_TITLE:-Dhawal Host}
       # DEV.to key, only if you publish there. The id is the default workspace id.
       - HCI_SECRET_01J0000000000000000000HC10_DEVTO=${DEVTO_API_KEY:-}
 

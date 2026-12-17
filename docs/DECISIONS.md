@@ -281,4 +281,51 @@ Items marked **[review]** need an owner ruling; they are not blocking.
 76. The editor uses one bundled script (TipTap, MIT) from `web/editor`; the built file is committed, so Go builds and images need no Node. The public blog still sends no script. The textarea remains the data: without scripting the editor works as plain Markdown, and posts with tables or HTML open that way so nothing is lost.
 77. Provider keys may be entered in the editor (owner's choice, 2026-12-16). This narrows the spec §13 rule "never provider tokens in ordinary tables": they are stored only as AES-256-GCM ciphertext in a dedicated `secrets` table, under a master key that is not in the database (`HCI_SECRETS_KEY`), bound to workspace and name, unreadable by the blog role, never displayed or logged. Destinations still hold only a reference (`db:NAME` or `env:NAME`). The runtime role may update `destinations.config_ref` and nothing else there.
 78. One Publish action delivers the saved head to every ticked destination, the blog first so others can name it as canonical. Saving never publishes.
+79. **Agent tokens** (P4): actor type `agent` with scopes `read`, `draft`, `request_publish`. Agents may call only the
+    routes on an allow list, so new routes start closed; the publishing service refuses them as well. Before this, a
+    token typed `agent` had the same access as a person.
+80. **Approval:** a publication request pins one revision and destination. Only the editor's signed-in session decides
+    it; the API has no approve route. A request for anything but the latest revision cannot be made or approved.
+81. Agents cannot write on behalf of a source (`source_id`), merge, resolve conflicts or change settings.
+82. **MCP** (`cmd/mcp`): a small stdio server written here instead of an SDK dependency; it is a client of the REST API.
+83. **Deviation from the plan:** "development tokens only on a loopback address" is enforced by the MCP client, not by the
+    API, because the API inside a container must listen on all interfaces. Compose publishes it on loopback only.
+84. Validate and preview take Markdown and save nothing.
 
+## Reading-first design (2026-12-17)
+
+85. The owner found the colourful "magazine" design unprofessional next to Medium and Ghost. It is replaced by a
+    reading-first layout: white page, one 680px column, a list of posts, pictures only where the writer chose one.
+    Generated mosaic covers are no longer shown on any page; `/covers/{slug}.svg` still serves them.
+86. **End-to-end and visual tests** use Playwright (`e2e/`) against the real editor, worker and blog with a stand-in
+    sign-in provider. Reference pictures are per operating system; only macOS ones exist, so CI does not run them.
+
+## Search and email (2026-12-17)
+
+87. **Search** is a plain page, no script: every word must appear in a post's title, summary, topics or text. It scans
+    the newest 500 posts, which is enough for one author.
+88. **Subscribers are ours**, not a third party's. Mail goes through any SMTP provider. Sign-up is offered only when
+    mail is configured.
+89. **The public blog is no longer strictly read-only:** it may call three database functions (sign up, confirm,
+    unsubscribe). It still cannot read an address. Forms are allowed to post to the blog itself (`form-action 'self'`).
+90. **Consent:** double opt-in; one confirmation per address per hour; at most 100 new addresses an hour; opening a
+    link changes nothing until the button is pressed; one-click unsubscribe headers on every post.
+91. **Only the owner sends.** Publishing never mails. The editor's button emails one post once, to those confirmed at
+    that moment. A delivery is marked before sending, so a crash can lose one email but not send it twice.
+92. **Editor layout:** a manuscript desk, not a dashboard. One page holds what waits on the owner, the draft in hand
+    and a ledger of all posts by month with each post's revision number; red marks only what readers do not have yet.
+    A slim top line replaces the sidebar. No view counts: the blog tracks no visits.
+
+# P3 decisions (Git connector)
+
+93. **A client, not a server feature.** `hci push` uses only the public API. A file's tracking key is the path it
+    was added at plus that commit's author time, read from first-parent history, so renames keep identity without
+    writing anything into the repository. It publishes only when the file's version is the post's newest one.
+
+94. **Backups use the CloudNativePG Barman Cloud plugin**, not the deprecated in-tree `barmanObjectStore`. Off by
+    default because they need a bucket. A restored database must write to a new folder; the chart refuses otherwise.
+    The compose stack uses `pg_dump`; that dump and restore was tried on 2026-12-17. The cluster path was run on
+    2026-12-17 against SeaweedFS: backup, restore drill and restore after deleting the database.
+95. **Two deploy faults that run found.** CloudNativePG does not let every login connect to a new database, so
+    migration 000019 grants it. The chart now pins PostgreSQL 16; unpinned it installed 19, and a restore needs the
+    major version of its backup.

@@ -94,3 +94,30 @@ the editor, go to Connections and paste your DEV API key. It is checked with DEV
 stored encrypted and never shown again. If you change or lose `HCI_SECRETS_KEY`,
 paste the key again. DEV can only load your pictures if the blog is on a public
 https address.
+
+## Backup and restore
+Everything, images included, is in the database. From the repository root, with the stack running:
+
+```bash
+docker compose -f deploy/compose/docker-compose.yml exec -T db pg_dump -U postgres -Fc hci > hci-$(date +%F).dump
+```
+
+The file holds subscriber addresses: keep it private and out of Git, and copy it off this machine. Keep your
+`.env` too, separately: without `HCI_SECRETS_KEY` the stored provider keys cannot be read.
+
+To restore onto a **new, empty** database (a new machine, or after removing the `hci-db` volume), in this order:
+
+```bash
+docker compose -f deploy/compose/docker-compose.yml up -d db
+```
+```bash
+docker compose -f deploy/compose/docker-compose.yml exec -T db psql -U postgres -d hci -c 'create role hci_runtime nologin' -c 'create role hci_blog nologin'
+```
+```bash
+docker compose -f deploy/compose/docker-compose.yml exec -T db pg_restore -U postgres -d hci --exit-on-error < YOUR.dump
+```
+```bash
+docker compose -f deploy/compose/docker-compose.yml up -d
+```
+
+For the editor, add `--profile admin` to the last command. These steps do not cover an external database.

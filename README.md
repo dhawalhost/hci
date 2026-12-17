@@ -7,6 +7,7 @@ conflicts, explicit multi-parent merge, ancestry). Out of scope until later mile
 - Design decisions and deviations: [docs/DECISIONS.md](docs/DECISIONS.md)
 - Spec-to-implementation mapping and evidence: [docs/COMPLETION_REPORT.md](docs/COMPLETION_REPORT.md) (M1), [docs/M2_REPORT.md](docs/M2_REPORT.md)
 - API contract: [api/openapi.yaml](api/openapi.yaml)
+- Connecting an assistant (MCP, approval before publishing): [docs/P4_PLAN.md](docs/P4_PLAN.md)
 
 ## Layout
 
@@ -151,6 +152,15 @@ TEST_DATABASE_URL='postgres://postgres:postgres@localhost:5432/postgres?sslmode=
 Each test gets its own database cloned from a migrated template, and the app pool runs as `hci_runtime`
 (`SET ROLE`), so the tests also prove the application works with least-privilege grants.
 
+Browser tests of the blog and editor, including screenshots: see [e2e/README.md](e2e/README.md).
+
+## Email sign-up
+
+Set `HCI_SMTP_HOST`, `HCI_SMTP_PORT` (587, or 465), `HCI_SMTP_USERNAME`, `HCI_SMTP_PASSWORD` and `HCI_MAIL_FROM` for the
+worker (in Compose: `deploy/compose/.env`; in Helm: `mail.enabled` and a secret), then restart. The blog then offers
+sign-up, the editor lists subscribers, and a published post has an "Email subscribers" button. Your provider will ask you
+to verify the sending domain (SPF and DKIM records); without that, mail lands in spam.
+
 ## Migrations
 
 Files in `migrations/` are applied in version order, each in its own transaction under an advisory lock;
@@ -178,3 +188,7 @@ read-only role `hci_blog`), `HCI_BLOG_BASE_URL`, `HCI_BLOG_WORKSPACE_ID` and `HC
   Rich text with pictures and a cover image (JPEG, PNG, GIF, 5 MB each), stored in the database.
   After changing the editor script: `cd web/editor && npm ci && npm run build`, then commit
   `internal/admin/static/editor.js`.
+
+## Publishing from Git
+
+`hci push` and a GitHub Action send Markdown files from a repository: see [docs/GIT.md](docs/GIT.md).

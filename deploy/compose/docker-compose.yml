@@ -52,6 +52,8 @@ services:
       HCI_BLOG_TAGLINE: ${HCI_BLOG_TAGLINE:-}
       HCI_BLOG_AUTHOR: ${HCI_BLOG_AUTHOR:-}
       HCI_BLOG_ABOUT: ${HCI_BLOG_ABOUT:-}
+      # Email sign-up is offered once a mail server is set for the worker.
+      HCI_BLOG_NEWSLETTER: ${HCI_SMTP_HOST:+1}
 
   api:
     <<: *app
@@ -60,7 +62,7 @@ services:
     ports: ["${HCI_API_BIND:-127.0.0.1}:${HCI_API_PORT:-8081}:8080"]
     environment:
       HCI_DATABASE_URL: postgres://hci_app:${HCI_APP_DB_PASSWORD}@db:5432/hci?sslmode=disable
-      HCI_STATIC_TOKENS: ${HCI_API_TOKEN:?set HCI_API_TOKEN}=${HCI_WORKSPACE_ID:-01J0000000000000000000HC10}:owner
+      HCI_STATIC_TOKENS: ${HCI_API_TOKEN:?set HCI_API_TOKEN}=${HCI_WORKSPACE_ID:-01J0000000000000000000HC10}:owner${HCI_AGENT_TOKEN:+,${HCI_AGENT_TOKEN}=${HCI_WORKSPACE_ID:-01J0000000000000000000HC10}:assistant:agent}
       HCI_BLOG_BASE_URL: ${HCI_BLOG_BASE_URL:-https://blog.dhawalhost.com}
 
   # The editor. Off unless COMPOSE_PROFILES=admin. See README.md: it needs sign-in set up.
@@ -80,6 +82,9 @@ services:
       HCI_ADMIN_ALLOWED_EMAILS: ${HCI_ADMIN_ALLOWED_EMAILS:-}
       HCI_ADMIN_SESSION_KEY: ${HCI_ADMIN_SESSION_KEY:-}
       HCI_SECRETS_KEY: ${HCI_SECRETS_KEY:-}
+      HCI_BLOG_NEWSLETTER: ${HCI_SMTP_HOST:+1}
+      HCI_BLOG_BASE_URL: ${HCI_BLOG_BASE_URL:-https://blog.dhawalhost.com}
+      HCI_BLOG_TITLE: ${HCI_BLOG_TITLE:-Dhawal Host}
 
   worker:
     <<: *app
@@ -92,6 +97,13 @@ services:
       # Lets the editor store provider keys, encrypted. Keep it: keys saved with
       # one value cannot be read with another.
       - HCI_SECRETS_KEY=${HCI_SECRETS_KEY:-}
+      # Mail server for sign-up confirmations and newsletters (see README).
+      - HCI_SMTP_HOST=${HCI_SMTP_HOST:-}
+      - HCI_SMTP_PORT=${HCI_SMTP_PORT:-587}
+      - HCI_SMTP_USERNAME=${HCI_SMTP_USERNAME:-}
+      - HCI_SMTP_PASSWORD=${HCI_SMTP_PASSWORD:-}
+      - HCI_MAIL_FROM=${HCI_MAIL_FROM:-}
+      - HCI_BLOG_TITLE=${HCI_BLOG_TITLE:-Dhawal Host}
 
 volumes:
   hci-db:
