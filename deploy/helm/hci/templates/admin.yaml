@@ -1,0 +1,99 @@
+{{- if .Values.admin.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}-admin
+  labels: {{- include "hci.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {{- include "hci.selector" (dict "root" . "component" "admin") | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "hci.selector" (dict "root" . "component" "admin") | nindent 8 }}
+    spec:
+      {{- include "hci.podSecurity" . | nindent 6 }}
+      containers:
+        - name: admin
+          image: {{ include "hci.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: ["/admin"]
+          envFrom:
+            - secretRef:
+                name: {{ .Values.admin.secret }}
+          env:
+            - {name: HCI_SECRETS_KEY, valueFrom: {secretKeyRef: {name: {{ .Values.secrets.keys }}, key: HCI_SECRETS_KEY, optional: true}}}
+            - name: HCI_ADMIN_DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.secrets.app }}
+                  key: HCI_DATABASE_URL
+            - {name: HCI_ADMIN_WORKSPACE_ID, value: {{ required "set admin.workspaceId or blog.workspaceId" (default .Values.blog.workspaceId .Values.admin.workspaceId) | quote }}}
+            - {name: HCI_ADMIN_BASE_URL, value: {{ printf "https://%s" .Values.admin.host | quote }}}
+            - {name: HCI_ADMIN_OIDC_ISSUER, value: {{ .Values.admin.issuer | quote }}}
+            - {name: HCI_ADMIN_ALLOWED_EMAILS, value: {{ required "set admin.allowedEmails" .Values.admin.allowedEmails | quote }}}
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet: {path: /readyz, port: http}
+          livenessProbe:
+            httpGet: {path: /healthz, port: http}
+          resources: {{- toYaml .Values.resources | nindent 12 }}
+          {{- include "hci.containerSecurity" . | nindent 10 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Release.Name }}-admin
+  labels: {{- include "hci.labels" . | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector: {{- include "hci.selector" (dict "root" . "component" "admin") | nindent 4 }}
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ .Release.Name }}-admin
+  labels: {{- include "hci.labels" . | nindent 4 }}
+  annotations:
+    cert-manager.io/cluster-issuer: {{ .Values.ingress.clusterIssuer | quote }}
+    nginx.ingress.kubernetes.io/limit-rps: {{ .Values.ingress.limitRps | quote }}
+    nginx.ingress.kubernetes.io/proxy-body-size: 8m
+spec:
+  ingressClassName: {{ .Values.ingress.className }}
+  tls:
+    - hosts: [{{ .Values.admin.host | quote }}]
+      secretName: {{ .Values.admin.tlsSecret }}
+  rules:
+    - host: {{ .Values.admin.host | quote }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ .Release.Name }}-admin
+                port: {name: http}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-admin
+  labels: {{- include "hci.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels: {{- include "hci.selector" (dict "root" . "component" "admin") | nindent 6 }}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ .Values.ingress.controllerNamespace }}
+      ports:
+        - {protocol: TCP, port: 8080}
+{{- end }}

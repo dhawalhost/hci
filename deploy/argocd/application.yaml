@@ -1,0 +1,21 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: hci
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/dhawalhost/hci.git
+    targetRevision: main
+    path: deploy/helm/hci
+    helm:
+      releaseName: hci
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: hci
+  syncPolicy:
+    automated:
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

@@ -1,0 +1,59 @@
+image:
+  repository: ghcr.io/dhawalhost/hci
+  tag: ""                       # set to the commit SHA the pipeline pushed
+  pullPolicy: IfNotPresent
+  pullSecret: ""                # needed while the package is private
+
+# PostgreSQL run by the CloudNativePG operator. The operator must already be installed.
+postgres:
+  enabled: true
+  instances: 1
+  storage: 5Gi
+  storageClass: ""
+
+# Secrets are created by hand (see deploy/README.md). Only their names appear here.
+secrets:
+  ownerRole: hci-db-owner     # kubernetes.io/basic-auth, username hci_owner
+  appRole: hci-db-app         # kubernetes.io/basic-auth, username hci_app
+  blogRole: hci-db-blog       # kubernetes.io/basic-auth, username hci_blog_app
+  migrate: hci-migrate        # key HCI_MIGRATE_DATABASE_URL
+  app: hci-app                # key HCI_DATABASE_URL, optionally HCI_STATIC_TOKENS and HCI_SECRET_*
+  blog: hci-blog              # key HCI_BLOG_DATABASE_URL
+  keys: hci-keys              # optional, key HCI_SECRETS_KEY: lets the editor store provider keys
+
+blog:
+  # The blog starts only once both ids are set.
+  workspaceId: ""
+  destinationId: ""
+  host: blog.dhawalhost.com
+  title: "Dhawal Host"
+  tagline: ""
+  author: ""
+  about: ""
+  replicas: 2
+
+# The editor. Needs sign-in set up and a secret, see deploy/README.md.
+admin:
+  enabled: false
+  host: write.dhawalhost.com
+  issuer: https://accounts.google.com
+  allowedEmails: ""           # comma separated
+  workspaceId: ""             # empty: blog.workspaceId
+  secret: hci-admin           # keys HCI_ADMIN_OIDC_CLIENT_ID, HCI_ADMIN_OIDC_CLIENT_SECRET, HCI_ADMIN_SESSION_KEY
+  tlsSecret: hci-admin-tls
+
+ingress:
+  className: nginx
+  clusterIssuer: letsencrypt-prod
+  tlsSecret: hci-blog-tls
+  # Requests per second allowed per client address.
+  limitRps: "10"
+  # Namespace of the ingress controller, the only one allowed to reach the blog.
+  controllerNamespace: ingress-nginx
+
+resources:
+  requests:
+    cpu: 25m
+    memory: 64Mi
+  limits:
+    memory: 256Mi

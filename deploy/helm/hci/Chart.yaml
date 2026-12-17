@@ -1,0 +1,6 @@
+apiVersion: v2
+name: hci
+description: HCI publishing engine and public blog
+type: application
+version: 0.1.0
+appVersion: "0.1.0"

@@ -1,0 +1,6 @@
+# Add this file to build the image from source instead of pulling it.
+services:
+  setup:
+    image: ${HCI_IMAGE:-hci:local}
+    build:
+      context: ../..

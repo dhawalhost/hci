@@ -1,0 +1,83 @@
+# HCI with your own PostgreSQL (version 16 or newer). See README.md in this folder.
+# Keep in step with docker-compose.yml, which bundles the database.
+name: hci
+
+x-app: &app
+  image: ${HCI_IMAGE:-hci:local}
+  restart: unless-stopped
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  extra_hosts: ["host.docker.internal:host-gateway"] # a database on this machine
+  depends_on:
+    setup:
+      condition: service_completed_successfully
+
+services:
+  # Runs once on every start: migrations, database logins, workspace and blog.
+  setup:
+    image: ${HCI_IMAGE:-hci:local}
+    restart: "no"
+    entrypoint: ["/migrate", "setup"]
+    environment:
+      HCI_MIGRATE_DATABASE_URL: ${HCI_DB_ADMIN_URL:?set HCI_DB_ADMIN_URL}
+      HCI_WORKSPACE_ID: ${HCI_WORKSPACE_ID:-01J0000000000000000000HC10}
+      HCI_APP_DB_PASSWORD: ${HCI_APP_DB_PASSWORD:?set HCI_APP_DB_PASSWORD}
+      HCI_BLOG_DB_PASSWORD: ${HCI_BLOG_DB_PASSWORD:?set HCI_BLOG_DB_PASSWORD}
+    extra_hosts: ["host.docker.internal:host-gateway"]
+
+  blog:
+    <<: *app
+    entrypoint: ["/blog"]
+    ports: ["${HCI_BLOG_PORT:-8080}:8080"]
+    environment:
+      HCI_BLOG_DATABASE_URL: postgres://hci_blog_app:${HCI_BLOG_DB_PASSWORD}@${HCI_DB_HOST:?set HCI_DB_HOST}:${HCI_DB_PORT:-5432}/${HCI_DB_NAME:-hci}?sslmode=${HCI_DB_SSLMODE:-require}
+      HCI_BLOG_WORKSPACE_ID: ${HCI_WORKSPACE_ID:-01J0000000000000000000HC10}
+      HCI_BLOG_BASE_URL: ${HCI_BLOG_BASE_URL:-https://blog.dhawalhost.com}
+      HCI_BLOG_TITLE: ${HCI_BLOG_TITLE:-Dhawal Host}
+      HCI_BLOG_TAGLINE: ${HCI_BLOG_TAGLINE:-}
+      HCI_BLOG_AUTHOR: ${HCI_BLOG_AUTHOR:-}
+      HCI_BLOG_ABOUT: ${HCI_BLOG_ABOUT:-}
+
+  api:
+    <<: *app
+    entrypoint: ["/api"]
+    # Only this machine can reach the API by default: its tokens are basic.
+    ports: ["${HCI_API_BIND:-127.0.0.1}:${HCI_API_PORT:-8081}:8080"]
+    environment:
+      HCI_DATABASE_URL: postgres://hci_app:${HCI_APP_DB_PASSWORD}@${HCI_DB_HOST:?set HCI_DB_HOST}:${HCI_DB_PORT:-5432}/${HCI_DB_NAME:-hci}?sslmode=${HCI_DB_SSLMODE:-require}
+      HCI_STATIC_TOKENS: ${HCI_API_TOKEN:?set HCI_API_TOKEN}=${HCI_WORKSPACE_ID:-01J0000000000000000000HC10}:owner
+      HCI_BLOG_BASE_URL: ${HCI_BLOG_BASE_URL:-https://blog.dhawalhost.com}
+
+  # The editor. Off unless COMPOSE_PROFILES=admin. See README.md: it needs sign-in set up.
+  admin:
+    <<: *app
+    profiles: [admin]
+    entrypoint: ["/admin"]
+    # Put HTTPS in front of this port to reach it from the internet.
+    ports: ["${HCI_ADMIN_BIND:-127.0.0.1}:${HCI_ADMIN_PORT:-8082}:8080"]
+    environment:
+      HCI_ADMIN_DATABASE_URL: postgres://hci_app:${HCI_APP_DB_PASSWORD}@${HCI_DB_HOST}:${HCI_DB_PORT:-5432}/${HCI_DB_NAME:-hci}?sslmode=${HCI_DB_SSLMODE:-require}
+      HCI_ADMIN_WORKSPACE_ID: ${HCI_WORKSPACE_ID:-01J0000000000000000000HC10}
+      HCI_ADMIN_BASE_URL: ${HCI_ADMIN_BASE_URL:-}
+      HCI_ADMIN_OIDC_ISSUER: ${HCI_ADMIN_OIDC_ISSUER:-https://accounts.google.com}
+      HCI_ADMIN_OIDC_CLIENT_ID: ${HCI_ADMIN_OIDC_CLIENT_ID:-}
+      HCI_ADMIN_OIDC_CLIENT_SECRET: ${HCI_ADMIN_OIDC_CLIENT_SECRET:-}
+      HCI_ADMIN_ALLOWED_EMAILS: ${HCI_ADMIN_ALLOWED_EMAILS:-}
+      HCI_ADMIN_SESSION_KEY: ${HCI_ADMIN_SESSION_KEY:-}
+
+  worker:
+    <<: *app
+    entrypoint: ["/worker"]
+    environment:
+      - HCI_DATABASE_URL=postgres://hci_app:${HCI_APP_DB_PASSWORD}@${HCI_DB_HOST:?set HCI_DB_HOST}:${HCI_DB_PORT:-5432}/${HCI_DB_NAME:-hci}?sslmode=${HCI_DB_SSLMODE:-require}
+      - HCI_BLOG_BASE_URL=${HCI_BLOG_BASE_URL:-https://blog.dhawalhost.com}
+      # DEV.to key, only if you publish there. The id is the default workspace id.
+      - HCI_SECRET_01J0000000000000000000HC10_DEVTO=${DEVTO_API_KEY:-}
+
+# Tile shown by CasaOS.
+x-casaos:
+  main: blog
+  title:
+    en_us: HCI Blog
+  port_map: "8080"

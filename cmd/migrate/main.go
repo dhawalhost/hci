@@ -4,6 +4,7 @@
 //
 //	migrate up
 //	migrate create-workspace "<name>"
+//	migrate setup    (migrations, logins, workspace and blog; for Docker Compose)
 package main
 
 import (
@@ -12,9 +13,10 @@ import (
 	"os"
 	"time"
 
-	"hci/internal/identity"
-	"hci/internal/persistence/postgres"
-	"hci/migrations"
+	"github.com/dhawalhost/hci/internal/identity"
+	"github.com/dhawalhost/hci/internal/persistence/postgres"
+	"github.com/dhawalhost/hci/internal/setup"
+	"github.com/dhawalhost/hci/migrations"
 )
 
 func main() {
@@ -30,7 +32,7 @@ func run(args []string) error {
 		return fmt.Errorf("HCI_MIGRATE_DATABASE_URL is required")
 	}
 	if len(args) == 0 {
-		return fmt.Errorf("usage: migrate up | create-workspace <name>")
+		return fmt.Errorf("usage: migrate up | create-workspace <name> | setup")
 	}
 	ctx := context.Background()
 	db, err := postgres.Connect(ctx, url, nil)
@@ -39,6 +41,9 @@ func run(args []string) error {
 	}
 	defer db.Close()
 	switch args[0] {
+	case "setup":
+		return setup.Run(ctx, db, setup.Options{WorkspaceID: os.Getenv("HCI_WORKSPACE_ID"),
+			AppPassword: os.Getenv("HCI_APP_DB_PASSWORD"), BlogPassword: os.Getenv("HCI_BLOG_DB_PASSWORD")})
 	case "up":
 		done, err := postgres.Migrate(ctx, db.Pool, migrations.FS)
 		for _, v := range done {
