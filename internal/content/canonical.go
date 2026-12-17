@@ -45,7 +45,13 @@ func CanonicalJSON(doc CanonicalDocument, ver int) ([]byte, error) {
 		}
 		b.WriteByte('}')
 	}
-	b.WriteString(`],"metadata":{"description":`)
+	b.WriteString(`],"metadata":{`)
+	if doc.Metadata.Cover != "" {
+		b.WriteString(`"cover":`)
+		writeString(&b, doc.Metadata.Cover)
+		b.WriteByte(',')
+	}
+	b.WriteString(`"description":`)
 	writeString(&b, doc.Metadata.Description)
 	b.WriteString(`,"locale":`)
 	writeString(&b, doc.Metadata.Locale)

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"regexp"
+	"strings"
 	"unicode/utf8"
 )
 
@@ -29,6 +30,9 @@ func ValidateDocument(doc CanonicalDocument, lim Limits) error {
 	}
 	if m.Slug != "" && !validSlug(m.Slug) {
 		return invalid("document.metadata.slug", "must be lowercase letters, digits and hyphens")
+	}
+	if m.Cover != "" && !validCover(m.Cover) {
+		return invalid("metadata.cover", "must be /media/... or an https address")
 	}
 	if len(m.Locale) > 35 {
 		return invalid("document.metadata.locale", "too long")
@@ -164,4 +168,12 @@ func ValidateParents(kind RevisionKind, parents []string) error {
 		}
 	}
 	return nil
+}
+
+// validCover accepts an uploaded picture or an https address.
+func validCover(c string) bool {
+	if len(c) > 1000 || strings.ContainsAny(c, "\x00\r\n\t \"<>\\") {
+		return false
+	}
+	return strings.HasPrefix(c, "https://") || (strings.HasPrefix(c, "/media/") && !strings.Contains(c, ".."))
 }

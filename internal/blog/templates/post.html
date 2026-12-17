@@ -1,0 +1,31 @@
+{{define "main"}}
+<div class="progress h{{hue .Post.Slug}}" aria-hidden="true"></div>
+<article>
+  <header class="post h{{hue .Post.Slug}}">
+    <div class="wrap">
+      <h1>{{.Post.Title}}</h1>
+      {{with .Post.Description}}<p class="standfirst">{{.}}</p>{{end}}
+      <p class="meta">
+        <time datetime="{{iso .Post.Published}}">{{date .Post.Published}}</time>
+        <span>{{minutes .Post.HTML}} min read</span>
+        {{if not (day .Post.Published .Post.Updated)}}<span>updated <time datetime="{{iso .Post.Updated}}">{{date .Post.Updated}}</time></span>{{end}}
+      </p>
+    </div>
+    {{if .Post.Cover}}<figure class="cover wrap"><img src="{{.Post.Cover}}" alt=""></figure>{{else}}<div class="band">{{art .Post.Slug}}</div>{{end}}
+  </header>
+  <div class="wrap columns">
+    <aside>
+      {{if gt (len .Contents) 1}}<nav aria-label="In this post"><h2>In this post</h2>
+        <ol>{{range .Contents}}<li><a href="#{{.ID}}">{{.Text}}</a></li>{{end}}</ol></nav>{{end}}
+      {{with .Post.Tags}}<p class="topics">{{range .}}<a class="h{{hue .}}" href="{{topicPath .}}">{{.}}</a>{{end}}</p>{{end}}
+    </aside>
+    <div class="prose">
+{{.Body}}
+    </div>
+  </div>
+</article>
+{{with .Related}}<section class="next wrap">
+  <h2>Read next</h2>
+  <ul class="bento">{{range .}}{{template "card" .}}{{end}}</ul>
+</section>{{end}}
+{{end}}

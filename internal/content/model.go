@@ -5,8 +5,8 @@ import (
 	"encoding/json"
 	"time"
 
-	"hci/internal/identity"
-	"hci/internal/uow"
+	"github.com/dhawalhost/hci/internal/identity"
+	"github.com/dhawalhost/hci/internal/uow"
 )
 
 type AssetStatus string

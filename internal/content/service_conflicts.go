@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"unicode/utf8"
 
-	"hci/internal/identity"
-	"hci/internal/uow"
+	"github.com/dhawalhost/hci/internal/identity"
+	"github.com/dhawalhost/hci/internal/uow"
 )
 
 type ResolutionAction string

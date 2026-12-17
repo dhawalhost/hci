@@ -1,0 +1,8 @@
+{{define "card"}}<li class="card h{{hue .Slug}}">
+  <div class="art"><img src="{{if .Cover}}{{.Cover}}{{else}}{{coverPath .Slug}}{{end}}" alt="" width="1200" height="600" loading="lazy"></div>
+  <div class="text">
+    <h3><a href="/posts/{{.Slug}}">{{.Title}}</a></h3>
+    {{with .Description}}<p class="summary">{{.}}</p>{{end}}
+    <p class="meta"><time datetime="{{iso .Published}}">{{date .Published}}</time><span>{{minutes .HTML}} min read</span></p>
+  </div>
+</li>{{end}}

@@ -3,7 +3,7 @@ package content
 import (
 	"errors"
 	"fmt"
-	"hci/internal/identity"
+	"github.com/dhawalhost/hci/internal/identity"
 )
 
 var (

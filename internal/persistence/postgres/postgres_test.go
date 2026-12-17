@@ -10,12 +10,12 @@ import (
 
 	"github.com/jackc/pgx/v5/pgconn"
 
-	"hci/internal/content"
-	"hci/internal/identity"
-	"hci/internal/persistence/postgres"
-	"hci/internal/testutil/pgtest"
-	"hci/internal/uow"
-	"hci/migrations"
+	"github.com/dhawalhost/hci/internal/content"
+	"github.com/dhawalhost/hci/internal/identity"
+	"github.com/dhawalhost/hci/internal/persistence/postgres"
+	"github.com/dhawalhost/hci/internal/testutil/pgtest"
+	"github.com/dhawalhost/hci/internal/uow"
+	"github.com/dhawalhost/hci/migrations"
 )
 
 func TestMain(m *testing.M) {
@@ -101,7 +101,7 @@ func TestMigrateIsIdempotentAndTracksVersions(t *testing.T) {
 		t.Fatalf("second run must be a no-op: %v %v", done, err)
 	}
 	var n int
-	if err := db.Owner.QueryRow(ctx, `SELECT count(*) FROM schema_migrations`).Scan(&n); err != nil || n != 10 {
+	if err := db.Owner.QueryRow(ctx, `SELECT count(*) FROM schema_migrations`).Scan(&n); err != nil || n != 14 {
 		t.Fatalf("schema_migrations rows = %d, err %v", n, err)
 	}
 }

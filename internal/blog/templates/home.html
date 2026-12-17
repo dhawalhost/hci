@@ -1,0 +1,31 @@
+{{define "main"}}
+{{if .Posts}}
+{{if .Topic}}<div class="wrap"><h1 class="heading">Posts about {{.Topic}}</h1></div>{{else}}
+<h1 class="visually-hidden">Writing</h1>
+{{with index .Posts 0}}<article class="hero h{{hue .Slug}}">
+  <div class="wrap">
+    <div class="text">
+      <h2><a href="/posts/{{.Slug}}">{{.Title}}</a></h2>
+      {{with .Description}}<p class="summary">{{.}}</p>{{end}}
+      <p class="meta"><time datetime="{{iso .Published}}">{{date .Published}}</time><span>{{minutes .HTML}} min read</span></p>
+      <span class="button" aria-hidden="true">Read the latest post</span>
+    </div>
+    <div class="art">{{if .Cover}}<img src="{{.Cover}}" alt="">{{else}}{{art .Slug}}{{end}}</div>
+  </div>
+</article>{{end}}
+{{end}}
+<div class="wrap">
+  {{if not .Topic}}<section class="intro">
+    <p>{{if .Site.Tagline}}{{.Site.Tagline}}{{else}}{{.Site.Title}}{{end}}</p>
+    <a href="/about">About {{.Site.Author}}</a>
+  </section>{{end}}
+  {{with .Topics}}<nav class="topics" aria-label="Topics">
+    <a href="/"{{if not $.Topic}} aria-current="page"{{end}}>Everything</a>
+    {{range .}}<a class="h{{hue .}}" href="{{topicPath .}}"{{if eq . $.Topic}} aria-current="page"{{end}}>{{.}}</a>{{end}}
+  </nav>{{end}}
+  <ul class="bento">
+  {{if .Topic}}{{range .Posts}}{{template "card" .}}{{end}}{{else}}{{range slice .Posts 1}}{{template "card" .}}{{end}}{{end}}
+  </ul>
+</div>
+{{else}}<div class="wrap"><h1 class="heading">No posts yet.</h1></div>{{end}}
+{{end}}

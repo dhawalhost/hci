@@ -10,10 +10,10 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"hci/internal/audit"
-	"hci/internal/idempotency"
-	"hci/internal/identity"
-	"hci/internal/uow"
+	"github.com/dhawalhost/hci/internal/audit"
+	"github.com/dhawalhost/hci/internal/idempotency"
+	"github.com/dhawalhost/hci/internal/identity"
+	"github.com/dhawalhost/hci/internal/uow"
 )
 
 // Revision outcomes (spec §4).
