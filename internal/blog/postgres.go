@@ -1,0 +1,78 @@
+package blog
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+// PostgresStore reads one workspace's posts, of one destination if given. It needs SELECT on
+// owned_blog_posts only (role hci_blog).
+type PostgresStore struct {
+	Pool          *pgxpool.Pool
+	WorkspaceID   string
+	DestinationID string
+}
+
+const metaCols = `slug, title, COALESCE(document->'metadata', '{}'), created_at, updated_at`
+
+func scanPost(row pgx.Row, extra ...any) (Post, error) {
+	var p Post
+	var meta []byte
+	if err := row.Scan(append([]any{&p.Slug, &p.Title, &meta, &p.Published, &p.Updated}, extra...)...); err != nil {
+		return p, err
+	}
+	var m struct {
+		Description string   `json:"description"`
+		Tags        []string `json:"tags"`
+		Cover       string   `json:"cover"`
+	}
+	if err := json.Unmarshal(meta, &m); err != nil {
+		return p, err
+	}
+	p.Description, p.Tags, p.Cover = m.Description, m.Tags, m.Cover
+	return p, nil
+}
+
+func (s PostgresStore) List(ctx context.Context, limit int) ([]Post, error) {
+	rows, err := s.Pool.Query(ctx, `SELECT `+metaCols+`, html FROM owned_blog_posts
+		WHERE workspace_id=$1 AND ($2='' OR destination_id=$2) AND removed_at IS NULL
+		ORDER BY created_at DESC, id DESC LIMIT $3`, s.WorkspaceID, s.DestinationID, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []Post
+	for rows.Next() {
+		var body string
+		p, err := scanPost(rows, &body)
+		if err != nil {
+			return nil, err
+		}
+		p.HTML = body
+		out = append(out, p)
+	}
+	return out, rows.Err()
+}
+
+func (s PostgresStore) Get(ctx context.Context, slug string) (Post, error) {
+	var body string
+	var removed bool
+	// A live post wins over an earlier removed one with the same slug.
+	p, err := scanPost(s.Pool.QueryRow(ctx, `SELECT `+metaCols+`, html, removed_at IS NOT NULL FROM owned_blog_posts
+		WHERE workspace_id=$1 AND ($2='' OR destination_id=$2) AND slug=$3
+		ORDER BY (removed_at IS NULL) DESC LIMIT 1`, s.WorkspaceID, s.DestinationID, slug), &body, &removed)
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		return Post{}, ErrNotFound
+	case err != nil:
+		return Post{}, err
+	case removed:
+		return Post{}, ErrRemoved
+	}
+	p.HTML = body
+	return p, nil
+}

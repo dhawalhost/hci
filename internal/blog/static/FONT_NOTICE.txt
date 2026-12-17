@@ -1,0 +1,5 @@
+bricolage-1.ttf is Bricolage Grotesque (variable).
+Copyright 2022 The Bricolage Grotesque Project Authors (https://github.com/ateliertriay/bricolage)
+Licensed under the SIL Open Font License, Version 1.1: https://scripts.sil.org/OFL
+Source: https://github.com/google/fonts/tree/main/ofl/bricolagegrotesque
+Full licence text: OFL.txt in this directory.

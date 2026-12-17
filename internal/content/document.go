@@ -22,6 +22,7 @@ type DocumentMetadata struct {
 	Slug        string   `json:"slug,omitempty"`
 	Locale      string   `json:"locale,omitempty"`
 	Tags        []string `json:"tags,omitempty"`
+	Cover       string   `json:"cover,omitempty"` // picture address: /media/... or https
 }
 
 type Block struct {

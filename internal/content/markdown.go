@@ -187,6 +187,11 @@ func splitFrontmatter(text string, lim Limits) (*frontmatter, string, error) {
 	str("description", &fm.meta.Description)
 	str("slug", &fm.meta.Slug)
 	str("locale", &fm.meta.Locale)
+	str("cover", &fm.meta.Cover)
+	if fm.meta.Cover != "" && !validCover(fm.meta.Cover) {
+		fm.warnings = append(fm.warnings, ParseWarning{Kind: "invalid_cover", Detail: "cover must be /media/... or an https address"})
+		fm.meta.Cover = ""
+	}
 	if fm.meta.Slug != "" && !validSlug(fm.meta.Slug) {
 		fm.warnings = append(fm.warnings, ParseWarning{Kind: "frontmatter_value", Detail: "slug is not a valid slug; kept only in original frontmatter"})
 		fm.meta.Slug = ""

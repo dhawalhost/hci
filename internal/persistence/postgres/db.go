@@ -10,7 +10,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"hci/internal/uow"
+	"github.com/dhawalhost/hci/internal/uow"
 )
 
 // pgTx is the concrete transaction handle behind uow.Tx.

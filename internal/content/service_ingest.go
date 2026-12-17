@@ -10,8 +10,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"hci/internal/identity"
-	"hci/internal/uow"
+	"github.com/dhawalhost/hci/internal/identity"
+	"github.com/dhawalhost/hci/internal/uow"
 )
 
 // IngestResult is the stored/replayed result of an import or ingestion.

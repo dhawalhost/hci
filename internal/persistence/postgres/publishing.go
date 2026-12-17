@@ -8,9 +8,9 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"hci/internal/identity"
-	"hci/internal/publishing"
-	"hci/internal/uow"
+	"github.com/dhawalhost/hci/internal/identity"
+	"github.com/dhawalhost/hci/internal/publishing"
+	"github.com/dhawalhost/hci/internal/uow"
 )
 
 // PublishingStore implements publishing.Store.
@@ -94,19 +94,21 @@ func (s PublishingStore) ListDestinations(ctx context.Context, ws identity.ID) (
 // ---- publications --------------------------------------------------------
 
 const pubCols = `id, workspace_id, asset_id, destination_id, remote_content_id, remote_url, canonical_url,
-	delivered_revision_id, remote_version_token, status, last_verified_at, last_observation, created_at, updated_at`
+	delivered_revision_id, remote_version_token, status, last_verified_at, last_observation, created_at, updated_at,
+	draft, requested_canonical_url`
 
 func scanPub(r rowScanner) (publishing.Publication, error) {
 	var p publishing.Publication
 	var id, ws, aid, did, status string
-	var rc, ru, cu, del, tok *string
+	var rc, ru, cu, del, tok, want *string
 	if err := r.Scan(&id, &ws, &aid, &did, &rc, &ru, &cu, &del, &tok, &status, &p.LastVerifiedAt, &p.LastObservation,
-		&p.CreatedAt, &p.UpdatedAt); err != nil {
+		&p.CreatedAt, &p.UpdatedAt, &p.Draft, &want); err != nil {
 		return p, err
 	}
 	p.ID, p.WorkspaceID, p.AssetID, p.DestinationID = identity.MustParse(id), identity.MustParse(ws), identity.MustParse(aid), identity.MustParse(did)
 	p.RemoteContentID, p.RemoteURL, p.CanonicalURL, p.RemoteVersionToken = deref(rc), deref(ru), deref(cu), deref(tok)
 	p.DeliveredRevisionID = optID(del)
+	p.RequestedCanonical = deref(want)
 	p.Status = publishing.PublicationStatus(status)
 	p.CreatedAt, p.UpdatedAt = p.CreatedAt.UTC(), p.UpdatedAt.UTC()
 	return p, nil
@@ -117,9 +119,9 @@ func (s PublishingStore) CreatePublication(ctx context.Context, tx uow.Tx, p pub
 	if err != nil {
 		return err
 	}
-	_, err = t.Exec(ctx, `INSERT INTO publications (id, workspace_id, asset_id, destination_id, status, created_at, updated_at)
-		VALUES ($1,$2,$3,$4,$5,$6,$7)`, p.ID.String(), p.WorkspaceID.String(), p.AssetID.String(), p.DestinationID.String(),
-		string(p.Status), p.CreatedAt, p.UpdatedAt)
+	_, err = t.Exec(ctx, `INSERT INTO publications (id, workspace_id, asset_id, destination_id, status, created_at, updated_at, requested_canonical_url)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`, p.ID.String(), p.WorkspaceID.String(), p.AssetID.String(), p.DestinationID.String(),
+		string(p.Status), p.CreatedAt, p.UpdatedAt, nz(p.RequestedCanonical))
 	if pe := pgErr(err); pe != nil {
 		switch pe.Code {
 		case "23505":
@@ -175,9 +177,9 @@ func (s PublishingStore) UpdatePublication(ctx context.Context, tx uow.Tx, p pub
 		obs = nil
 	}
 	tag, err := t.Exec(ctx, `UPDATE publications SET remote_content_id=$3, remote_url=$4, canonical_url=$5,
-		delivered_revision_id=$6, remote_version_token=$7, status=$8, last_verified_at=$9, last_observation=$10, updated_at=$11
+		delivered_revision_id=$6, remote_version_token=$7, status=$8, last_verified_at=$9, last_observation=$10, updated_at=$11, draft=$12
 		WHERE workspace_id=$1 AND id=$2`, p.WorkspaceID.String(), p.ID.String(), nz(p.RemoteContentID), nz(p.RemoteURL),
-		nz(p.CanonicalURL), optStr(p.DeliveredRevisionID), nz(p.RemoteVersionToken), string(p.Status), p.LastVerifiedAt, obs, p.UpdatedAt)
+		nz(p.CanonicalURL), optStr(p.DeliveredRevisionID), nz(p.RemoteVersionToken), string(p.Status), p.LastVerifiedAt, obs, p.UpdatedAt, p.Draft)
 	if err != nil {
 		return err
 	}
@@ -191,7 +193,7 @@ func (s PublishingStore) UpdatePublication(ctx context.Context, tx uow.Tx, p pub
 
 const opCols = `id, workspace_id, publication_id, asset_id, operation_type, desired_revision_id, overwrite_remote,
 	idempotency_key, request_hash, status, attempt_count, next_attempt_at, lease_owner, lease_expires_at,
-	last_error_code, last_error_message, actor_type, actor_id, request_id, created_at, updated_at`
+	last_error_code, last_error_message, actor_type, actor_id, request_id, created_at, updated_at, draft`
 
 func scanOp(r rowScanner) (publishing.Operation, error) {
 	var o publishing.Operation
@@ -199,7 +201,7 @@ func scanOp(r rowScanner) (publishing.Operation, error) {
 	var owner, code, msg *string
 	if err := r.Scan(&id, &ws, &pid, &aid, &typ, &desired, &o.OverwriteRemote, &o.IdempotencyKey, &o.RequestHash, &status,
 		&o.AttemptCount, &o.NextAttemptAt, &owner, &o.LeaseExpiresAt, &code, &msg, &o.Actor.Type, &o.Actor.ID, &o.RequestID,
-		&o.CreatedAt, &o.UpdatedAt); err != nil {
+		&o.CreatedAt, &o.UpdatedAt, &o.Draft); err != nil {
 		return o, err
 	}
 	o.ID, o.WorkspaceID, o.PublicationID, o.AssetID = identity.MustParse(id), identity.MustParse(ws), identity.MustParse(pid), identity.MustParse(aid)
@@ -216,11 +218,11 @@ func (s PublishingStore) CreateOperation(ctx context.Context, tx uow.Tx, o publi
 		return err
 	}
 	_, err = t.Exec(ctx, `INSERT INTO publication_operations (`+opCols+`) VALUES
-		($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21)`,
+		($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22)`,
 		o.ID.String(), o.WorkspaceID.String(), o.PublicationID.String(), o.AssetID.String(), string(o.Type),
 		o.DesiredRevisionID.String(), o.OverwriteRemote, o.IdempotencyKey, o.RequestHash, string(o.Status), o.AttemptCount,
 		o.NextAttemptAt, nz(o.LeaseOwner), o.LeaseExpiresAt, nz(o.LastErrorCode), nz(o.LastErrorMessage), o.Actor.Type, o.Actor.ID,
-		o.RequestID, o.CreatedAt, o.UpdatedAt)
+		o.RequestID, o.CreatedAt, o.UpdatedAt, o.Draft)
 	return err
 }
 
@@ -363,5 +365,18 @@ func (s PublishingStore) DeferOutbox(ctx context.Context, tx uow.Tx, id identity
 		return err
 	}
 	_, err = t.Exec(ctx, `UPDATE outbox_events SET available_at=$2, attempts=attempts+1 WHERE id=$1`, id.String(), until)
+	return err
+}
+
+// SetDestinationRef changes where a destination's secret is read from.
+func (s PublishingStore) SetDestinationRef(ctx context.Context, tx uow.Tx, ws, id identity.ID, ref string) error {
+	q, err := s.DB.q(tx)
+	if err != nil {
+		return err
+	}
+	tag, err := q.Exec(ctx, `UPDATE destinations SET config_ref=NULLIF($3,'') WHERE workspace_id=$1 AND id=$2`, ws.String(), id.String(), ref)
+	if err == nil && tag.RowsAffected() == 0 {
+		return publishing.ErrDestinationNotFound
+	}
 	return err
 }
