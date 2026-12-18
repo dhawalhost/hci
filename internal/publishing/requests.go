@@ -108,8 +108,12 @@ func (s *Service) RequestPublication(ctx context.Context, cmd RequestCommand) (R
 		if err := s.Store.CreateRequest(ctx, tx, out); err != nil {
 			return err
 		}
-		return s.emit(ctx, tx, ac, "publication.requested", "publication_request", out.ID, map[string]any{
-			"asset_id": cmd.AssetID.String(), "revision_id": cmd.RevisionID.String(), "destination_id": cmd.DestinationID.String()})
+		md := map[string]any{
+			"asset_id": cmd.AssetID.String(), "revision_id": cmd.RevisionID.String(), "destination_id": cmd.DestinationID.String()}
+		if err := s.emit(ctx, tx, ac, "publication.requested", "publication_request", out.ID, md); err != nil {
+			return err
+		}
+		return s.outbox(ctx, tx, ac, "publication_request", out.ID, "publication.requested", md)
 	})
 	return out, err
 }

@@ -26,12 +26,13 @@ const (
 var knownScopes = []string{"read", "draft", "request_publish"}
 
 // Events a plugin may subscribe to. Payloads carry identifiers and hashes only.
+// subscriber.confirmed is planned but not offered: confirmation happens in the
+// public blog, which has no way to queue a delivery yet.
 var knownEvents = []string{
 	"revision.created",
 	"publication.requested",
 	"publication.published",
 	"publication.failed",
-	"subscriber.confirmed",
 }
 
 // reservedKinds are destinations built into HCI; a plugin may not shadow them.

@@ -18,6 +18,7 @@ import (
 	"github.com/dhawalhost/hci/internal/persistence/postgres"
 	"github.com/dhawalhost/hci/internal/platform/logging"
 	"github.com/dhawalhost/hci/internal/platform/wake"
+	"github.com/dhawalhost/hci/internal/plugins"
 	"github.com/dhawalhost/hci/internal/publishing"
 )
 
@@ -60,11 +61,11 @@ func run() error {
 	w.Log = log
 	// A request can end the sleep early, so the worker may poll rarely and a
 	// serverless database can suspend between polls.
-	workWake, mailWake := wake.New(), wake.New()
+	workWake, mailWake, hookWake := wake.New(), wake.New(), wake.New()
 	w.Wake = workWake.C()
 	w.After = mailWake.Kick // a finished publication may owe subscribers a post
 	if addr := os.Getenv("HCI_WORKER_WAKE_ADDR"); addr != "" {
-		wakeSrv := &http.Server{Addr: addr, Handler: wake.Handler(workWake, mailWake), ReadHeaderTimeout: 5 * time.Second}
+		wakeSrv := &http.Server{Addr: addr, Handler: wake.Handler(workWake, mailWake, hookWake), ReadHeaderTimeout: 5 * time.Second}
 		go func() {
 			if err := wakeSrv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 				log.Error("wake listener", "err", err.Error())
@@ -87,11 +88,22 @@ func run() error {
 		go func() { defer close(done); sender.Run(ctx, every) }()
 		defer func() { <-done }()
 	}
+	// Plugins hear about events through signed webhooks. The outbox sink queues
+	// them; the dispatcher sends them, retrying with backoff.
+	deliveries := postgres.DeliveryStore{DB: db}
+	fan := &plugins.Fanout{Store: deliveries, IDs: ids, Clock: time.Now, Wake: hookWake.Kick}
+	disp := &plugins.Dispatcher{Deliveries: deliveries, Plugins: postgres.PluginStore{DB: db}, Secrets: sec,
+		HTTP: plugins.NewClient(), Clock: time.Now, Log: log, Wake: hookWake.C()}
+	hooksDone := make(chan struct{})
+	go func() { defer close(hooksDone); disp.Run(ctx, max(cfg.WorkerPoll, 5*time.Second)) }()
+	defer func() { <-hooksDone }()
+
 	log.Info("worker started", "owner", w.Owner, "poll", cfg.WorkerPoll.String())
-	// The default sink only logs identifiers: events never carry article bodies.
-	w.Run(ctx, cfg.WorkerPoll, func(_ context.Context, e publishing.OutboxEvent) error {
+	// The sink logs identifiers only: events never carry article bodies.
+	w.Run(ctx, cfg.WorkerPoll, func(ctx context.Context, e publishing.OutboxEvent) error {
 		log.Info("outbox event", "event_id", e.ID.String(), "type", e.EventType, "aggregate", e.AggregateID.String())
-		return nil
+		return fan.Handle(ctx, plugins.Event{ID: e.ID, WorkspaceID: e.WorkspaceID, Type: e.EventType, AggregateID: e.AggregateID,
+			Payload: e.Payload, At: e.CreatedAt})
 	})
 	log.Info("worker stopped")
 	return nil

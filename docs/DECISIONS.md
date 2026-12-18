@@ -350,3 +350,12 @@ Items marked **[review]** need an owner ruling; they are not blocking.
 102. **gokit is used where it fits and not otherwise** (`docs/PLUGINS_PLAN.md`): its circuit breaker is used; its
      webhook dispatcher, HTTP client and GORM outbox are not, because HCI retries from stored rows, uses pgx and keeps
      its dependency list short.
+103. **Plugin events come from the transactional outbox.** A trigger on `content_revisions` writes `revision.created`
+     (its id is the revision's id, its time the revision's own); publication events were already there. The worker's
+     sink queues deliveries; nothing is sent from inside a request.
+104. **Deliveries are at least once, with one `Idempotency-Key` per delivery for all its retries.** A plugin that is
+     disabled loses events that happen meanwhile; they are not replayed.
+105. **Rotating a plugin's signing secret takes effect at once.** Plugin authors are told in `PLUGINS.md` (slice 5).
+106. **`subscriber.confirmed` is not offered yet.** Confirmation happens in the public blog, which has no way to queue a
+     delivery. It returns when the blog can do so without gaining more database rights.
+107. **HCI now depends on gokit** (`circuitbreaker` only), which sets `go 1.26.11` and the build image to match.

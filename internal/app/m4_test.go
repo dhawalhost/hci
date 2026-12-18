@@ -743,7 +743,7 @@ func TestEnqueueIsAtomicWithAudit(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected audit failure")
 	}
-	if count(t, p.env, `SELECT count(*) FROM publication_operations`) != 0 || count(t, p.env, `SELECT count(*) FROM outbox_events`) != 0 {
+	if count(t, p.env, `SELECT count(*) FROM publication_operations`) != 0 || count(t, p.env, `SELECT count(*) FROM outbox_events WHERE event_type LIKE 'publication.%'`) != 0 {
 		t.Fatal("partial state leaked")
 	}
 	if s := p.pubState(t, pub.ID); s.Status != publishing.StatusNotPublished {

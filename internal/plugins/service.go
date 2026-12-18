@@ -2,6 +2,8 @@ package plugins
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"slices"
@@ -37,7 +39,14 @@ var (
 	ErrNameChanged    = errors.New("the manifest at this address belongs to a different plugin")
 	ErrKindChanged    = errors.New("a plugin may not change its destination kind; remove it and install it again")
 	ErrBaseURLInvalid = errors.New("plugin address is not valid")
+	ErrNoSecrets      = errors.New("plugins cannot be installed until HCI_SECRETS_KEY is set: the signing secret has nowhere to be kept")
 )
+
+// SecretStore keeps the signing secret. *secrets.Store satisfies it.
+type SecretStore interface {
+	Put(ctx context.Context, ws identity.ID, name, value string) (string, error)
+	Delete(ctx context.Context, ws identity.ID, ref string) error
+}
 
 // Plugin is an installed plugin.
 type Plugin struct {
@@ -73,12 +82,24 @@ type Actor struct{ Type, ID string }
 
 // Service installs and manages plugins.
 type Service struct {
-	UoW   uow.UnitOfWork
-	Store Store
-	Audit audit.Recorder
-	HTTP  *Client
-	IDs   *identity.Generator
-	Clock func() time.Time
+	UoW     uow.UnitOfWork
+	Store   Store
+	Audit   audit.Recorder
+	Secrets SecretStore // nil: plugins cannot be installed
+	HTTP    *Client
+	IDs     *identity.Generator
+	Clock   func() time.Time
+}
+
+// SecretName is the name a plugin's signing secret has in the secret store.
+func SecretName(id identity.ID) string { return "PLUGIN_" + id.String() }
+
+func newSecret() (string, error) {
+	b := make([]byte, 32)
+	if _, err := rand.Read(b); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(b), nil
 }
 
 func (s *Service) guard(a Actor) error {
@@ -116,14 +137,22 @@ func (s *Service) fetch(ctx context.Context, baseURL string) (Manifest, []byte, 
 }
 
 // Install reads the manifest at baseURL and records the plugin as pending. It
-// is inert until the owner approves it.
-func (s *Service) Install(ctx context.Context, ws identity.ID, a Actor, baseURL string) (Plugin, error) {
+// is inert until the owner approves it. The signing secret is returned here and
+// nowhere else: it is kept encrypted and cannot be read back, only replaced.
+func (s *Service) Install(ctx context.Context, ws identity.ID, a Actor, baseURL string) (Plugin, string, error) {
 	if err := s.guard(a); err != nil {
-		return Plugin{}, err
+		return Plugin{}, "", err
+	}
+	if s.Secrets == nil {
+		return Plugin{}, "", ErrNoSecrets
 	}
 	m, raw, base, err := s.fetch(ctx, baseURL)
 	if err != nil {
-		return Plugin{}, err
+		return Plugin{}, "", err
+	}
+	secret, err := newSecret()
+	if err != nil {
+		return Plugin{}, "", err
 	}
 	now := s.Clock().UTC()
 	p := Plugin{ID: s.IDs.New(), WorkspaceID: ws, Name: m.Name, Version: m.Version, BaseURL: base, Manifest: raw,
@@ -132,13 +161,50 @@ func (s *Service) Install(ctx context.Context, ws identity.ID, a Actor, baseURL 
 	if m.Destination != nil {
 		p.DestinationKind = m.Destination.Kind
 	}
+	if p.SecretRef, err = s.Secrets.Put(ctx, ws, SecretName(p.ID), secret); err != nil {
+		return Plugin{}, "", err
+	}
 	err = s.UoW.WithinTransaction(ctx, func(ctx context.Context, tx uow.Tx) error {
 		if err := s.Store.Create(ctx, tx, p); err != nil {
 			return err
 		}
 		return s.emit(ctx, tx, ws, a, "plugin.installed", p, map[string]any{"requested_scopes": p.RequestedScopes, "provides": m.Provides})
 	})
-	return p, err
+	if err != nil {
+		_ = s.Secrets.Delete(context.WithoutCancel(ctx), ws, p.SecretRef)
+		return Plugin{}, "", err
+	}
+	return p, secret, nil
+}
+
+// RotateSecret replaces the signing secret and returns the new one once. The old
+// secret stops working at once, so the plugin must be given the new one before
+// it can verify another delivery.
+func (s *Service) RotateSecret(ctx context.Context, ws identity.ID, a Actor, id identity.ID) (string, error) {
+	if err := s.guard(a); err != nil {
+		return "", err
+	}
+	if s.Secrets == nil {
+		return "", ErrNoSecrets
+	}
+	secret, err := newSecret()
+	if err != nil {
+		return "", err
+	}
+	err = s.UoW.WithinTransaction(ctx, func(ctx context.Context, tx uow.Tx) error {
+		p, err := s.Store.Get(ctx, tx, ws, id)
+		if err != nil {
+			return err
+		}
+		if _, err := s.Secrets.Put(ctx, ws, SecretName(p.ID), secret); err != nil {
+			return err
+		}
+		return s.emit(ctx, tx, ws, a, "plugin.secret_rotated", p, map[string]any{})
+	})
+	if err != nil {
+		return "", err
+	}
+	return secret, nil
 }
 
 // Approve enables a pending plugin with the scopes the owner allows. The scopes
@@ -250,16 +316,22 @@ func (s *Service) Remove(ctx context.Context, ws identity.ID, a Actor, id identi
 	if err := s.guard(a); err != nil {
 		return err
 	}
-	return s.UoW.WithinTransaction(ctx, func(ctx context.Context, tx uow.Tx) error {
+	var ref string
+	err := s.UoW.WithinTransaction(ctx, func(ctx context.Context, tx uow.Tx) error {
 		p, err := s.Store.Get(ctx, tx, ws, id)
 		if err != nil {
 			return err
 		}
+		ref = p.SecretRef
 		if err := s.Store.Delete(ctx, tx, ws, id); err != nil {
 			return err
 		}
 		return s.emit(ctx, tx, ws, a, "plugin.removed", p, map[string]any{})
 	})
+	if err == nil && ref != "" && s.Secrets != nil {
+		_ = s.Secrets.Delete(context.WithoutCancel(ctx), ws, ref)
+	}
+	return err
 }
 
 // List returns the workspace's plugins.

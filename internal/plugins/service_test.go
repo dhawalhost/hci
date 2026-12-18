@@ -4,9 +4,11 @@ import (
 	"context"
 	"crypto/rand"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -14,6 +16,7 @@ import (
 	"github.com/dhawalhost/hci/internal/identity"
 	"github.com/dhawalhost/hci/internal/persistence/postgres"
 	"github.com/dhawalhost/hci/internal/plugins"
+	"github.com/dhawalhost/hci/internal/secrets"
 	"github.com/dhawalhost/hci/internal/testutil/pgtest"
 )
 
@@ -33,11 +36,43 @@ var (
 	now   = time.Date(2026, 12, 18, 9, 0, 0, 0, time.UTC)
 )
 
+const testKey = "0123456789abcdef0123456789abcdef-test-master-key"
+
 type fixture struct {
 	svc      *plugins.Service
 	db       *pgtest.DB
+	secrets  *secrets.Store
+	ids      *identity.Generator
 	manifest atomic.Value // string served at the well-known path
 	srv      *httptest.Server
+
+	mu     sync.Mutex
+	clock  time.Time
+	events http.HandlerFunc // answers POSTs to the events path
+	got    []received
+}
+
+type received struct {
+	Header http.Header
+	Body   []byte
+}
+
+func (f *fixture) now() time.Time {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.clock
+}
+
+func (f *fixture) advance(d time.Duration) {
+	f.mu.Lock()
+	f.clock = f.clock.Add(d)
+	f.mu.Unlock()
+}
+
+func (f *fixture) requests() []received {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]received(nil), f.got...)
 }
 
 func setup(t *testing.T) *fixture {
@@ -45,19 +80,34 @@ func setup(t *testing.T) *fixture {
 	db := pgtest.New(t)
 	db.Workspace(t, wsA, "A")
 	db.Workspace(t, wsB, "B")
-	f := &fixture{db: db}
+	f := &fixture{db: db, clock: now}
 	f.manifest.Store(goodManifest)
 	f.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != plugins.ManifestPath {
+		switch r.URL.Path {
+		case plugins.ManifestPath:
+			_, _ = w.Write([]byte(f.manifest.Load().(string)))
+		case plugins.EventsPath:
+			b, _ := io.ReadAll(r.Body)
+			f.mu.Lock()
+			f.got = append(f.got, received{r.Header.Clone(), b})
+			h := f.events
+			f.mu.Unlock()
+			if h != nil {
+				h(w, r)
+			}
+		default:
 			http.NotFound(w, r)
-			return
 		}
-		_, _ = w.Write([]byte(f.manifest.Load().(string)))
 	}))
 	t.Cleanup(f.srv.Close)
+	var err error
+	if f.secrets, err = secrets.NewStore(db.Runtime.Pool, testKey); err != nil {
+		t.Fatal(err)
+	}
+	f.ids = identity.NewGenerator(f.now, rand.Reader)
 	f.svc = &plugins.Service{UoW: db.Runtime, Store: postgres.PluginStore{DB: db.Runtime}, Audit: postgres.AuditRepo{},
-		HTTP: plugins.NewClient(plugins.WithAllowPrivate(), plugins.WithAllowHTTP()),
-		IDs:  identity.NewGenerator(func() time.Time { return now }, rand.Reader), Clock: func() time.Time { return now }}
+		Secrets: f.secrets, HTTP: plugins.NewClient(plugins.WithAllowPrivate(), plugins.WithAllowHTTP()),
+		IDs: f.ids, Clock: f.now}
 	return f
 }
 
@@ -72,7 +122,7 @@ func (f *fixture) audit(t *testing.T, action string) int {
 
 func TestInstallIsInertUntilApproved(t *testing.T) {
 	f, ctx, ws := setup(t), context.Background(), identity.MustParse(wsA)
-	p, err := f.svc.Install(ctx, ws, owner, f.srv.URL)
+	p, _, err := f.svc.Install(ctx, ws, owner, f.srv.URL)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -106,7 +156,7 @@ func TestInstallIsInertUntilApproved(t *testing.T) {
 func TestOnlyPeopleManagePlugins(t *testing.T) {
 	f, ctx, ws := setup(t), context.Background(), identity.MustParse(wsA)
 	for _, typ := range []string{"agent", "service", "system", ""} {
-		if _, err := f.svc.Install(ctx, ws, plugins.Actor{Type: typ, ID: "x"}, f.srv.URL); !errors.Is(err, plugins.ErrForbidden) {
+		if _, _, err := f.svc.Install(ctx, ws, plugins.Actor{Type: typ, ID: "x"}, f.srv.URL); !errors.Is(err, plugins.ErrForbidden) {
 			t.Fatalf("%q: %v", typ, err)
 		}
 	}
@@ -114,7 +164,7 @@ func TestOnlyPeopleManagePlugins(t *testing.T) {
 
 func TestRefreshThatAsksForMoreWaitsForTheOwner(t *testing.T) {
 	f, ctx, ws := setup(t), context.Background(), identity.MustParse(wsA)
-	p, _ := f.svc.Install(ctx, ws, owner, f.srv.URL)
+	p, _, _ := f.svc.Install(ctx, ws, owner, f.srv.URL)
 	if _, err := f.svc.Approve(ctx, ws, owner, p.ID, []string{"read"}); err != nil {
 		t.Fatal(err)
 	}
@@ -143,7 +193,7 @@ func TestRefreshThatAsksForMoreWaitsForTheOwner(t *testing.T) {
 
 func TestRefreshRefusesAnotherPluginOrKind(t *testing.T) {
 	f, ctx, ws := setup(t), context.Background(), identity.MustParse(wsA)
-	p, _ := f.svc.Install(ctx, ws, owner, f.srv.URL)
+	p, _, _ := f.svc.Install(ctx, ws, owner, f.srv.URL)
 	f.manifest.Store(`{"schema":1,"name":"other","version":"1.0.0","provides":["events"],"events":["revision.created"]}`)
 	if _, err := f.svc.Refresh(ctx, ws, owner, p.ID); !errors.Is(err, plugins.ErrNameChanged) {
 		t.Fatalf("%v", err)
@@ -156,14 +206,14 @@ func TestRefreshRefusesAnotherPluginOrKind(t *testing.T) {
 
 func TestDuplicatesAndWorkspaceIsolation(t *testing.T) {
 	f, ctx, a, b := setup(t), context.Background(), identity.MustParse(wsA), identity.MustParse(wsB)
-	p, err := f.svc.Install(ctx, a, owner, f.srv.URL)
+	p, _, err := f.svc.Install(ctx, a, owner, f.srv.URL)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.svc.Install(ctx, a, owner, f.srv.URL); !errors.Is(err, plugins.ErrExists) {
+	if _, _, err := f.svc.Install(ctx, a, owner, f.srv.URL); !errors.Is(err, plugins.ErrExists) {
 		t.Fatalf("same name twice: %v", err)
 	}
-	if _, err := f.svc.Install(ctx, b, owner, f.srv.URL); err != nil {
+	if _, _, err := f.svc.Install(ctx, b, owner, f.srv.URL); err != nil {
 		t.Fatalf("another workspace may install it: %v", err)
 	}
 	if _, err := f.svc.Approve(ctx, b, owner, p.ID, []string{"read"}); !errors.Is(err, plugins.ErrNotFound) {
@@ -188,12 +238,12 @@ func TestDuplicatesAndWorkspaceIsolation(t *testing.T) {
 func TestInstallRefusesBadAddressAndManifest(t *testing.T) {
 	f, ctx, ws := setup(t), context.Background(), identity.MustParse(wsA)
 	for _, u := range []string{"", "not a url", "ftp://x", f.srv.URL + "?x=1"} {
-		if _, err := f.svc.Install(ctx, ws, owner, u); !errors.Is(err, plugins.ErrBaseURLInvalid) {
+		if _, _, err := f.svc.Install(ctx, ws, owner, u); !errors.Is(err, plugins.ErrBaseURLInvalid) {
 			t.Errorf("%q: %v", u, err)
 		}
 	}
 	f.manifest.Store(`{"schema":1}`)
-	if _, err := f.svc.Install(ctx, ws, owner, f.srv.URL); !errors.Is(err, plugins.ErrManifest) {
+	if _, _, err := f.svc.Install(ctx, ws, owner, f.srv.URL); !errors.Is(err, plugins.ErrManifest) {
 		t.Fatalf("%v", err)
 	}
 	if l, _ := f.svc.List(ctx, ws); len(l) != 0 {

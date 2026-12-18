@@ -1,6 +1,6 @@
 # Plugin system plan
 
-Status: approved 2026-12-18. Slice 1 built; slices 2 to 5 not started.
+Status: approved 2026-12-18. Slices 1 and 2 built; slices 3 to 5 not started.
 
 ## Goal
 
@@ -46,7 +46,7 @@ take down the editor, the worker or the blog.
    `timestamp + "." + body` and `X-Webhook-Timestamp` is Unix seconds, so a Go plugin can verify with
    `webhook.InboundMiddleware` unchanged. Events:
    `revision.created`, `publication.requested`, `publication.published`, `publication.failed`,
-   `subscriber.confirmed`. Payload carries ids, revision id, content hash and URL only, never bodies or addresses.
+   (`subscriber.confirmed` is deferred: sign-up confirms inside the public blog, which cannot queue deliveries). Payload carries ids, revision id, content hash and URL only, never bodies or addresses.
    The plugin reads content through the public API with its own scoped token. Delivery goes through an outbox
    table drained by the existing worker, with retry and backoff, so it respects Neon sleeping (wake on enqueue).
 2. **Remote destinations.** A `plugin` adapter implements `publishing.Adapter` by calling the plugin:
@@ -79,6 +79,31 @@ gokit (`github.com/dhawalhost/gokit`) is the owner's shared library. Checked aga
 Importing gokit's core module raises the `go` directive to 1.26.11, so `Dockerfile` and CI move with it. That is why
 slice 1 imports nothing from gokit; the bump lands with slice 2.
 
+## How events travel (slice 2)
+
+1. The thing happens inside a transaction that also writes an `outbox_events` row: the publishing service and worker
+   already did this; a trigger on `content_revisions` now does it for every new revision, whichever path made it.
+2. The worker drains the outbox. Its sink, `plugins.Fanout`, writes one `webhook_deliveries` row per enabled plugin that
+   listens for the event. The row is unique per plugin and event, so a repeated outbox hand-over queues nothing twice.
+3. `plugins.Dispatcher` claims due rows (a lease, so a crash leaves them to be found again), signs and POSTs to
+   `{base_url}/hci/events`, and records the outcome. 2xx is delivered. 408, 429, 5xx and network errors retry with
+   doubling backoff (30 s to 1 h, 8 attempts). Any other 4xx, or an address that is not allowed, fails at once.
+4. Each plugin has its own gokit circuit breaker (5 failures, 30 s). While it is open no call is made and no attempt is
+   counted.
+5. Headers: `X-Webhook-Signature`, `X-Webhook-Timestamp`, `X-Webhook-Event`, and `Idempotency-Key` (the delivery id,
+   the same on every retry). Delivery is at least once; a plugin dedupes on the key.
+6. A plugin that is disabled when its turn comes has the delivery cancelled; events that happen while it is disabled are
+   not queued. They are not replayed on re-enable.
+7. After a commit the content service pokes the worker's wake address, so a revision reaches plugins in seconds even
+   though the worker polls every 15 minutes.
+
+Event names a plugin sees: `revision.created`, `publication.requested`, `publication.published`, `publication.failed`.
+Each carries only the fields listed in `internal/plugins/events.go`.
+
+Signing secret: 32 random bytes, hex, made at install and shown once. It lives in the encrypted secret store as
+`PLUGIN_<id>`. Rotating replaces it at once; there is no grace period in which both work, so give the plugin the new
+value before relying on the next delivery.
+
 ## Safety rules
 
 - Owner approval to install and to widen scopes. Manifest changes that add scopes disable the plugin until approved.
@@ -96,7 +121,7 @@ slice 1 imports nothing from gokit; the bump lands with slice 2.
 ## Data model (migration 000020)
 
 - `plugins(id, workspace_id, name, version, base_url, manifest jsonb, scopes text[], enabled, secret_ref, created_at, updated_at)`
-- (slice 2) `webhook_deliveries(id, workspace_id, plugin_id, event, payload jsonb, attempt, next_attempt_at, status, last_error, created_at)`
+- (slice 2, migration 000021) `webhook_deliveries(id, workspace_id, plugin_id, event, payload jsonb, attempt, next_attempt_at, status, last_error, created_at)`
 - Destination rows keep `kind = 'plugin:<plugin id>'`; no change to publishing tables.
 
 ## Slices
