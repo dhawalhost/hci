@@ -1,6 +1,6 @@
 image:
   repository: ghcr.io/dhawalhost/hci
-  tag: "58e9f924716a59b25ea6d4edeed96623ada76502"  # the commit SHA the pipeline pushed
+  tag: "448925065c3c7ac70ee4738189b40abcc4a00243"  # the commit SHA the pipeline pushed
   pullPolicy: IfNotPresent
   pullSecret: "ghcr"            # needed while the package is private
 
@@ -65,13 +65,13 @@ blog:
 # tell the worker at once when something is queued, and it also wakes by itself
 # for scheduled and retried operations. Use poll: 2s with a database that never sleeps.
 worker:
-  poll: 2s
-  wake: false
+  poll: 15m
+  wake: true
   wakePort: 8081
 
 database:
   # false: /readyz does not query the database, so health checks never wake it.
-  readinessChecksDb: true
+  readinessChecksDb: false
 
 # Email sign-up and newsletters. The secret holds HCI_SMTP_HOST, HCI_SMTP_PORT,
 # HCI_SMTP_USERNAME, HCI_SMTP_PASSWORD and HCI_MAIL_FROM.
