@@ -114,19 +114,31 @@ def editor_secrets(token):
     }
 
 
+def mail_secrets():
+    """Resend over SMTP: the host, port and user are fixed, the API key is the password."""
+    sender = input("Send from (an address on your verified domain, e.g. Dhawal Host <blog@dhawalhost.com>): ").strip()
+    key = getpass.getpass("Resend API key (hidden): ").strip()
+    if not sender or not key:
+        sys.exit("Both the from address and the API key are needed.")
+    return {"hci-smtp": {"HCI_SMTP_HOST": "smtp.resend.com", "HCI_SMTP_PORT": "465",
+                         "HCI_SMTP_USERNAME": "resend", "HCI_SMTP_PASSWORD": key, "HCI_MAIL_FROM": sender}}
+
+
 def main():
     if not ADDR.startswith("https://") and not ADDR.startswith("http://127.0.0.1"):
         sys.exit("VAULT_ADDR must be https.")
+    extra = sys.argv[1:] in (["editor"], ["mail"])
     editor = sys.argv[1:] == ["editor"]
-    if sys.argv[1:] and not editor:
-        sys.exit("Usage: scripts/vault-load.py [editor]")
-    if not editor and not os.path.exists(FILE):
+    mail = sys.argv[1:] == ["mail"]
+    if sys.argv[1:] and not extra:
+        sys.exit("Usage: scripts/vault-load.py [editor|mail]")
+    if not extra and not os.path.exists(FILE):
         sys.exit(f"{FILE} is not here. Run scripts/setup-database.sh to make it, or\n"
                  "scripts/vault-load.py editor for the editor secrets.")
-    secrets = {} if editor else read_secrets(FILE)
+    secrets = {} if extra else read_secrets(FILE)
     token = os.environ.get("VAULT_TOKEN") or getpass.getpass(f"Vault token for {ADDR} (hidden): ")
     github = ""
-    if not editor:
+    if not extra:
         github = os.environ.get("HCI_GITHUB_TOKEN")
         if github is None:
             github = getpass.getpass("GitHub token with read:packages (hidden, empty to skip): ")
@@ -161,15 +173,19 @@ def main():
 
     if editor:
         secrets = editor_secrets(token)
+    if mail:
+        secrets = mail_secrets()
 
     for name, data in secrets.items():
         call(token, "POST", f"{MOUNT}/data/{PREFIX}/{name}", {"data": data})
         print(f"Stored {MOUNT}/{PREFIX}/{name}")
+    if mail:
+        print("\nThe mail secret is in Vault. Turn mail on in deploy/helm/hci/values.yaml.")
     if editor:
         print("\nThe editor secrets are in Vault. Turn the editor on in deploy/helm/hci/values.yaml.")
-    elif "ghcr" not in secrets:
+    elif not mail and "ghcr" not in secrets:
         print("No GitHub token given: the cluster cannot pull the private image until you add one.")
-    if not editor:
+    if not extra:
         print(f"\nDone. Now delete {FILE}.")
 
 
