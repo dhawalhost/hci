@@ -1,6 +1,6 @@
 image:
   repository: ghcr.io/dhawalhost/hci
-  tag: "448925065c3c7ac70ee4738189b40abcc4a00243"  # the commit SHA the pipeline pushed
+  tag: "448925065c3c7ac70ee4738189b40abcc4a00243"  # a release (v0.x.x) or a commit SHA the pipeline pushed; see docs/RELEASING.md
   pullPolicy: IfNotPresent
   pullSecret: "ghcr"            # needed while the package is private
 

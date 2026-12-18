@@ -22,6 +22,7 @@ import (
 	"github.com/dhawalhost/hci/internal/newsletter"
 	"github.com/dhawalhost/hci/internal/persistence/postgres"
 	"github.com/dhawalhost/hci/internal/platform/logging"
+	"github.com/dhawalhost/hci/internal/version"
 )
 
 func main() {
@@ -80,7 +81,7 @@ func run() error {
 		defer c()
 		_ = srv.Shutdown(sctx)
 	}()
-	log.Info("editor listening", "addr", cfg.HTTPAddr)
+	log.Info("editor listening", "addr", cfg.HTTPAddr, "version", version.String())
 	if err := srv.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
 		return err
 	}

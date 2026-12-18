@@ -20,6 +20,7 @@ import (
 	"github.com/dhawalhost/hci/internal/platform/wake"
 	"github.com/dhawalhost/hci/internal/plugins"
 	"github.com/dhawalhost/hci/internal/publishing"
+	"github.com/dhawalhost/hci/internal/version"
 )
 
 func main() {
@@ -99,7 +100,7 @@ func run() error {
 	go func() { defer close(hooksDone); disp.Run(ctx, max(cfg.WorkerPoll, 5*time.Second)) }()
 	defer func() { <-hooksDone }()
 
-	log.Info("worker started", "owner", w.Owner, "poll", cfg.WorkerPoll.String())
+	log.Info("worker started", "version", version.String(), "owner", w.Owner, "poll", cfg.WorkerPoll.String())
 	// The sink logs identifiers only: events never carry article bodies.
 	w.Run(ctx, cfg.WorkerPoll, func(ctx context.Context, e publishing.OutboxEvent) error {
 		log.Info("outbox event", "event_id", e.ID.String(), "type", e.EventType, "aggregate", e.AggregateID.String())

@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/dhawalhost/hci/internal/gitpush"
+	"github.com/dhawalhost/hci/internal/version"
 )
 
 const usage = `usage: hci push [flags] <folder or file>...
@@ -30,6 +31,10 @@ func (l *list) String() string     { return strings.Join(*l, ",") }
 func (l *list) Set(v string) error { *l = append(*l, v); return nil }
 
 func main() {
+	if len(os.Args) >= 2 && os.Args[1] == "version" {
+		fmt.Println("hci", version.String())
+		return
+	}
 	if len(os.Args) >= 2 && os.Args[1] == "plugin" {
 		os.Exit(pluginCommand(os.Args[2:]))
 	}

@@ -8,6 +8,7 @@ conflicts, explicit multi-parent merge, ancestry). Out of scope until later mile
 - Spec-to-implementation mapping and evidence: [docs/COMPLETION_REPORT.md](docs/COMPLETION_REPORT.md) (M1), [docs/M2_REPORT.md](docs/M2_REPORT.md)
 - API contract: [api/openapi.yaml](api/openapi.yaml)
 - Connecting an assistant (MCP, approval before publishing): [docs/P4_PLAN.md](docs/P4_PLAN.md)
+- Versions and releases (`v0.x.x` tags): [docs/RELEASING.md](docs/RELEASING.md)
 - Writing a plugin (events, extra destinations, `hci plugin test`): [docs/PLUGINS.md](docs/PLUGINS.md)
 
 ## Layout

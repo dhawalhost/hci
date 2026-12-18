@@ -390,4 +390,9 @@ Items marked **[review]** need an owner ruling; they are not blocking.
 117. **The samples are tested like any plugin.** The Go sample runs the checks in its own test; the Node sample is
      started by a Go test when `node` is installed. Documentation that shows code failing the checks would be worse than
      none.
+118. **One version for every program, as git tags `v0.MINOR.PATCH`.** The five programs share one image and one schema,
+     so a per-program version would only create combinations nobody tests. CI refuses a tag that is not `v0.x.x`, builds
+     the image under both the commit and the version, builds the version into the binaries, and creates the GitHub
+     release. Deploying stays a visible commit that changes `image.tag`; CI does not push to `main`. `v1.0.0` waits for
+     the API and plugin protocol to be stable.
 

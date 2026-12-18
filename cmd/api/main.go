@@ -19,6 +19,7 @@ import (
 	"github.com/dhawalhost/hci/internal/persistence/postgres"
 	"github.com/dhawalhost/hci/internal/platform/logging"
 	httptransport "github.com/dhawalhost/hci/internal/transport/http"
+	"github.com/dhawalhost/hci/internal/version"
 )
 
 func main() {
@@ -82,7 +83,7 @@ func run() error {
 	}
 	errCh := make(chan error, 1)
 	go func() {
-		log.Info("listening", "addr", cfg.HTTPAddr)
+		log.Info("listening", "addr", cfg.HTTPAddr, "version", version.String())
 		errCh <- srv.ListenAndServe()
 	}()
 	select {
