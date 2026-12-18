@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -36,6 +37,9 @@ func Connect(ctx context.Context, url string, afterConnect func(context.Context,
 		return nil, fmt.Errorf("parse database url: %w", err)
 	}
 	cfg.AfterConnect = afterConnect
+	// Close idle connections before a serverless database suspends (after about
+	// five idle minutes) so the next request never reuses a dead one.
+	cfg.MaxConnIdleTime = 4 * time.Minute
 	p, err := pgxpool.NewWithConfig(ctx, cfg)
 	if err != nil {
 		return nil, err

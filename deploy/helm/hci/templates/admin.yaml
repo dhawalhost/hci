@@ -23,6 +23,7 @@ spec:
                 name: {{ .Values.admin.secret }}
           env:
             - {name: HCI_SECRETS_KEY, valueFrom: {secretKeyRef: {name: {{ .Values.secrets.keys }}, key: HCI_SECRETS_KEY, optional: true}}}
+            {{- include "hci.sleepEnv" . | nindent 12 }}
             {{- if .Values.mail.enabled }}
             - {name: HCI_BLOG_NEWSLETTER, value: "1"}
             {{- end }}

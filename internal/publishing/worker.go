@@ -41,6 +41,18 @@ type Worker struct {
 	BackoffCap  time.Duration
 	AuthPause   time.Duration
 	Jitter      func() float64 // in [0,1)
+
+	// Wake ends the sleep early (a request just queued work). After runs when
+	// an operation was processed, so a sender can follow up at once.
+	Wake  <-chan struct{}
+	After func()
+}
+
+// nextDuer is implemented by stores that can say when the next operation falls
+// due. With it a worker can poll rarely and still run scheduled and retried
+// operations on time.
+type nextDuer interface {
+	NextDue(ctx context.Context) (time.Time, bool, error)
 }
 
 // DefaultWorker fills production defaults for unset tunables.
@@ -103,17 +115,39 @@ func (w *Worker) Run(ctx context.Context, poll time.Duration, sink func(context.
 			if !did {
 				break
 			}
+			if w.After != nil {
+				w.After()
+			}
 		}
 		if sink != nil {
 			if _, err := w.DrainOutbox(ctx, sink, 100); err != nil {
 				w.Log.Error("worker: drain outbox", "err", err)
 			}
 		}
+		timer := time.NewTimer(w.sleepFor(ctx, poll))
 		select {
 		case <-ctx.Done():
-		case <-time.After(poll):
+		case <-w.Wake:
+		case <-timer.C:
 		}
+		timer.Stop()
 	}
+}
+
+// sleepFor is poll, shortened to the next due operation when the store knows it.
+func (w *Worker) sleepFor(ctx context.Context, poll time.Duration) time.Duration {
+	nd, ok := w.Store.(nextDuer)
+	if !ok {
+		return poll
+	}
+	due, found, err := nd.NextDue(ctx)
+	if err != nil || !found {
+		return poll
+	}
+	if until := due.Sub(w.Clock().UTC()); until < poll {
+		return max(until, 0) + 50*time.Millisecond
+	}
+	return poll
 }
 
 // result is the outcome of one attempt, applied atomically by finish.

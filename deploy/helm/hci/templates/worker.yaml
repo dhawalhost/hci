@@ -24,6 +24,10 @@ spec:
             - {name: HCI_SECRETS_KEY, valueFrom: {secretKeyRef: {name: {{ .Values.secrets.keys }}, key: HCI_SECRETS_KEY, optional: true}}}
             - name: HCI_BLOG_BASE_URL
               value: https://{{ .Values.blog.host }}
+            - {name: HCI_WORKER_POLL, value: {{ .Values.worker.poll | quote }}}
+            {{- if .Values.worker.wake }}
+            - {name: HCI_WORKER_WAKE_ADDR, value: {{ printf ":%d" (int .Values.worker.wakePort) | quote }}}
+            {{- end }}
             {{- if .Values.mail.enabled }}
             - {name: HCI_BLOG_TITLE, value: {{ .Values.blog.title | quote }}}
             - {name: HCI_SMTP_HOST, valueFrom: {secretKeyRef: {name: {{ .Values.mail.secret }}, key: HCI_SMTP_HOST}}}
@@ -34,3 +38,18 @@ spec:
             {{- end }}
           resources: {{- toYaml .Values.resources | nindent 12 }}
           {{- include "hci.containerSecurity" . | nindent 10 }}
+{{- if .Values.worker.wake }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Release.Name }}-worker
+  labels: {{- include "hci.labels" . | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector: {{- include "hci.selector" (dict "root" . "component" "worker") | nindent 4 }}
+  ports:
+    - name: wake
+      port: {{ .Values.worker.wakePort }}
+      targetPort: {{ .Values.worker.wakePort }}
+{{- end }}

@@ -67,8 +67,12 @@ func run() error {
 	ids := identity.NewSystemGenerator()
 	svc := app.NewContentService(db, ids, time.Now)
 	pubSvc := app.NewPublishingService(db, ids, time.Now, app.WithDevTo(app.NewAdapters(db, ids, time.Now, cfg.BlogBaseURL), cfg.DevToBaseURL, sec))
+	var ready httptransport.Pinger = db
+	if !config.ReadyChecksDB(os.Getenv) {
+		ready = noPing{}
+	}
 	handler := httptransport.NewHandler(httptransport.Deps{
-		Log: log, Content: svc, Publishing: pubSvc, Auth: authn, DB: db, IDs: ids, MaxBodyBytes: cfg.MaxBodyBytes,
+		Log: log, Content: svc, Publishing: pubSvc, Auth: authn, DB: ready, IDs: ids, MaxBodyBytes: cfg.MaxBodyBytes,
 	})
 	srv := &http.Server{
 		Addr: cfg.HTTPAddr, Handler: handler,
@@ -93,3 +97,8 @@ func run() error {
 	}
 	return nil
 }
+
+// noPing makes /readyz skip the database (see config.ReadyChecksDB).
+type noPing struct{}
+
+func (noPing) Ping(context.Context) error { return nil }

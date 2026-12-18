@@ -26,6 +26,7 @@ type Sender struct {
 	BlogBaseURL string
 	Title       string
 	Log         *slog.Logger
+	Wake        <-chan struct{} // ends the sleep early
 }
 
 // Run sends until the context ends.
@@ -34,11 +35,15 @@ func (s *Sender) Run(ctx context.Context, every time.Duration) {
 		if err := s.Once(ctx); err != nil && ctx.Err() == nil {
 			s.Log.ErrorContext(ctx, "newsletter", "err", err.Error())
 		}
+		timer := time.NewTimer(every)
 		select {
 		case <-ctx.Done():
+			timer.Stop()
 			return
-		case <-time.After(every):
+		case <-s.Wake:
+		case <-timer.C:
 		}
+		timer.Stop()
 	}
 }
 

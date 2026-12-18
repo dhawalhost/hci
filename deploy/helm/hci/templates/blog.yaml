@@ -31,6 +31,7 @@ spec:
             - {name: HCI_BLOG_TAGLINE, value: {{ .Values.blog.tagline | quote }}}
             - {name: HCI_BLOG_AUTHOR, value: {{ .Values.blog.author | quote }}}
             - {name: HCI_BLOG_ABOUT, value: {{ .Values.blog.about | quote }}}
+            {{- include "hci.sleepEnv" . | nindent 12 }}
             {{- if .Values.mail.enabled }}
             - {name: HCI_BLOG_NEWSLETTER, value: "1"}
             {{- end }}

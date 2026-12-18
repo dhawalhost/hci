@@ -17,6 +17,7 @@ import (
 	"github.com/dhawalhost/hci/internal/media"
 	"github.com/dhawalhost/hci/internal/persistence/postgres"
 	"github.com/dhawalhost/hci/internal/platform/logging"
+	"github.com/dhawalhost/hci/internal/platform/wake"
 )
 
 func main() {
@@ -53,10 +54,14 @@ func run() error {
 	if cfg.Newsletter {
 		subscriptions = store
 	}
+	ping := db.Ping
+	if !config.ReadyChecksDB(os.Getenv) {
+		ping = nil
+	}
 	handler, err := blog.NewHandler(
-		blog.Site{Subscriptions: subscriptions, Media: media.Store{Pool: db.Pool, WorkspaceID: cfg.WorkspaceID},
+		blog.Site{Subscriptions: subscriptions, OnSubscribe: wake.Notify(os.Getenv("HCI_WORKER_WAKE_URL")), Media: media.Store{Pool: db.Pool, WorkspaceID: cfg.WorkspaceID},
 			BaseURL: cfg.BaseURL, Title: cfg.Title, Tagline: cfg.Tagline, Author: cfg.Author, About: cfg.About},
-		store, log, db.Ping)
+		store, log, ping)
 	if err != nil {
 		return err
 	}

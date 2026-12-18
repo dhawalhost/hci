@@ -41,6 +41,8 @@ type Site struct {
 	About   string // Markdown
 	// Subscriptions enables email sign-up. Nil: no sign-up is offered.
 	Subscriptions Subscriptions
+	// OnSubscribe, if set, runs after a sign-up is stored (wakes the mailer).
+	OnSubscribe func()
 	// Media serves uploaded pictures at /media/{name}, if set.
 	Media http.Handler
 }

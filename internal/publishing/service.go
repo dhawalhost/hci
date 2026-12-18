@@ -30,6 +30,10 @@ type Service struct {
 	Adapters  Registry
 	IDs       *identity.Generator
 	Clock     func() time.Time
+
+	// OnEnqueue, if set, runs after a new operation is committed. It tells a
+	// sleeping worker to look now; it must not block.
+	OnEnqueue func()
 }
 
 type actorCtx struct {
@@ -384,6 +388,9 @@ func (s *Service) EnqueueOperation(ctx context.Context, cmd EnqueueCommand) (Enq
 	})
 	if err != nil {
 		return EnqueueResult{}, err
+	}
+	if s.OnEnqueue != nil && !res.Replayed {
+		s.OnEnqueue()
 	}
 	return res, nil
 }

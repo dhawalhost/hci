@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"net/http"
 	"os"
 	"os/signal"
 	"syscall"
@@ -16,6 +17,7 @@ import (
 	"github.com/dhawalhost/hci/internal/newsletter"
 	"github.com/dhawalhost/hci/internal/persistence/postgres"
 	"github.com/dhawalhost/hci/internal/platform/logging"
+	"github.com/dhawalhost/hci/internal/platform/wake"
 	"github.com/dhawalhost/hci/internal/publishing"
 )
 
@@ -56,6 +58,20 @@ func run() error {
 	w := app.NewPublishingWorker(db, ids, time.Now, app.WithDevTo(app.NewAdapters(db, ids, time.Now, cfg.BlogBaseURL), cfg.DevToBaseURL, sec),
 		fmt.Sprintf("%s-%d", host, os.Getpid()))
 	w.Log = log
+	// A request can end the sleep early, so the worker may poll rarely and a
+	// serverless database can suspend between polls.
+	workWake, mailWake := wake.New(), wake.New()
+	w.Wake = workWake.C()
+	w.After = mailWake.Kick // a finished publication may owe subscribers a post
+	if addr := os.Getenv("HCI_WORKER_WAKE_ADDR"); addr != "" {
+		wakeSrv := &http.Server{Addr: addr, Handler: wake.Handler(workWake, mailWake), ReadHeaderTimeout: 5 * time.Second}
+		go func() {
+			if err := wakeSrv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+				log.Error("wake listener", "err", err.Error())
+			}
+		}()
+		defer func() { _ = wakeSrv.Close() }()
+	}
 	smtp, mailOn, err := newsletter.SMTPFromEnv(os.Getenv)
 	if err != nil {
 		return err
@@ -65,9 +81,10 @@ func run() error {
 		if title == "" {
 			title = "Blog"
 		}
-		sender := &newsletter.Sender{Pool: db.Pool, Mail: smtp, BlogBaseURL: cfg.BlogBaseURL, Title: title, Log: log}
+		sender := &newsletter.Sender{Pool: db.Pool, Mail: smtp, BlogBaseURL: cfg.BlogBaseURL, Title: title, Log: log, Wake: mailWake.C()}
+		every := max(cfg.WorkerPoll, 5*time.Second)
 		done := make(chan struct{})
-		go func() { defer close(done); sender.Run(ctx, 5*time.Second) }()
+		go func() { defer close(done); sender.Run(ctx, every) }()
 		defer func() { <-done }()
 	}
 	log.Info("worker started", "owner", w.Owner, "poll", cfg.WorkerPoll.String())

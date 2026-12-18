@@ -1,6 +1,7 @@
 package app
 
 import (
+	"os"
 	"strings"
 	"time"
 
@@ -8,6 +9,7 @@ import (
 	"github.com/dhawalhost/hci/internal/adapters/ownedblog"
 	"github.com/dhawalhost/hci/internal/identity"
 	"github.com/dhawalhost/hci/internal/persistence/postgres"
+	"github.com/dhawalhost/hci/internal/platform/wake"
 	"github.com/dhawalhost/hci/internal/publishing"
 	"github.com/dhawalhost/hci/internal/secrets"
 )
@@ -39,6 +41,8 @@ func NewPublishingService(db *postgres.DB, ids *identity.Generator, clock func()
 	return &publishing.Service{
 		UoW: db, Store: postgres.PublishingStore{DB: db}, Assets: postgres.AssetRepo{DB: db}, Revisions: postgres.RevisionRepo{DB: db},
 		Audit: postgres.AuditRepo{}, Adapters: adapters, IDs: ids, Clock: clock,
+		// A slow-polling worker is told about new work at HCI_WORKER_WAKE_URL.
+		OnEnqueue: wake.Notify(os.Getenv("HCI_WORKER_WAKE_URL")),
 	}
 }
 

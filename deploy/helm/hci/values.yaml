@@ -60,6 +60,19 @@ blog:
   about: ""
   replicas: 2
 
+# The worker looks for due work on a timer. A long timer lets a database that
+# suspends when idle (Neon free plan) sleep; with wake on, the other processes
+# tell the worker at once when something is queued, and it also wakes by itself
+# for scheduled and retried operations. Use poll: 2s with a database that never sleeps.
+worker:
+  poll: 2s
+  wake: false
+  wakePort: 8081
+
+database:
+  # false: /readyz does not query the database, so health checks never wake it.
+  readinessChecksDb: true
+
 # Email sign-up and newsletters. The secret holds HCI_SMTP_HOST, HCI_SMTP_PORT,
 # HCI_SMTP_USERNAME, HCI_SMTP_PASSWORD and HCI_MAIL_FROM.
 mail:

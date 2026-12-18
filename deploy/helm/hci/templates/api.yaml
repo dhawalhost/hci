@@ -25,6 +25,7 @@ spec:
           env:
             - name: HCI_BLOG_BASE_URL
               value: https://{{ .Values.blog.host }}
+            {{- include "hci.sleepEnv" . | nindent 12 }}
           ports:
             - name: http
               containerPort: 8080

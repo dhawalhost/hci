@@ -10,6 +10,17 @@ app.kubernetes.io/instance: {{ .root.Release.Name }}
 app.kubernetes.io/component: {{ .component }}
 {{- end -}}
 
+{{- /* Settings that let a database which suspends when idle (Neon) sleep:
+       processes tell the worker about new work, and readiness skips the database. */ -}}
+{{- define "hci.sleepEnv" -}}
+{{- if .Values.worker.wake }}
+- {name: HCI_WORKER_WAKE_URL, value: {{ printf "http://%s-worker:%d/wake" .Release.Name (int .Values.worker.wakePort) | quote }}}
+{{- end }}
+{{- if not .Values.database.readinessChecksDb }}
+- {name: HCI_READY_CHECK_DB, value: "0"}
+{{- end }}
+{{- end -}}
+
 {{- define "hci.image" -}}
 {{ .Values.image.repository }}:{{ required "image.tag is required" .Values.image.tag }}
 {{- end -}}

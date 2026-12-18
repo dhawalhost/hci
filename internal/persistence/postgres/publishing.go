@@ -380,3 +380,17 @@ func (s PublishingStore) SetDestinationRef(ctx context.Context, tx uow.Tx, ws, i
 	}
 	return err
 }
+
+// NextDue is when the earliest queued, waiting or expired-lease operation is
+// due. It lets the worker sleep until then instead of polling often.
+func (s PublishingStore) NextDue(ctx context.Context) (time.Time, bool, error) {
+	var due *time.Time
+	err := s.DB.Pool.QueryRow(ctx, `SELECT min(CASE WHEN status = 'running' THEN lease_expires_at
+			ELSE COALESCE(next_attempt_at, created_at) END)
+		FROM publication_operations
+		WHERE status IN ('queued','retry_wait','needs_reconciliation','running')`).Scan(&due)
+	if err != nil || due == nil {
+		return time.Time{}, false, err
+	}
+	return *due, true, nil
+}
