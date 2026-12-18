@@ -36,7 +36,7 @@ externalSecrets:
   prefix: hci                   # secrets live at <mount>/<prefix>/<name>
   role: hci                     # Vault Kubernetes sign-in role
   serviceAccount: hci-vault
-  extra: [hci-admin, hci-keys]  # more secret names to copy; each needs secret/hci/<name> in Vault
+  extra: [hci-admin, hci-keys, hci-smtp]  # more secret names to copy; each needs secret/hci/<name> in Vault
 
 # Secrets come from Vault (above) or are created by hand (deploy/README.md).
 # Only their names appear here.
@@ -76,7 +76,7 @@ database:
 # Email sign-up and newsletters. The secret holds HCI_SMTP_HOST, HCI_SMTP_PORT,
 # HCI_SMTP_USERNAME, HCI_SMTP_PASSWORD and HCI_MAIL_FROM.
 mail:
-  enabled: false
+  enabled: true
   secret: hci-smtp
 
 # The editor. Needs sign-in set up and a secret, see deploy/README.md.
