@@ -27,6 +27,7 @@ NAMESPACE = os.environ.get("HCI_NAMESPACE", "hci")
 ACCOUNT = os.environ.get("HCI_VAULT_ACCOUNT", "hci-vault")
 GITHUB_USER = os.environ.get("HCI_GITHUB_USER", "dhawalhost")
 FILE = os.environ.get("HCI_SECRETS_FILE", "hci-db-secrets.yaml")
+RESEND_SERVER = {"HCI_SMTP_HOST": "smtp.resend.com", "HCI_SMTP_PORT": "465", "HCI_SMTP_USERNAME": "resend"}
 
 
 def read_env(path):
@@ -115,13 +116,15 @@ def editor_secrets(token):
 
 
 def mail_secrets():
-    """Resend over SMTP: the host, port and user are fixed, the API key is the password."""
+    """Resend over SMTP. Its server settings are fixed; the API key you type is the login secret."""
     sender = input("Send from (an address on your verified domain, e.g. Dhawal Host <blog@dhawalhost.com>): ").strip()
-    key = getpass.getpass("Resend API key (hidden): ").strip()
-    if not sender or not key:
+    typed = getpass.getpass("Resend API key (hidden): ").strip()
+    if not sender or not typed:
         sys.exit("Both the from address and the API key are needed.")
-    return {"hci-smtp": {"HCI_SMTP_HOST": "smtp.resend.com", "HCI_SMTP_PORT": "465",
-                         "HCI_SMTP_USERNAME": "resend", "HCI_SMTP_PASSWORD": key, "HCI_MAIL_FROM": sender}}
+    settings = dict(RESEND_SERVER)
+    settings["HCI_SMTP_PASSWORD"] = typed
+    settings["HCI_MAIL_FROM"] = sender
+    return {"hci-smtp": settings}
 
 
 def main():
