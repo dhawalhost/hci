@@ -36,7 +36,7 @@ externalSecrets:
   prefix: hci                   # secrets live at <mount>/<prefix>/<name>
   role: hci                     # Vault Kubernetes sign-in role
   serviceAccount: hci-vault
-  extra: []                     # more secret names to copy, e.g. [hci-admin, hci-keys]
+  extra: [hci-admin, hci-keys]  # more secret names to copy; each needs secret/hci/<name> in Vault
 
 # Secrets come from Vault (above) or are created by hand (deploy/README.md).
 # Only their names appear here.
@@ -68,10 +68,10 @@ mail:
 
 # The editor. Needs sign-in set up and a secret, see deploy/README.md.
 admin:
-  enabled: false
+  enabled: true
   host: write.dhawalhost.com
   issuer: https://accounts.google.com
-  allowedEmails: ""           # comma separated
+  allowedEmails: "dhawaldyavanpalli@gmail.com"   # comma separated
   workspaceId: ""             # empty: blog.workspaceId
   secret: hci-admin           # keys HCI_ADMIN_OIDC_CLIENT_ID, HCI_ADMIN_OIDC_CLIENT_SECRET, HCI_ADMIN_SESSION_KEY
   tlsSecret: hci-admin-tls

@@ -1,19 +1,20 @@
 #!/usr/bin/env python3
-"""Loads the database secrets into Vault and lets the cluster read them.
+"""Loads secrets into Vault and lets the cluster read them.
 
-Run on your own machine after scripts/setup-database.sh. It asks for a Vault
-token that may manage sign-in methods and policies, and for a GitHub token with
-read:packages to pull the image. Neither is stored or printed. Safe to run again.
+Run on your own machine. It asks for a Vault token that may manage sign-in
+methods and policies. Nothing is stored or printed. Safe to run again.
 
-    scripts/vault-load.py
-
-Then delete hci-db-secrets.yaml.
+    scripts/vault-load.py           database secrets and the image pull token,
+                                    after scripts/setup-database.sh;
+                                    then delete hci-db-secrets.yaml
+    scripts/vault-load.py editor    Google sign-in and keys for the editor
 """
 import base64
 import getpass
 import json
 import os
 import re
+import secrets as randomness
 import sys
 import urllib.error
 import urllib.request
@@ -26,6 +27,18 @@ NAMESPACE = os.environ.get("HCI_NAMESPACE", "hci")
 ACCOUNT = os.environ.get("HCI_VAULT_ACCOUNT", "hci-vault")
 GITHUB_USER = os.environ.get("HCI_GITHUB_USER", "dhawalhost")
 FILE = os.environ.get("HCI_SECRETS_FILE", "hci-db-secrets.yaml")
+
+
+def read_env(path):
+    """Reads KEY=value lines, as the compose settings file has them."""
+    found = {}
+    try:
+        for line in open(path, encoding="utf-8"):
+            if m := re.match(r"([A-Z0-9_]+)=(.*)$", line.strip()):
+                found[m.group(1)] = m.group(2).strip().strip("\"'")
+    except FileNotFoundError:
+        pass
+    return found
 
 
 def read_secrets(path):
@@ -64,14 +77,59 @@ def call(token, method, path, body=None, ok=()):
         sys.exit(f"Cannot reach {ADDR}: {error.reason}")
 
 
+def stored(token, name):
+    """What Vault already holds for a secret, or {}."""
+    found = call(token, "GET", f"{MOUNT}/data/{PREFIX}/{name}", ok=(404,))
+    return ((found or {}).get("data") or {}).get("data") or {}
+
+
+def editor_secrets(token):
+    """Google sign-in for the editor, and two random keys that stay the same once made.
+
+    The keys are not replaced on a rerun: changing HCI_SECRETS_KEY would make the
+    provider keys stored in the editor unreadable.
+    """
+    env = read_env(os.environ.get("HCI_ENV_FILE", "deploy/compose/.env"))
+    client_id = env.get("HCI_ADMIN_OIDC_CLIENT_ID", "")
+    client_secret = env.get("HCI_ADMIN_OIDC_CLIENT_SECRET", "")
+    if client_id and client_secret:
+        answer = input("Use the Google sign-in from deploy/compose/.env? [Y/n] ").strip().lower()
+        if answer in ("n", "no"):
+            client_id = client_secret = ""
+    if not (client_id and client_secret):
+        client_id = input("Google client ID: ").strip()
+        client_secret = getpass.getpass("Google client secret (hidden): ").strip()
+    if not client_id or not client_secret:
+        sys.exit("Both the Google client ID and secret are needed.")
+
+    admin = stored(token, "hci-admin")
+    keys = stored(token, "hci-keys")
+    return {
+        "hci-admin": {
+            "HCI_ADMIN_OIDC_CLIENT_ID": client_id,
+            "HCI_ADMIN_OIDC_CLIENT_SECRET": client_secret,
+            "HCI_ADMIN_SESSION_KEY": admin.get("HCI_ADMIN_SESSION_KEY") or randomness.token_hex(32),
+        },
+        "hci-keys": {"HCI_SECRETS_KEY": keys.get("HCI_SECRETS_KEY") or randomness.token_hex(32)},
+    }
+
+
 def main():
     if not ADDR.startswith("https://") and not ADDR.startswith("http://127.0.0.1"):
         sys.exit("VAULT_ADDR must be https.")
-    secrets = read_secrets(FILE)
+    editor = sys.argv[1:] == ["editor"]
+    if sys.argv[1:] and not editor:
+        sys.exit("Usage: scripts/vault-load.py [editor]")
+    if not editor and not os.path.exists(FILE):
+        sys.exit(f"{FILE} is not here. Run scripts/setup-database.sh to make it, or\n"
+                 "scripts/vault-load.py editor for the editor secrets.")
+    secrets = {} if editor else read_secrets(FILE)
     token = os.environ.get("VAULT_TOKEN") or getpass.getpass(f"Vault token for {ADDR} (hidden): ")
-    github = os.environ.get("HCI_GITHUB_TOKEN")
-    if github is None:
-        github = getpass.getpass("GitHub token with read:packages (hidden, empty to skip): ")
+    github = ""
+    if not editor:
+        github = os.environ.get("HCI_GITHUB_TOKEN")
+        if github is None:
+            github = getpass.getpass("GitHub token with read:packages (hidden, empty to skip): ")
     if github:
         auth = base64.b64encode(f"{GITHUB_USER}:{github.strip()}".encode()).decode()
         secrets["ghcr"] = {".dockerconfigjson": json.dumps({"auths": {"ghcr.io": {"auth": auth}}})}
@@ -101,12 +159,18 @@ def main():
     })
     print(f"Only {NAMESPACE}/{ACCOUNT} may read {MOUNT}/{PREFIX}/*.")
 
+    if editor:
+        secrets = editor_secrets(token)
+
     for name, data in secrets.items():
         call(token, "POST", f"{MOUNT}/data/{PREFIX}/{name}", {"data": data})
         print(f"Stored {MOUNT}/{PREFIX}/{name}")
-    if "ghcr" not in secrets:
+    if editor:
+        print("\nThe editor secrets are in Vault. Turn the editor on in deploy/helm/hci/values.yaml.")
+    elif "ghcr" not in secrets:
         print("No GitHub token given: the cluster cannot pull the private image until you add one.")
-    print(f"\nDone. Now delete {FILE}.")
+    if not editor:
+        print(f"\nDone. Now delete {FILE}.")
 
 
 if __name__ == "__main__":

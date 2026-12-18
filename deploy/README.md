@@ -31,6 +31,12 @@ Kubernetes sign-in if it is off, and lets only the `hci-vault` account in the
 secrets (for example `hci-admin`) go under `secret/hci/<name>` in Vault, with the
 name added to `externalSecrets.extra`.
 
+For the editor, add the redirect `https://write.dhawalhost.com/auth/callback` to your Google OAuth client, then run
+`scripts/vault-load.py editor`. It stores the Google client ID and secret (it offers to take them from
+`deploy/compose/.env`) and makes the session key and `HCI_SECRETS_KEY` once; a rerun keeps those two. Then set
+`admin.enabled`, `admin.allowedEmails` and `externalSecrets.extra: [hci-admin, hci-keys]`, and add a DNS record for
+`write`. Load the secrets before syncing: an `ExternalSecret` whose Vault path is empty stops the sync.
+
 ## 2. Secrets
 Run these yourself. They generate passwords and never write them to disk or Git.
 
