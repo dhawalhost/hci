@@ -329,3 +329,24 @@ Items marked **[review]** need an owner ruling; they are not blocking.
 95. **Two deploy faults that run found.** CloudNativePG does not let every login connect to a new database, so
     migration 000019 grants it. The chart now pins PostgreSQL 16; unpinned it installed 19, and a restore needs the
     major version of its backup.
+
+# Plugins (2026-12-18)
+
+96. **Plugins are out-of-process HTTPS services** described by a manifest at `/.well-known/hci-plugin.json`. HCI loads
+    no foreign code: no Go plugins, no WASM, no scripts.
+97. **A plugin acts only through a scoped agent token** and the same services as everyone else. It may draft and
+    request publication; it never publishes without the owner's approval.
+98. **Webhook payloads carry identifiers and hashes**, never article bodies or subscriber addresses. They are signed
+    like gokit's `webhook` package (HMAC-SHA256 of `timestamp.body`) so plugin authors can verify with it.
+99. **Destination plugins implement the existing `publishing.Adapter` contract** as JSON, including idempotency by
+    `OperationRef`.
+100. **Only a person installs, approves or removes a plugin**, and every one of those is audited. A plugin is inert
+     until the owner approves every scope it asks for. A refreshed manifest that asks for more scopes puts it back to
+     pending; asking for less changes nothing. A plugin may not change its destination kind.
+101. **Outbound plugin calls are HTTPS only**, with no redirects or proxies, a 10 second limit, a response size cap and
+     a check on the address actually connected to (loopback, private, link-local, metadata, carrier-grade NAT and
+     other non-public ranges are refused, also when a name resolves to them). Private-network plugins are a later,
+     per-plugin opt-in.
+102. **gokit is used where it fits and not otherwise** (`docs/PLUGINS_PLAN.md`): its circuit breaker is used; its
+     webhook dispatcher, HTTP client and GORM outbox are not, because HCI retries from stored rows, uses pgx and keeps
+     its dependency list short.
