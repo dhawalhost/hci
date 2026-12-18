@@ -59,6 +59,7 @@ type Client struct {
 	HTTP         *http.Client
 	allowHTTP    bool
 	allowPrivate bool
+	timeout      time.Duration
 }
 
 // Option changes a Client. Both exist for tests and for a private-network plugin
@@ -71,9 +72,13 @@ func WithAllowPrivate() Option { return func(c *Client) { c.allowPrivate = true 
 // WithAllowHTTP lets the client use http:// URLs.
 func WithAllowHTTP() Option { return func(c *Client) { c.allowHTTP = true } }
 
+// WithTimeout sets the limit on one whole call. The default is ten seconds;
+// publishing a long article to a slow service may need more.
+func WithTimeout(d time.Duration) Option { return func(c *Client) { c.timeout = d } }
+
 // NewClient builds a Client with a ten second limit on each call.
 func NewClient(opts ...Option) *Client {
-	c := &Client{}
+	c := &Client{timeout: 10 * time.Second}
 	for _, o := range opts {
 		o(c)
 	}
@@ -91,7 +96,7 @@ func NewClient(opts ...Option) *Client {
 		}
 	}
 	c.HTTP = &http.Client{
-		Timeout: 10 * time.Second,
+		Timeout: c.timeout,
 		// A redirect is a second destination nobody checked.
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 		Transport: &http.Transport{
@@ -99,7 +104,7 @@ func NewClient(opts ...Option) *Client {
 			DialContext:           dialer.DialContext,
 			TLSClientConfig:       &tls.Config{MinVersion: tls.VersionTLS12},
 			TLSHandshakeTimeout:   5 * time.Second,
-			ResponseHeaderTimeout: 10 * time.Second,
+			ResponseHeaderTimeout: c.timeout,
 			MaxIdleConns:          16,
 			IdleConnTimeout:       30 * time.Second,
 			DisableKeepAlives:     false,

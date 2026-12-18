@@ -107,3 +107,25 @@ func (s PluginStore) Delete(ctx context.Context, tx uow.Tx, ws, id identity.ID) 
 	}
 	return nil
 }
+
+func (s PluginStore) ByDestinationKind(ctx context.Context, tx uow.Tx, ws identity.ID, kind string) (plugins.Plugin, error) {
+	q, err := s.DB.q(tx)
+	if err != nil {
+		return plugins.Plugin{}, err
+	}
+	p, err := scanPlugin(q.QueryRow(ctx, `SELECT `+pluginCols+` FROM plugins WHERE workspace_id=$1 AND destination_kind=$2`, ws.String(), kind))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return p, plugins.ErrNotFound
+	}
+	return p, err
+}
+
+func (s PluginStore) DestinationCount(ctx context.Context, tx uow.Tx, ws identity.ID, kind string) (int, error) {
+	q, err := s.DB.q(tx)
+	if err != nil {
+		return 0, err
+	}
+	var n int
+	err = q.QueryRow(ctx, `SELECT count(*) FROM destinations WHERE workspace_id=$1 AND kind=$2`, ws.String(), kind).Scan(&n)
+	return n, err
+}

@@ -28,6 +28,7 @@ type Service struct {
 	Revisions content.RevisionRepository
 	Audit     audit.Recorder
 	Adapters  Registry
+	Dynamic   Dynamic // adapters that plugins provide; optional
 	IDs       *identity.Generator
 	Clock     func() time.Time
 
@@ -98,7 +99,10 @@ func (s *Service) RegisterDestination(ctx context.Context, cmd RegisterDestinati
 	if utf8.RuneCountInString(cmd.ConfigRef) > 500 {
 		return Destination{}, invalid("config_ref", "too long")
 	}
-	ad, ok := s.Adapters[cmd.Kind]
+	ad, ok, err := lookup(ctx, s.Adapters, s.Dynamic, cmd.WorkspaceID, cmd.Kind)
+	if err != nil {
+		return Destination{}, fmt.Errorf("find adapter: %w", err)
+	}
 	if !ok {
 		return Destination{}, ErrUnknownKind
 	}
@@ -136,7 +140,11 @@ func (s *Service) SetDestinationKey(ctx context.Context, ws identity.ID, actor A
 		if err != nil {
 			return err
 		}
-		if v, ok := s.Adapters[d.Kind].(ConfigValidator); ok && ref != "" {
+		ad, found, err := lookup(ctx, s.Adapters, s.Dynamic, ws, d.Kind)
+		if err != nil {
+			return fmt.Errorf("find adapter: %w", err)
+		}
+		if v, ok := ad.(ConfigValidator); found && ok && ref != "" {
 			if err := v.ValidateConfig(ref); err != nil {
 				return invalid("config_ref", err.Error())
 			}

@@ -39,6 +39,7 @@ var (
 	ErrNameChanged    = errors.New("the manifest at this address belongs to a different plugin")
 	ErrKindChanged    = errors.New("a plugin may not change its destination kind; remove it and install it again")
 	ErrBaseURLInvalid = errors.New("plugin address is not valid")
+	ErrInUse          = errors.New("destinations still use this plugin; they cannot be deleted, so disable the plugin instead")
 	ErrNoSecrets      = errors.New("plugins cannot be installed until HCI_SECRETS_KEY is set: the signing secret has nowhere to be kept")
 )
 
@@ -75,6 +76,10 @@ type Store interface {
 	List(ctx context.Context, ws identity.ID) ([]Plugin, error)
 	Update(ctx context.Context, tx uow.Tx, p Plugin) error
 	Delete(ctx context.Context, tx uow.Tx, ws, id identity.ID) error
+	// ByDestinationKind finds the plugin that provides a destination kind.
+	ByDestinationKind(ctx context.Context, tx uow.Tx, ws identity.ID, kind string) (Plugin, error)
+	// DestinationCount says how many destinations of kind the workspace has.
+	DestinationCount(ctx context.Context, tx uow.Tx, ws identity.ID, kind string) (int, error)
 }
 
 // Actor is who asked. Plugins are managed by people, never by agents or services.
@@ -323,6 +328,15 @@ func (s *Service) Remove(ctx context.Context, ws identity.ID, a Actor, id identi
 			return err
 		}
 		ref = p.SecretRef
+		if p.DestinationKind != "" {
+			n, err := s.Store.DestinationCount(ctx, tx, ws, p.DestinationKind)
+			if err != nil {
+				return err
+			}
+			if n > 0 {
+				return ErrInUse
+			}
+		}
 		if err := s.Store.Delete(ctx, tx, ws, id); err != nil {
 			return err
 		}

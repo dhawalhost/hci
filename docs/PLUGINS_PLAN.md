@@ -1,6 +1,6 @@
 # Plugin system plan
 
-Status: approved 2026-12-18. Slices 1 and 2 built; slices 3 to 5 not started.
+Status: approved 2026-12-18. Slices 1 to 3 built; slices 4 and 5 not started.
 
 ## Goal
 
@@ -103,6 +103,36 @@ Each carries only the fields listed in `internal/plugins/events.go`.
 Signing secret: 32 random bytes, hex, made at install and shown once. It lives in the encrypted secret store as
 `PLUGIN_<id>`. Rotating replaces it at once; there is no grace period in which both work, so give the plugin the new
 value before relying on the next delivery.
+
+## Destination protocol (slice 3)
+
+HCI calls `POST {base_url}/hci/destination/{method}` with a JSON body, signed like an event (`X-Webhook-Signature`,
+`X-Webhook-Timestamp`). Writes also carry `Idempotency-Key`, the operation reference. The body types are `Wire*` in
+`internal/plugins/adapter.go`; `internal/plugins/pluginstub` is a working reference.
+
+| Method | Body | Answer |
+|---|---|---|
+| `capabilities` | `{}` | `update`, `delete`, `idempotency_reference`, `optimistic_concurrency`, `draft`, `canonical_url`, `unsupported_blocks` |
+| `fingerprint` | publish request | `{"content_hash"}`: what `get` will report once this request is delivered |
+| `create`, `update` | publish request, with the article's canonical document | remote (`remote_id`, `url`, `version_token`, `content_hash`, ...) |
+| `delete` | `remote_id`, `operation_ref` | 2xx |
+| `get`, `get_draft` | `remote_id` | remote; 404 when it does not exist (a draft is hidden from `get`) |
+| `find` | `reference` | `{"found": bool, "remote": ...}`: what an earlier attempt with that operation reference wrote |
+
+Errors: a plugin may answer `{"error":{"class","code","message","retry_after_seconds"}}` naming one of `retryable`,
+`rate_limited`, `ambiguous`, `terminal`, `auth`, `unsupported`, `not_found`, `remote_changed`. Without a class the status
+decides: 401/403 auth, 404 not found, 409/412 remote changed, 429 rate limited, 501 unsupported, 5xx ambiguous, any
+other 4xx terminal. A failure to connect is retryable (nothing was sent); a timeout or cut connection is ambiguous, so
+the worker reconciles with `find` before sending again. An open circuit is retryable and makes no call.
+
+What a plugin must keep: `fingerprint` and `get` agree after a delivery; the same `operation_ref` never makes two
+articles; `update` with a stale `expected_version_token` answers `remote_changed`. `conformance.Run` checks these
+against any adapter; slice 5 exposes it as `hci plugin test`.
+
+The destination kind in the manifest is the destination's kind in HCI (lowercase letters, digits, underscores), so a
+plugin that provides `stub_pages` is what registering a destination of kind `stub_pages` reaches. Built-in kinds are
+looked up first and reserved. The destination's `account_id` is passed to the plugin; credentials for the remote service
+stay inside the plugin, so HCI stores no key for a plugin destination.
 
 ## Safety rules
 

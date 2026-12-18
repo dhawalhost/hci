@@ -359,3 +359,17 @@ Items marked **[review]** need an owner ruling; they are not blocking.
 106. **`subscriber.confirmed` is not offered yet.** Confirmation happens in the public blog, which has no way to queue a
      delivery. It returns when the blog can do so without gaining more database rights.
 107. **HCI now depends on gokit** (`circuitbreaker` only), which sets `go 1.26.11` and the build image to match.
+
+108. **Destination plugins are called with `POST {base_url}/hci/destination/{method}`**, signed like events, with the
+     operation reference as `Idempotency-Key` on writes. The article's canonical document is sent, because a
+     destination cannot publish what it has not seen. The credentials for the remote service stay inside the plugin;
+     HCI stores no key for a plugin destination and refuses one.
+109. **Plugin failures are classified by what may have happened.** A plugin may name the class; otherwise the status
+     decides. A failure before connecting is retryable; a 5xx, timeout or cut connection is ambiguous, so the worker
+     reconciles with `find` before sending again; a blocked address is terminal. A gokit circuit breaker per plugin
+     stops calls to one that keeps failing, and an answer such as 404 does not count against it.
+110. **Built-in destination kinds are looked up first** and reserved in manifests (`owned_blog`, `ownedblog`, `devto`);
+     a plugin can never replace one. A test ties the reserved list to the kind constants.
+111. **A plugin that has destinations cannot be removed**, because destinations are never deleted; it can be disabled,
+     and publishing to its destinations then fails with `adapter_missing` until it is enabled again. A destination
+     kind is lowercase letters, digits and underscores, as in publishing; the manifest rule was changed to match.

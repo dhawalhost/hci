@@ -10,6 +10,7 @@ import (
 	"github.com/dhawalhost/hci/internal/identity"
 	"github.com/dhawalhost/hci/internal/persistence/postgres"
 	"github.com/dhawalhost/hci/internal/platform/wake"
+	"github.com/dhawalhost/hci/internal/plugins"
 	"github.com/dhawalhost/hci/internal/publishing"
 	"github.com/dhawalhost/hci/internal/secrets"
 )
@@ -52,4 +53,17 @@ func NewPublishingWorker(db *postgres.DB, ids *identity.Generator, clock func() 
 		UoW: db, Store: postgres.PublishingStore{DB: db}, Assets: postgres.AssetRepo{DB: db}, Revisions: postgres.RevisionRepo{DB: db},
 		Audit: postgres.AuditRepo{}, Adapters: adapters, IDs: ids, Clock: clock, Owner: owner,
 	}
+}
+
+// NewPluginDirectory finds the destinations that plugins provide. Plugins are
+// called over HTTPS only, and never at a private address, within thirty seconds.
+func NewPluginDirectory(db *postgres.DB, sec secrets.Resolver, clock func() time.Time) *plugins.Directory {
+	return &plugins.Directory{Store: postgres.PluginStore{DB: db}, Secrets: sec, Clock: clock,
+		HTTP: plugins.NewClient(plugins.WithTimeout(30 * time.Second))}
+}
+
+// WithPlugins lets a publishing service register and use plugin destinations.
+func WithPlugins(s *publishing.Service, d publishing.Dynamic) *publishing.Service {
+	s.Dynamic = d
+	return s
 }

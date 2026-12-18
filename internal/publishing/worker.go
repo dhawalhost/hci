@@ -29,6 +29,7 @@ type Worker struct {
 	Revisions content.RevisionRepository
 	Audit     audit.Recorder
 	Adapters  Registry
+	Dynamic   Dynamic // adapters that plugins provide; optional
 	IDs       *identity.Generator
 	Clock     func() time.Time
 	Log       *slog.Logger
@@ -195,7 +196,10 @@ func (w *Worker) process(ctx context.Context, c Claimed) error {
 	if err != nil {
 		return err
 	}
-	ad, ok := w.Adapters[dest.Kind]
+	ad, ok, lerr := lookup(ctx, w.Adapters, w.Dynamic, c.WorkspaceID, dest.Kind)
+	if lerr != nil {
+		return lerr // the operation keeps its lease and is found again
+	}
 	var res result
 	switch {
 	case !ok:

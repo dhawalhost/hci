@@ -59,6 +59,7 @@ func run() error {
 	w := app.NewPublishingWorker(db, ids, time.Now, app.WithDevTo(app.NewAdapters(db, ids, time.Now, cfg.BlogBaseURL), cfg.DevToBaseURL, sec),
 		fmt.Sprintf("%s-%d", host, os.Getpid()))
 	w.Log = log
+	w.Dynamic = app.NewPluginDirectory(db, sec, time.Now)
 	// A request can end the sleep early, so the worker may poll rarely and a
 	// serverless database can suspend between polls.
 	workWake, mailWake, hookWake := wake.New(), wake.New(), wake.New()

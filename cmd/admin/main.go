@@ -65,8 +65,9 @@ func run() error {
 	handler, err := admin.NewHandler(cctx, admin.Config{BaseURL: cfg.BaseURL, Issuer: cfg.Issuer, ClientID: cfg.ClientID,
 		ClientSecret: cfg.ClientSecret, AllowedEmails: cfg.AllowedEmails, SessionKey: cfg.SessionKey, WorkspaceID: cfg.WorkspaceID},
 		admin.Services{Content: app.NewContentService(db, ids, time.Now),
-			Publishing: app.NewPublishingService(db, ids, time.Now, app.WithDevTo(app.NewAdapters(db, ids, time.Now, ""), "https://dev.to", sec)),
-			Keys:       sec.Stored, DevTo: devtoAPI, Data: admin.Queries{Pool: db.Pool}, BlogURL: os.Getenv("HCI_BLOG_BASE_URL"), BlogTitle: os.Getenv("HCI_BLOG_TITLE"), Newsletter: subscriberList(db.Pool),
+			Publishing: app.WithPlugins(app.NewPublishingService(db, ids, time.Now, app.WithDevTo(app.NewAdapters(db, ids, time.Now, ""), "https://dev.to", sec)),
+				app.NewPluginDirectory(db, sec, time.Now)),
+			Keys: sec.Stored, DevTo: devtoAPI, Data: admin.Queries{Pool: db.Pool}, BlogURL: os.Getenv("HCI_BLOG_BASE_URL"), BlogTitle: os.Getenv("HCI_BLOG_TITLE"), Newsletter: subscriberList(db.Pool),
 			Posts: admin.PostList{Pool: db.Pool}, Media: &media.Store{Pool: db.Pool, WorkspaceID: cfg.WorkspaceID.String()}, Ping: ping}, log, time.Now)
 	if err != nil {
 		return err

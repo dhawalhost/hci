@@ -133,6 +133,25 @@ func classify(err error) *AdapterError {
 // Registry resolves adapters by destination kind.
 type Registry map[string]Adapter
 
+// Dynamic finds adapters that are not built in, such as those a plugin
+// provides. It is asked only when the Registry has no adapter for the kind, so a
+// plugin can never replace a built-in destination. found is false when nothing
+// provides the kind in that workspace; err is for lookups that failed.
+type Dynamic interface {
+	Adapter(ctx context.Context, ws identity.ID, kind string) (ad Adapter, found bool, err error)
+}
+
+// lookup finds the adapter for a workspace's destination kind.
+func lookup(ctx context.Context, reg Registry, dyn Dynamic, ws identity.ID, kind string) (Adapter, bool, error) {
+	if ad, ok := reg[kind]; ok {
+		return ad, true, nil
+	}
+	if dyn == nil {
+		return nil, false, nil
+	}
+	return dyn.Adapter(ctx, ws, kind)
+}
+
 // ConfigValidator is implemented by adapters that need a valid config_ref at
 // destination registration.
 type ConfigValidator interface {

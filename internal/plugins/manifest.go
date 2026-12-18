@@ -36,11 +36,14 @@ var knownEvents = []string{
 }
 
 // reservedKinds are destinations built into HCI; a plugin may not shadow them.
-var reservedKinds = []string{"ownedblog", "devto"}
+// internal/app tests that every built-in kind constant is listed.
+var reservedKinds = []string{"owned_blog", "ownedblog", "devto"}
 
 var (
-	nameRe    = regexp.MustCompile(`^[a-z][a-z0-9-]{1,30}[a-z0-9]$`)
-	kindRe    = regexp.MustCompile(`^[a-z][a-z0-9-]{1,30}[a-z0-9]$`)
+	nameRe = regexp.MustCompile(`^[a-z][a-z0-9-]{1,30}[a-z0-9]$`)
+	// A destination kind is stored as publishing.Destination.Kind, which allows
+	// underscores and no dashes.
+	kindRe    = regexp.MustCompile(`^[a-z][a-z0-9_]{2,31}$`)
 	fieldRe   = regexp.MustCompile(`^[a-z][a-z0-9_]{0,31}$`)
 	versionRe = regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.-]+)?$`)
 )
@@ -146,7 +149,7 @@ func (m Manifest) Validate() error {
 
 func (d Destination) validate() error {
 	if !kindRe.MatchString(d.Kind) {
-		return bad("destination kind must be 3 to 32 lowercase letters, digits or dashes")
+		return bad("destination kind must be 3 to 32 lowercase letters, digits or underscores")
 	}
 	if slices.Contains(reservedKinds, d.Kind) {
 		return bad("destination kind %q is built into HCI", d.Kind)
