@@ -1,6 +1,6 @@
 # Plugin system plan
 
-Status: approved 2026-12-18. Slices 1 to 4 built; slice 5 not started.
+Status: approved 2026-12-18. All five slices built. Author guide: [PLUGINS.md](PLUGINS.md).
 
 ## Goal
 
@@ -127,7 +127,7 @@ the worker reconciles with `find` before sending again. An open circuit is retry
 
 What a plugin must keep: `fingerprint` and `get` agree after a delivery; the same `operation_ref` never makes two
 articles; `update` with a stale `expected_version_token` answers `remote_changed`. `conformance.Run` checks these
-against any adapter; slice 5 exposes it as `hci plugin test`.
+against any adapter; `hci plugin test` runs it, plus the host-side checks in `conformance.CheckPlugin`.
 
 The destination kind in the manifest is the destination's kind in HCI (lowercase letters, digits, underscores), so a
 plugin that provides `stub_pages` is what registering a destination of kind `stub_pages` reaches. Built-in kinds are

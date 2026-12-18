@@ -381,4 +381,13 @@ Items marked **[review]** need an owner ruling; they are not blocking.
      waiting, as in the service.
 114. **Plugins are installed only from the editor, by the signed-in owner**, never through the API or MCP, so an
      assistant cannot add a plugin that receives events or article text.
+115. **`hci plugin test` needs no database and takes the signing secret from `HCI_PLUGIN_SECRET` only.** A flag would end
+     up in shell history and process lists. It checks the manifest, that forged, unsigned and replayed requests are
+     refused, that every declared event is accepted (twice, since delivery is at least once), and runs the destination
+     adapter checks through the same code the worker uses.
+116. **The manifest has a published JSON Schema, and a test compares it with the code's lists and patterns.** The two
+     cannot drift without a failing test. The schema is not used to validate at runtime; `ParseManifest` is.
+117. **The samples are tested like any plugin.** The Go sample runs the checks in its own test; the Node sample is
+     started by a Go test when `node` is installed. Documentation that shows code failing the checks would be worse than
+     none.
 

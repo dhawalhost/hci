@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/dhawalhost/hci/docs/hci-plugin.schema.json",
+  "title": "HCI plugin manifest",
+  "description": "Served by a plugin at /.well-known/hci-plugin.json. HCI refuses anything this schema refuses, and any field it does not list.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "name", "version", "provides"],
+  "properties": {
+    "schema": { "const": 1 },
+    "name": { "type": "string", "pattern": "^[a-z][a-z0-9-]{1,30}[a-z0-9]$" },
+    "version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+([-+][0-9A-Za-z.-]+)?$" },
+    "description": { "type": "string", "maxLength": 280 },
+    "provides": {
+      "type": "array", "minItems": 1, "uniqueItems": true,
+      "items": { "enum": ["destination", "events"] }
+    },
+    "events": {
+      "type": "array", "uniqueItems": true,
+      "items": { "enum": ["publication.failed", "publication.published", "publication.requested", "revision.created"] }
+    },
+    "scopes": {
+      "type": "array", "uniqueItems": true,
+      "items": { "enum": ["draft", "read", "request_publish"] }
+    },
+    "destination": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind"],
+      "properties": {
+        "kind": { "type": "string", "pattern": "^[a-z][a-z0-9_]{2,31}$", "not": { "enum": ["devto", "owned_blog", "ownedblog"] } },
+        "config_fields": {
+          "type": "array", "maxItems": 16,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "label"],
+            "properties": {
+              "name": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,31}$" },
+              "label": { "type": "string", "minLength": 1, "maxLength": 80 }
+            }
+          }
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "provides": { "contains": { "const": "events" } } } },
+      "then": { "required": ["events"], "properties": { "events": { "minItems": 1 } } },
+      "else": { "not": { "required": ["events"] } }
+    },
+    {
+      "if": { "properties": { "provides": { "contains": { "const": "destination" } } } },
+      "then": { "required": ["destination"] },
+      "else": { "not": { "required": ["destination"] } }
+    }
+  ]
+}

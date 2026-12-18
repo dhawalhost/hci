@@ -16,9 +16,13 @@ import (
 )
 
 const usage = `usage: hci push [flags] <folder or file>...
+       hci plugin test [flags] <plugin address>
 
-Sends the committed Markdown files to HCI. HCI_API_URL (default
-http://127.0.0.1:8081) says where, HCI_TOKEN who you are.`
+push sends the committed Markdown files to HCI. HCI_API_URL (default
+http://127.0.0.1:8081) says where, HCI_TOKEN who you are.
+
+plugin test checks a plugin you are building the way HCI would use it.
+HCI_PLUGIN_SECRET is the signing secret HCI showed when you installed it.`
 
 type list []string
 
@@ -26,6 +30,9 @@ func (l *list) String() string     { return strings.Join(*l, ",") }
 func (l *list) Set(v string) error { *l = append(*l, v); return nil }
 
 func main() {
+	if len(os.Args) >= 2 && os.Args[1] == "plugin" {
+		os.Exit(pluginCommand(os.Args[2:]))
+	}
 	if len(os.Args) < 2 || os.Args[1] != "push" {
 		fmt.Fprintln(os.Stderr, usage)
 		os.Exit(2)

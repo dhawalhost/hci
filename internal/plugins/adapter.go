@@ -150,6 +150,19 @@ func (d *Directory) Adapter(ctx context.Context, ws identity.ID, kind string) (p
 	return &remote{d: d, p: p}, true, nil
 }
 
+// StaticSecret resolves every reference to one secret. It is for tools that
+// talk to a single plugin by hand, such as `hci plugin test`.
+type StaticSecret string
+
+// Resolve returns the secret.
+func (s StaticSecret) Resolve(identity.ID, string) (string, error) { return string(s), nil }
+
+// NewAdapter makes the adapter for one plugin without a database. The service
+// finds plugins through Directory instead.
+func NewAdapter(p Plugin, secrets SecretResolver, hc *Client, clock func() time.Time) publishing.Adapter {
+	return &remote{d: &Directory{Secrets: secrets, HTTP: hc, Clock: clock}, p: p}
+}
+
 func (d *Directory) breaker(p Plugin) *circuitbreaker.CircuitBreaker {
 	d.mu.Lock()
 	defer d.mu.Unlock()
