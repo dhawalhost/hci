@@ -373,3 +373,12 @@ Items marked **[review]** need an owner ruling; they are not blocking.
 111. **A plugin that has destinations cannot be removed**, because destinations are never deleted; it can be disabled,
      and publishing to its destinations then fails with `adapter_missing` until it is enabled again. A destination
      kind is lowercase letters, digits and underscores, as in publishing; the manifest rule was changed to match.
+112. **The Plugins page answers install and new-secret requests directly instead of redirecting.** The signing secret
+     is shown once and must not travel in a URL or session; the cost is that reloading that page re-posts, which is
+     refused as a duplicate install and is harmless.
+113. **Approving from the page approves exactly what the manifest asks for.** The owner sees every requested scope in
+     words first; there is no partial approval from the page. A refresh that asks for more puts the plugin back to
+     waiting, as in the service.
+114. **Plugins are installed only from the editor, by the signed-in owner**, never through the API or MCP, so an
+     assistant cannot add a plugin that receives events or article text.
+

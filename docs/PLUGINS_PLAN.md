@@ -1,6 +1,6 @@
 # Plugin system plan
 
-Status: approved 2026-12-18. Slices 1 to 3 built; slices 4 and 5 not started.
+Status: approved 2026-12-18. Slices 1 to 4 built; slice 5 not started.
 
 ## Goal
 
@@ -133,6 +133,19 @@ The destination kind in the manifest is the destination's kind in HCI (lowercase
 plugin that provides `stub_pages` is what registering a destination of kind `stub_pages` reaches. Built-in kinds are
 looked up first and reserved. The destination's `account_id` is passed to the plugin; credentials for the remote service
 stay inside the plugin, so HCI stores no key for a plugin destination.
+
+## The Plugins page (slice 4)
+
+More, then Plugins (shown only where the server can keep secrets). The owner pastes a plugin's https address; HCI reads
+`/.well-known/hci-plugin.json` and shows what the plugin asks for in plain words. Nothing is on until the owner
+approves. Then: turn on or off, add the destination a plugin provides (the account or site name goes to the plugin),
+see how many events were delivered, are waiting or failed, read the manifest again (a change that asks for more
+approval puts the plugin back to waiting), make a new signing secret, remove.
+
+The signing secret is shown once, in the page that answers the install (or the new-secret) request. It is not in a
+redirect, a URL or a log, and cannot be shown again. Because that page answers a POST, reloading it would install
+again and be refused as a duplicate; the page links back to the list instead. Removal needs a ticked box and is refused
+while destinations of the plugin exist.
 
 ## Safety rules
 

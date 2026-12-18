@@ -1,0 +1,46 @@
+{{define "body"}}{{$p := .}}{{with .Plugin}}<div class="wrap page narrow">
+<p class="lede"><a href="/plugins">All plugins</a></p>
+<h1 class="heading">{{.Plugin.Name}} <span class="account">{{.Plugin.Version}}</span></h1>
+<p><span class="state s-{{.Plugin.Status}}">{{.Plugin.State}}</span> <span class="account">{{.Address}}</span></p>
+{{with .Plugin.Description}}<p>{{.}}</p>{{end}}
+{{with .Secret}}<section class="panel" id="secret">
+  <h2>Signing secret</h2>
+  <p>The plugin uses this to check that a request came from HCI. Copy it into the plugin now. It cannot be shown again.</p>
+  <p><code class="secret" data-secret>{{.}}</code></p>
+</section>{{end}}
+<section class="panel">
+  <h2>What it asks for</h2>
+  <ul>{{range .Asks}}<li>{{.}}</li>{{else}}<li>No access to your posts.</li>{{end}}</ul>
+  {{range .Plugin.Gives}}<p>{{.}}</p>{{end}}
+  {{if .Pending}}<form method="post" action="/plugins/{{.Plugin.ID}}/approve"><input type="hidden" name="csrf" value="{{$p.CSRF}}"><button class="pill">Approve and turn on</button></form>{{end}}
+</section>
+{{if not .Pending}}<section class="panel">
+  <h2>State</h2>
+  <form method="post" action="/plugins/{{.Plugin.ID}}/{{if eq .Plugin.Status "enabled"}}off{{else}}on{{end}}"><input type="hidden" name="csrf" value="{{$p.CSRF}}"><button class="pill">{{if eq .Plugin.Status "enabled"}}Turn off{{else}}Turn on{{end}}</button></form>
+</section>{{end}}
+{{if .Kind}}<section class="panel">
+  <h2>Destinations</h2>
+  <p>This plugin publishes to <code>{{.Kind}}</code>.</p>
+  <ul class="cards">{{range .Destination}}<li><p>{{.}}</p></li>{{else}}<li><p>None added yet.</p></li>{{end}}</ul>
+  {{if .CanAdd}}<form method="post" action="/plugins/{{.Plugin.ID}}/destination"><input type="hidden" name="csrf" value="{{$p.CSRF}}">
+    <label class="field">Account or site <input name="account" required autocomplete="off" maxlength="200"></label>
+    <button class="pill">Add destination</button></form>{{end}}
+</section>{{end}}
+{{if .Events}}<section class="panel">
+  <h2>Events sent</h2>
+  <p>{{.Report.Delivered}} delivered, {{.Report.Pending}} waiting, {{.Report.Failed}} failed{{if .Report.Cancelled}}, {{.Report.Cancelled}} dropped{{end}}.</p>
+  {{if .Report.Recent}}<ul class="cards">{{range .Report.Recent}}<li><p>{{words .Event}} <span class="state s-{{.Status}}">{{.Status}}</span> <span class="when">{{date .Created}}</span></p>
+    {{if .Error}}<p class="problem">{{.Error}}</p>{{end}}</li>{{end}}</ul>{{end}}
+</section>{{end}}
+{{if not .Pending}}<section class="panel">
+  <h2>Maintenance</h2>
+  <form method="post" action="/plugins/{{.Plugin.ID}}/refresh"><input type="hidden" name="csrf" value="{{$p.CSRF}}"><button class="pill">Read the manifest again</button></form>
+  <form method="post" action="/plugins/{{.Plugin.ID}}/secret"><input type="hidden" name="csrf" value="{{$p.CSRF}}"><button class="pill">New signing secret</button></form>
+</section>{{end}}
+<section class="panel">
+  <h2>Remove</h2>
+  <form method="post" action="/plugins/{{.Plugin.ID}}/remove"><input type="hidden" name="csrf" value="{{$p.CSRF}}">
+    <label class="check"><input type="checkbox" name="sure" value="yes"> Remove this plugin and its signing secret</label>
+    <button class="pill danger">Remove</button></form>
+</section>
+</div>{{end}}{{end}}

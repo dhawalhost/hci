@@ -24,6 +24,7 @@
         <a href="/activity">Activity</a>
         <a href="/sources">Sources</a>
         <a href="/connections">Connections</a>
+        {{if .HasPlugins}}<a href="/plugins" {{if eq .Section "plugins"}}aria-current="page"{{end}}>Plugins</a>{{end}}
         {{with .BlogURL}}<a href="{{.}}" target="_blank" rel="noreferrer">View blog</a>{{end}}
         <form method="post" action="/logout"><input type="hidden" name="csrf" value="{{.CSRF}}"><span class="who">{{.Email}}</span><button class="pill">Sign out</button></form>
       </div>

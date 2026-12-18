@@ -348,6 +348,11 @@ func (s *Service) Remove(ctx context.Context, ws identity.ID, a Actor, id identi
 	return err
 }
 
+// Get returns one plugin of the workspace.
+func (s *Service) Get(ctx context.Context, ws, id identity.ID) (Plugin, error) {
+	return s.Store.Get(ctx, nil, ws, id)
+}
+
 // List returns the workspace's plugins.
 func (s *Service) List(ctx context.Context, ws identity.ID) ([]Plugin, error) {
 	return s.Store.List(ctx, ws)

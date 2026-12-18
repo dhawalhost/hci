@@ -23,6 +23,7 @@ import (
 	"github.com/dhawalhost/hci/internal/identity"
 	"github.com/dhawalhost/hci/internal/media"
 	"github.com/dhawalhost/hci/internal/newsletter"
+	"github.com/dhawalhost/hci/internal/plugins"
 	"github.com/dhawalhost/hci/internal/publishing"
 	"github.com/dhawalhost/hci/internal/secrets"
 )
@@ -85,6 +86,8 @@ type Services struct {
 	BlogTitle string // shown as the editor's name
 
 	Newsletter *newsletter.List // nil: email sign-up is off
+
+	Plugins *plugins.Service // nil: the Plugins page is off
 }
 
 // KeyChecker asks a destination whose key this is.
@@ -141,7 +144,7 @@ func NewHandler(ctx context.Context, c Config, svc Services, log *slog.Logger, c
 			}
 			return string(st)
 		}, "date": func(t time.Time) string { return t.UTC().Format("2 Jan 2006 15:04") + " UTC" }}
-	for _, name := range []string{"signin", "home", "editor", "message", "connections", "activity", "conflicts", "conflict", "sources", "source", "approvals", "approval", "subscribers"} {
+	for _, name := range []string{"signin", "home", "editor", "message", "connections", "activity", "conflicts", "conflict", "sources", "source", "approvals", "approval", "subscribers", "plugins", "plugin"} {
 		t, err := template.New("layout.html").Funcs(funcs).ParseFS(files, "templates/layout.html", "templates/"+name+".html")
 		if err != nil {
 			return nil, err
@@ -206,6 +209,9 @@ func NewHandler(ctx context.Context, c Config, svc Services, log *slog.Logger, c
 	mux.HandleFunc("GET /connections", s.signedIn(s.connections))
 	mux.HandleFunc("POST /connections/devto", s.signedIn(s.connectDevto))
 	mux.HandleFunc("POST /connections/{id}/forget", s.signedIn(s.forgetKey))
+	if svc.Plugins != nil {
+		s.pluginRoutes(mux)
+	}
 	mux.HandleFunc("GET /activity", s.signedIn(s.activity))
 	mux.HandleFunc("POST /activity/{id}", s.signedIn(s.act))
 	mux.HandleFunc("GET /conflicts", s.signedIn(s.conflicts))
@@ -349,6 +355,10 @@ type page struct {
 	Approval    *approvalPage
 	Subscribers *subscribersPage
 	Home        *homePage
+	Plugins     *pluginsPage
+	Plugin      *pluginPage
+
+	HasPlugins bool // the menu shows Plugins
 
 	Waiting, Asking, Clashing int // menu marks
 	BlogURL, Blog             string
@@ -367,6 +377,7 @@ func (s *server) render(w http.ResponseWriter, status int, name string, p page) 
 			p.Blog = "Editor"
 		}
 		s.badges(&p)
+		p.HasPlugins = s.svc.Plugins != nil
 	}
 	var b strings.Builder
 	if err := s.tmpl[name].Execute(&b, p); err != nil {

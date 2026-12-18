@@ -33,7 +33,11 @@ import (
 	"github.com/dhawalhost/hci/internal/content"
 	"github.com/dhawalhost/hci/internal/identity"
 	"github.com/dhawalhost/hci/internal/media"
+	"github.com/dhawalhost/hci/internal/persistence/postgres"
+	"github.com/dhawalhost/hci/internal/plugins"
+	"github.com/dhawalhost/hci/internal/plugins/pluginstub"
 	"github.com/dhawalhost/hci/internal/publishing"
+	"github.com/dhawalhost/hci/internal/secrets"
 	"github.com/dhawalhost/hci/internal/testutil/pgtest"
 )
 
@@ -60,12 +64,23 @@ func TestE2EServer(t *testing.T) {
 	published.Store(time.Date(2026, 1, 5, 9, 0, 0, 0, time.UTC).Unix())
 	adapters := app.NewAdapters(db.Runtime, ids, func() time.Time { return time.Unix(published.Load(), 0).UTC() }, blogURL)
 	pubs := app.NewPublishingService(db.Runtime, ids, time.Now, adapters)
+	// A plugin the owner installs through the Plugins page, kept in memory.
+	keys, err := secrets.NewStore(db.Runtime.Pool, strings.Repeat("e", 32))
+	if err != nil {
+		t.Fatal(err)
+	}
+	plugged := plugins.NewClient(plugins.WithAllowPrivate(), plugins.WithAllowHTTP())
+	directory := &plugins.Directory{Store: postgres.PluginStore{DB: db.Runtime}, Secrets: secrets.Combined{Stored: keys}, HTTP: plugged, Clock: time.Now}
+	pubs.Dynamic = directory
+	pluginSvc := &plugins.Service{UoW: db.Runtime, Store: postgres.PluginStore{DB: db.Runtime}, Audit: postgres.AuditRepo{}, Secrets: keys,
+		HTTP: plugged, IDs: ids, Clock: time.Now}
 	dest, err := pubs.RegisterDestination(ctx, publishing.RegisterDestinationCommand{WorkspaceID: wsID,
 		Actor: publishing.Actor{Type: "system", ID: "e2e"}, Kind: "owned_blog", AccountID: "main"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	worker := app.NewPublishingWorker(db.Runtime, ids, time.Now, adapters, "e2e")
+	worker.Dynamic = directory
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
@@ -88,11 +103,23 @@ func TestE2EServer(t *testing.T) {
 		AllowedEmails: []string{"owner@example.com"}, SessionKey: strings.Repeat("k", 32), WorkspaceID: wsID},
 		admin.Services{Content: app.NewContentService(db.Runtime, ids, time.Now), Publishing: pubs,
 			Posts: admin.PostList{Pool: db.Runtime.Pool}, Media: &pictures,
-			Data: admin.Queries{Pool: db.Runtime.Pool}, BlogURL: blogURL, BlogTitle: "Dhawal Host", Newsletter: &newsletter.List{Pool: db.Runtime.Pool}}, quiet, time.Now)
+			Data: admin.Queries{Pool: db.Runtime.Pool}, BlogURL: blogURL, BlogTitle: "Dhawal Host", Newsletter: &newsletter.List{Pool: db.Runtime.Pool}, Plugins: pluginSvc}, quiet, time.Now)
 	if err != nil {
 		t.Fatal(err)
 	}
 	serve(adminAddr, editor)
+	if addr := os.Getenv("HCI_E2E_PLUGIN_ADDR"); addr != "" {
+		// The signing secret is shown once on the page; the test hands it to the stub here.
+		stub := pluginstub.New("", time.Now)
+		mux := http.NewServeMux()
+		mux.HandleFunc("POST /_secret", func(w http.ResponseWriter, r *http.Request) {
+			b, _ := io.ReadAll(io.LimitReader(r.Body, 256))
+			stub.SetSecret(strings.TrimSpace(string(b)))
+			w.WriteHeader(http.StatusNoContent)
+		})
+		mux.Handle("/", stub)
+		serve(addr, mux)
+	}
 
 	// Posts are written and published the way the owner does it.
 	jar, _ := cookiejar.New(nil)

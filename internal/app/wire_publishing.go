@@ -67,3 +67,14 @@ func WithPlugins(s *publishing.Service, d publishing.Dynamic) *publishing.Servic
 	s.Dynamic = d
 	return s
 }
+
+// NewPluginService manages installed plugins. It reaches plugins over public
+// HTTPS only. Without a secrets store, plugins cannot be installed.
+func NewPluginService(db *postgres.DB, ids *identity.Generator, store *secrets.Store, clock func() time.Time) *plugins.Service {
+	svc := &plugins.Service{UoW: db, Store: postgres.PluginStore{DB: db}, Audit: postgres.AuditRepo{}, IDs: ids, Clock: clock,
+		HTTP: plugins.NewClient(plugins.WithTimeout(10 * time.Second))}
+	if store != nil {
+		svc.Secrets = store
+	}
+	return svc
+}

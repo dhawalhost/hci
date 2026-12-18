@@ -18,7 +18,7 @@ module.exports = defineConfig({
   // The real editor, worker and blog over a throwaway database (see internal/admin/e2e_test.go).
   webServer: {
     command: 'cd .. && go test -c -o bin/e2e.test ./internal/admin && cd internal/admin && exec ../../bin/e2e.test -test.run "^TestE2EServer$" -test.timeout 30m',
-    env: { HCI_E2E_BLOG_ADDR: '127.0.0.1:8193', HCI_E2E_ADMIN_ADDR: '127.0.0.1:8192', HCI_E2E_MAIL_ADDR: '127.0.0.1:8191' },
+    env: { HCI_E2E_BLOG_ADDR: '127.0.0.1:8193', HCI_E2E_ADMIN_ADDR: '127.0.0.1:8192', HCI_E2E_MAIL_ADDR: '127.0.0.1:8191', HCI_E2E_PLUGIN_ADDR: '127.0.0.1:8190' },
     url: blog,
     reuseExistingServer: false,
     timeout: 240000,

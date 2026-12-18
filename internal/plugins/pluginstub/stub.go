@@ -33,6 +33,9 @@ type page struct {
 type Stub struct {
 	Clock     func() time.Time
 	Tolerance time.Duration
+	// Manifest is served at the well-known path; it defaults to the Manifest
+	// constant. Set it before the stub starts serving.
+	Manifest string
 
 	mu     sync.Mutex
 	secret []byte
@@ -125,7 +128,11 @@ func (s *Stub) verify(r *http.Request, body []byte) bool {
 
 func (s *Stub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Path == plugins.ManifestPath {
-		_, _ = w.Write([]byte(Manifest))
+		m := s.Manifest
+		if m == "" {
+			m = Manifest
+		}
+		_, _ = w.Write([]byte(m))
 		return
 	}
 	body, _ := io.ReadAll(io.LimitReader(r.Body, 4<<20))

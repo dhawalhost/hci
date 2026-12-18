@@ -67,7 +67,7 @@ func run() error {
 		admin.Services{Content: app.NewContentService(db, ids, time.Now),
 			Publishing: app.WithPlugins(app.NewPublishingService(db, ids, time.Now, app.WithDevTo(app.NewAdapters(db, ids, time.Now, ""), "https://dev.to", sec)),
 				app.NewPluginDirectory(db, sec, time.Now)),
-			Keys: sec.Stored, DevTo: devtoAPI, Data: admin.Queries{Pool: db.Pool}, BlogURL: os.Getenv("HCI_BLOG_BASE_URL"), BlogTitle: os.Getenv("HCI_BLOG_TITLE"), Newsletter: subscriberList(db.Pool),
+			Keys: sec.Stored, Plugins: app.NewPluginService(db, ids, sec.Stored, time.Now), DevTo: devtoAPI, Data: admin.Queries{Pool: db.Pool}, BlogURL: os.Getenv("HCI_BLOG_BASE_URL"), BlogTitle: os.Getenv("HCI_BLOG_TITLE"), Newsletter: subscriberList(db.Pool),
 			Posts: admin.PostList{Pool: db.Pool}, Media: &media.Store{Pool: db.Pool, WorkspaceID: cfg.WorkspaceID.String()}, Ping: ping}, log, time.Now)
 	if err != nil {
 		return err

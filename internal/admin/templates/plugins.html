@@ -1,0 +1,17 @@
+{{define "body"}}{{$p := .}}<div class="wrap page narrow">
+<h1 class="heading">Plugins</h1>
+<p class="lede">Programs on other servers that hear about your posts or publish them somewhere new. Each one runs on its own, and you decide what it may do.</p>
+<ul class="cards">{{range .Plugins.Items}}<li>
+  <h2><a href="/plugins/{{.ID}}">{{.Name}}</a> <span class="account">{{.Version}}</span></h2>
+  <p><span class="state s-{{.Status}}">{{.State}}</span>{{with .Description}} {{.}}{{end}}</p>
+  {{range .Gives}}<p class="when">{{.}}</p>{{end}}
+</li>{{else}}<li><p>No plugins yet.</p></li>{{end}}</ul>
+<section class="panel">
+  <h2>Install a plugin</h2>
+  {{if .Plugins.Ready}}<p>Paste the https address of the plugin. HCI reads its manifest from <code>/.well-known/hci-plugin.json</code> and shows you what it asks for. Nothing runs until you approve it.</p>
+  <form method="post" action="/plugins"><input type="hidden" name="csrf" value="{{.CSRF}}">
+    <label class="field">Address <input type="url" name="address" required autocomplete="off" spellcheck="false" placeholder="https://plugin.example.com" value="{{.Text}}"></label>
+    <button class="pill">Read the manifest and install</button>
+  </form>{{else}}<p>To install plugins, set <code>HCI_SECRETS_KEY</code> (32 or more random characters) for the editor and the worker, then restart them.</p>{{end}}
+</section>
+</div>{{end}}

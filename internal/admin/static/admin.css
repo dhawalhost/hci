@@ -193,3 +193,9 @@
   /* The faded edge says there is more of the toolbar to swipe to. */
   .toolbar { top: 3.3rem; padding-right: 2rem; mask-image: linear-gradient(90deg, #000 calc(100% - 2.5rem), transparent); }
 }
+
+/* Plugins */
+.panel form + form { margin-top: .75rem; }
+.secret { display: block; padding: .75rem 1rem; border-radius: 6px; background: var(--panel); overflow-wrap: anywhere; user-select: all; }
+.state.s-enabled::before, .state.s-delivered::before { background: var(--ok); }
+.state.s-failed::before { background: var(--danger); }
