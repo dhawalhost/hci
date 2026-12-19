@@ -80,6 +80,7 @@ type Services struct {
 
 	Keys  *secrets.Store // nil: no HCI_SECRETS_KEY, so keys cannot be entered here
 	DevTo KeyChecker
+	Sites []Site  // publishing sites the owner can connect
 	Data  Queries // workspace-wide lists for the management pages
 
 	BlogURL   string // the public blog, for the "View blog" link
@@ -208,6 +209,7 @@ func NewHandler(ctx context.Context, c Config, svc Services, log *slog.Logger, c
 	mux.HandleFunc("POST /approvals/{id}", s.signedIn(s.decide))
 	mux.HandleFunc("GET /connections", s.signedIn(s.connections))
 	mux.HandleFunc("POST /connections/devto", s.signedIn(s.connectDevto))
+	mux.HandleFunc("POST /connect-site/{kind}", s.signedIn(s.connectSite))
 	mux.HandleFunc("POST /connections/{id}/forget", s.signedIn(s.forgetKey))
 	if svc.Plugins != nil {
 		s.pluginRoutes(mux)

@@ -1,8 +1,25 @@
 # Writing an HCI plugin
 
-Most owners never need to write one: HCI ships a **Chat notice** (Slack or Discord) and a **Webhook** (any address that
-accepts JSON) that run inside HCI. Add them from the editor's Plugins page. Write a plugin only for something they do
-not cover.
+Most owners never need to write one. HCI ships these, and the editor's Plugins page adds them in a minute, with
+a test before anything is saved:
+
+| Plugin | What it does | You need |
+| --- | --- | --- |
+| Search ping | Tells Bing, Yandex and others about a new post (IndexNow) | nothing: HCI makes the key and your blog serves it |
+| Email me | Emails you when a post goes live or fails | your address; the server's mail settings |
+| Cloudflare cache purge | Clears the cache for the post and home page | an API token and zone id |
+| Chat notice | A Slack or Discord message | an incoming webhook address |
+| Telegram notice | A Telegram message | a bot token and chat id |
+| Mastodon / Bluesky announcement | Posts the title and link | an access token / an app password |
+| Webhook | Every event as JSON to any address (Zapier, Make, n8n) | an address |
+
+These run inside HCI and use the same install, delivery, retry and audit path as any plugin. Settings are kept
+encrypted and never shown again. Only the announcement plugins and the notices see a post's title and public link,
+and only because you added them; plugins that run elsewhere still receive ids only.
+
+Places to publish (WordPress, Ghost, Hashnode, DEV.to) are added on the Connections page, not here.
+
+Write a plugin only for something these do not cover.
 
 A plugin is a small web server that you run yourself, in any language. HCI calls it over HTTPS. It can do two things:
 

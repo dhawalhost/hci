@@ -90,8 +90,33 @@ type pluginRow struct {
 
 // bundledCard is a plugin that ships with HCI and is not installed yet.
 type bundledCard struct {
-	Name, Title, Summary, Detail, Field, Placeholder, Help string
-	When                                                   string
+	Name, Title, Summary, Detail string
+	When                         string
+	Suggested                    bool
+	Fields                       []bundledField
+}
+
+// bundledField is one setting to fill in. Secrets are typed into a hidden box.
+type bundledField struct {
+	Name, Label, Placeholder, Help, Input string
+	Optional                              bool
+}
+
+func fieldsOf(b plugins.Builtin) []bundledField {
+	var out []bundledField
+	for _, st := range b.Asked() {
+		in := "text"
+		switch st.Type {
+		case plugins.TypeURL:
+			in = "url"
+		case plugins.TypeEmail:
+			in = "email"
+		case plugins.TypeSecret:
+			in = "password"
+		}
+		out = append(out, bundledField{Name: st.Name, Label: st.Label, Placeholder: st.Placeholder, Help: st.Help, Input: in, Optional: st.Optional})
+	}
+	return out
 }
 
 type pluginsPage struct {
@@ -181,7 +206,7 @@ func (s *server) showPlugins(w http.ResponseWriter, r *http.Request, sess sessio
 	for _, b := range plugins.Builtins() {
 		if !have[b.Name] {
 			pp.Bundled = append(pp.Bundled, bundledCard{Name: b.Name, Title: b.Title, Summary: b.Summary, Detail: b.Detail,
-				Field: b.Field, Placeholder: b.Placeholder, Help: b.Help, When: eventsInWords(b.Events)})
+				Fields: fieldsOf(b), When: eventsInWords(b.Events), Suggested: b.Suggested})
 		}
 	}
 	s.render(w, status, "plugins", page{Title: "Plugins", Section: "plugins", Email: sess.Email, CSRF: sess.CSRF, Message: msg,
@@ -268,7 +293,11 @@ func explainPlugin(err error) (string, bool) {
 	case errors.Is(err, plugins.ErrExists):
 		return "A plugin with that name or destination is already installed.", true
 	case errors.Is(err, plugins.ErrBuiltinRefused):
-		return "The address did not accept the test message, so nothing was added. Check that you copied it whole. " + err.Error() + ".", true
+		return "The test did not go through, so nothing was added. Check what you entered. " + err.Error() + ".", true
+	case errors.Is(err, plugins.ErrSettings):
+		return "Fill in every box. " + err.Error() + ".", true
+	case errors.Is(err, plugins.ErrNoKeys):
+		return "This plugin is not available on this server.", true
 	case errors.Is(err, plugins.ErrNotBundled):
 		return "There is no bundled plugin with that name.", true
 	case errors.Is(err, plugins.ErrBuiltinAction):
@@ -320,7 +349,13 @@ func (s *server) installBundled(w http.ResponseWriter, r *http.Request, sess ses
 		return
 	}
 	name := r.PathValue("name")
-	p, err := s.svc.Plugins.InstallBundled(r.Context(), s.ws, s.pluginActor(sess), name, r.PostForm.Get("target"))
+	values := map[string]string{}
+	if b, ok := plugins.LookupBuiltin(name); ok {
+		for _, st := range b.Asked() {
+			values[st.Name] = r.PostForm.Get(st.Name)
+		}
+	}
+	p, err := s.svc.Plugins.InstallBundled(r.Context(), s.ws, s.pluginActor(sess), name, values)
 	if err != nil {
 		if msg, ok := explainPlugin(err); ok {
 			r.PostForm.Set("bundled", name)

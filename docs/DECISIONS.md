@@ -402,3 +402,20 @@ Items marked **[review]** need an owner ruling; they are not blocking.
      makes the POST itself. Their address is the one setting and often carries a token, so it is kept in the encrypted
      secret store (in the signing secret's place) and never shown again. Adding one sends a test message first and
      stores nothing if it is refused. Messages carry ids and statuses only, as for every plugin (#108 onward).
+120. **Bundled plugins that announce a post may see its title and public link.** Plugins that run elsewhere still
+     receive ids only (#108 onward). A bundled plugin runs inside HCI, is added by the owner with their own
+     credentials, and an announcement is public by nature, so it is handed the title and address, and nothing else.
+     Only a post that went live on the owner's own blog is announced or pinged, so a copy on DEV.to is not announced
+     twice.
+121. **A bundled plugin's settings are stored as one encrypted JSON value, in the place of a signing secret.** Tokens
+     are never in the plugins table, a network error is scrubbed of the address before it is stored or shown, and
+     adding a plugin runs its test first and stores nothing if the test fails.
+122. **Search ping's key is published through a small public table, `site_keys`.** IndexNow needs the site to serve a
+     key. The blog's database role may read that table and nothing else new; the editor's role writes it. The blog
+     serves it under `/indexnow/<key>.txt` and answers 404 for any other name.
+123. **WordPress, Ghost and Hashnode are built-in destinations, kept with the same care as DEV.to.** Credentials are
+     one encrypted JSON value per account, referenced by `config_ref`. None of the three has idempotency keys, so
+     their capabilities say so and the worker will not resend a create it cannot prove failed. Verification compares
+     the words, not the markup, because a site may rewrite markup. Hashnode offers no delete: it can only remove a
+     post for good, and that is not undoable. Canonical links are sent only where the site records them (DEV.to, Ghost).
+     They are tested against fake sites; trying each against a real account is still to do.

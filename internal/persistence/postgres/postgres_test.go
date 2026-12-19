@@ -101,7 +101,7 @@ func TestMigrateIsIdempotentAndTracksVersions(t *testing.T) {
 		t.Fatalf("second run must be a no-op: %v %v", done, err)
 	}
 	var n int
-	if err := db.Owner.QueryRow(ctx, `SELECT count(*) FROM schema_migrations`).Scan(&n); err != nil || n != 19 {
+	if err := db.Owner.QueryRow(ctx, `SELECT count(*) FROM schema_migrations`).Scan(&n); err != nil || n != 20 {
 		t.Fatalf("schema_migrations rows = %d, err %v", n, err)
 	}
 }

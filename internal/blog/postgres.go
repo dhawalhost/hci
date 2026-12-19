@@ -76,3 +76,14 @@ func (s PostgresStore) Get(ctx context.Context, slug string) (Post, error) {
 	p.HTML = body
 	return p, nil
 }
+
+// SiteKey reads a value the owner published for third parties to check (see
+// migration 000022). It needs SELECT on site_keys (role hci_blog).
+func (s PostgresStore) SiteKey(ctx context.Context, name string) (string, bool, error) {
+	var v string
+	err := s.Pool.QueryRow(ctx, `SELECT value FROM site_keys WHERE workspace_id=$1 AND name=$2`, s.WorkspaceID, name).Scan(&v)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", false, nil
+	}
+	return v, err == nil, err
+}

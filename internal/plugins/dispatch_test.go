@@ -369,7 +369,7 @@ func TestBundledPluginReceivesEvents(t *testing.T) {
 		f.mu.Unlock()
 	}))
 	t.Cleanup(hook.Close)
-	p, err := f.svc.InstallBundled(ctx, ws, owner, "chat-notice", hook.URL+"/T0K3N")
+	p, err := f.svc.InstallBundled(ctx, ws, owner, "chat-notice", map[string]string{"url": hook.URL + "/T0K3N"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -383,7 +383,7 @@ func TestBundledPluginReceivesEvents(t *testing.T) {
 	if strings.Contains(stored, "T0K3N") {
 		t.Fatal("the address was stored in the plugins table")
 	}
-	if _, err := f.svc.InstallBundled(ctx, ws, owner, "chat-notice", hook.URL); !errors.Is(err, plugins.ErrExists) {
+	if _, err := f.svc.InstallBundled(ctx, ws, owner, "chat-notice", map[string]string{"url": hook.URL}); !errors.Is(err, plugins.ErrExists) {
 		t.Fatalf("twice: %v", err)
 	}
 	// Not listening for revision.created: nothing is queued. Listening for published.
@@ -409,7 +409,7 @@ func TestBundledPluginReceivesEvents(t *testing.T) {
 		last = got[n-1]
 	}
 	f.mu.Unlock()
-	if n < 2 || !strings.Contains(last, "a post was published") {
+	if n < 2 || !strings.Contains(last, "A post was published") {
 		t.Fatalf("messages: %q", got)
 	}
 	// There is no manifest to refresh and no signing secret to renew.
@@ -419,10 +419,78 @@ func TestBundledPluginReceivesEvents(t *testing.T) {
 	if _, err := f.svc.RotateSecret(ctx, ws, owner, p.ID); !errors.Is(err, plugins.ErrBuiltinAction) {
 		t.Fatalf("rotate: %v", err)
 	}
-	if _, err := f.svc.InstallBundled(ctx, ws, owner, "no-such", hook.URL); !errors.Is(err, plugins.ErrNotBundled) {
+	if _, err := f.svc.InstallBundled(ctx, ws, owner, "no-such", nil); !errors.Is(err, plugins.ErrNotBundled) {
 		t.Fatalf("unknown: %v", err)
 	}
 	if err := f.svc.Remove(ctx, ws, owner, p.ID); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// The queries behind the bundled plugins run against the real schema: a post
+// that does not exist is "not found", not an error, and a key round-trips.
+func TestBundledPluginQueries(t *testing.T) {
+	f, ctx, ws := setup(t), context.Background(), identity.MustParse(wsA)
+	if _, ok, err := (postgres.Posts{Pool: f.db.Runtime.Pool}).Post(ctx, ws, f.ids.New()); err != nil || ok {
+		t.Fatalf("unknown publication: %v %v", ok, err)
+	}
+	keys := postgres.SiteKeys{Pool: f.db.Runtime.Pool}
+	if err := keys.Put(ctx, ws, "indexnow", "k1"); err != nil {
+		t.Fatal(err)
+	}
+	if err := keys.Put(ctx, ws, "indexnow", "k2"); err != nil {
+		t.Fatal(err)
+	}
+	if v, ok, err := keys.Value(ctx, ws.String(), "indexnow"); err != nil || !ok || v != "k2" {
+		t.Fatalf("%q %v %v", v, ok, err)
+	}
+	if err := keys.Delete(ctx, ws, "indexnow"); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok, _ := keys.Value(ctx, ws.String(), "indexnow"); ok {
+		t.Fatal("key not deleted")
+	}
+}
+
+// Adding Search ping publishes its key for the blog to serve, and removing it
+// takes the key down.
+func TestSearchPingPublishesItsKey(t *testing.T) {
+	f, ctx, ws := setup(t), context.Background(), identity.MustParse(wsA)
+	f.svc.Keys = postgres.SiteKeys{Pool: f.db.Runtime.Pool}
+	f.svc.HTTP = plugins.NewClient(plugins.WithAllowPrivate(), plugins.WithAllowHTTP())
+	// A blog that serves whatever key it is asked for stands in for the real one.
+	blog := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		v, ok, _ := f.svc.Keys.(postgres.SiteKeys).Value(ctx, wsA, "indexnow")
+		if !ok || r.URL.Path != "/indexnow/"+v+".txt" {
+			http.NotFound(w, r)
+			return
+		}
+		_, _ = w.Write([]byte(v))
+	}))
+	t.Cleanup(blog.Close)
+	f.svc.BlogURL = blog.URL
+	p, err := f.svc.InstallBundled(ctx, ws, owner, "indexnow", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok, _ := f.svc.Keys.(postgres.SiteKeys).Value(ctx, wsA, "indexnow"); !ok {
+		t.Fatal("the key was not published")
+	}
+	if err := f.svc.Remove(ctx, ws, owner, p.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok, _ := f.svc.Keys.(postgres.SiteKeys).Value(ctx, wsA, "indexnow"); ok {
+		t.Fatal("the key outlived the plugin")
+	}
+	// A blog that does not serve the key refuses it, and leaves nothing behind.
+	f.svc.BlogURL = f.srv.URL
+	if _, err := f.svc.InstallBundled(ctx, ws, owner, "indexnow", nil); !errors.Is(err, plugins.ErrBuiltinRefused) {
+		t.Fatalf("blog without the key: %v", err)
+	}
+	if _, ok, _ := f.svc.Keys.(postgres.SiteKeys).Value(ctx, wsA, "indexnow"); ok {
+		t.Fatal("a failed install left its key")
+	}
+	if list, _ := f.svc.List(ctx, ws); len(list) != 0 {
+		t.Fatalf("a failed install left a plugin: %d", len(list))
 	}
 }

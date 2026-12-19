@@ -43,7 +43,7 @@ func TestPluginsPages(t *testing.T) {
 		Clock: time.Now, HTTP: plugins.NewClient(plugins.WithAllowPrivate(), plugins.WithAllowHTTP())}
 	dir := &plugins.Directory{Store: postgres.PluginStore{DB: db.Runtime}, Secrets: secrets.Combined{Stored: keys}, Clock: time.Now,
 		HTTP: plugins.NewClient(plugins.WithAllowPrivate(), plugins.WithAllowHTTP())}
-	pubs := app.WithPlugins(app.NewPublishingService(db.Runtime, ids, time.Now, app.NewAdapters(db.Runtime, ids, time.Now, "https://blog.test")), dir)
+	pubs := app.WithPlugins(app.NewPublishingService(db.Runtime, ids, time.Now, app.WithSites(app.NewAdapters(db.Runtime, ids, time.Now, "https://blog.test"), secrets.Combined{Stored: keys})), dir)
 
 	idp := newProvider(t)
 	var handler http.Handler
@@ -51,7 +51,8 @@ func TestPluginsPages(t *testing.T) {
 	t.Cleanup(srv.Close)
 	h, err := admin.NewHandler(ctx, admin.Config{BaseURL: srv.URL, Issuer: idp.URL, ClientID: "client", ClientSecret: "secret",
 		AllowedEmails: []string{"owner@example.com"}, SessionKey: strings.Repeat("k", 32), WorkspaceID: wsID},
-		admin.Services{Content: app.NewContentService(db.Runtime, ids, time.Now), Publishing: pubs, Plugins: psvc,
+		admin.Services{Content: app.NewContentService(db.Runtime, ids, time.Now), Publishing: pubs, Plugins: psvc, Keys: keys,
+			Sites: admin.DefaultSites(plugins.NewClient(plugins.WithAllowPrivate(), plugins.WithAllowHTTP()), plugins.NewClient(plugins.WithAllowPrivate(), plugins.WithAllowHTTP()).CheckURL),
 			Posts: admin.PostList{Pool: db.Runtime.Pool}, Data: admin.Queries{Pool: db.Runtime.Pool}},
 		slog.New(slog.NewTextHandler(io.Discard, nil)), time.Now)
 	if err != nil {
@@ -208,15 +209,15 @@ func TestPluginsPages(t *testing.T) {
 	}))
 	t.Cleanup(hook.Close)
 	refuse = true
-	code, page, _ = me.do("POST", "/plugins-bundled/chat-notice", url.Values{"csrf": {csrf}, "target": {hook.URL + "/secret-token"}}, srv.URL)
-	if code != 422 || !strings.Contains(page, "did not accept the test message") || !strings.Contains(page, "Send a test and add it") {
+	code, page, _ = me.do("POST", "/plugins-bundled/chat-notice", url.Values{"csrf": {csrf}, "url": {hook.URL + "/secret-token"}}, srv.URL)
+	if code != 422 || !strings.Contains(page, "test did not go through") || !strings.Contains(page, "Test it and add it") {
 		t.Fatalf("a refused address: %d %s", code, page)
 	}
 	if list, _ = psvc.List(ctx, wsID); len(list) != 1 {
 		t.Fatalf("a refused address added a plugin: %d", len(list))
 	}
 	refuse = false
-	code, page, _ = me.do("POST", "/plugins-bundled/chat-notice", url.Values{"csrf": {csrf}, "target": {hook.URL + "/secret-token"}}, srv.URL)
+	code, page, _ = me.do("POST", "/plugins-bundled/chat-notice", url.Values{"csrf": {csrf}, "url": {hook.URL + "/secret-token"}}, srv.URL)
 	if code != 200 || !strings.Contains(page, "Added and on") || !strings.Contains(page, "Ships with HCI") ||
 		strings.Contains(page, "secret-token") || strings.Contains(page, "New signing secret") {
 		t.Fatalf("add bundled: %d %s", code, page)
@@ -224,11 +225,63 @@ func TestPluginsPages(t *testing.T) {
 	if len(hits) < 2 || !strings.Contains(hits[len(hits)-1], "HCI is connected") {
 		t.Fatalf("no test message sent: %v", hits)
 	}
-	if code, _, _ = me.do("POST", "/plugins-bundled/nothing", url.Values{"csrf": {csrf}, "target": {hook.URL}}, srv.URL); code != 422 {
+	if code, _, _ = me.do("POST", "/plugins-bundled/nothing", url.Values{"csrf": {csrf}, "url": {hook.URL}}, srv.URL); code != 422 {
 		t.Fatalf("unknown bundled plugin: %d", code)
 	}
 	_, page, _ = me.do("GET", "/plugins", nil, "")
 	if strings.Contains(page, `action="/plugins-bundled/chat-notice"`) || !strings.Contains(page, `action="/plugins-bundled/webhook"`) {
 		t.Fatalf("catalog after adding: %s", page)
+	}
+
+	// Connecting a WordPress site: the details are checked with the site, kept
+	// encrypted, never shown again, and the site becomes a destination.
+	wp := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/wp-json/wp/v2/users/me" {
+			http.NotFound(w, r)
+			return
+		}
+		if u, p, _ := r.BasicAuth(); u != "me" || p != "app-pw-1234" {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		_, _ = w.Write([]byte(`{"name":"Me"}`))
+	}))
+	t.Cleanup(wp.Close)
+	if code, out, _ := me.do("POST", "/connect-site/wordpress", url.Values{"csrf": {csrf}, "site": {wp.URL}, "user": {"me"}, "password": {"wrong-pw-9999"}}, srv.URL); code != 422 ||
+		strings.Contains(out, "wrong-pw-9999") || !strings.Contains(out, "did not accept") {
+		t.Fatalf("wrong credentials: %d %s", code, out)
+	}
+	if code, out, _ := me.do("POST", "/connect-site/wordpress", url.Values{"csrf": {csrf}, "site": {wp.URL}, "user": {"me"}}, srv.URL); code != 422 || !strings.Contains(out, "Fill in") {
+		t.Fatalf("missing password: %d %s", code, out)
+	}
+	if code, _, _ := me.do("POST", "/connect-site/nothing", url.Values{"csrf": {csrf}}, srv.URL); code != 422 {
+		t.Fatalf("unknown site: %d", code)
+	}
+	if code, _, _ := me.do("POST", "/connect-site/wordpress", url.Values{"site": {wp.URL}, "user": {"me"}, "password": {"app-pw-1234"}}, srv.URL); code != 403 {
+		t.Fatalf("no token: %d", code)
+	}
+	code, out, _ := me.do("POST", "/connect-site/wordpress", url.Values{"csrf": {csrf}, "site": {wp.URL}, "user": {"me"}, "password": {"app-pw-1234"}}, srv.URL)
+	if code != 200 || !strings.Contains(out, "WordPress") || strings.Contains(out, "app-pw-1234") || !strings.Contains(out, "Saved here, encrypted") {
+		t.Fatalf("connect: %d %s", code, out)
+	}
+	dests, _ := pubs.ListDestinations(ctx, wsID)
+	var wpDest bool
+	for _, d := range dests {
+		wpDest = wpDest || (d.Kind == "wordpress" && strings.HasPrefix(d.ConfigRef, "db:"))
+	}
+	if !wpDest {
+		t.Fatalf("no WordPress destination: %+v", dests)
+	}
+	// Connecting again replaces the details and adds no second destination.
+	_, _, _ = me.do("POST", "/connect-site/wordpress", url.Values{"csrf": {csrf}, "site": {wp.URL}, "user": {"me"}, "password": {"app-pw-1234"}}, srv.URL)
+	n := 0
+	dests, _ = pubs.ListDestinations(ctx, wsID)
+	for _, d := range dests {
+		if d.Kind == "wordpress" {
+			n++
+		}
+	}
+	if n != 1 {
+		t.Fatalf("%d WordPress destinations", n)
 	}
 }

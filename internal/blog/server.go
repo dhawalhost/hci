@@ -111,6 +111,7 @@ func NewHandler(site Site, store Store, log *slog.Logger, ping func(context.Cont
 	mux.HandleFunc("GET /feed.xml", s.feed)
 	mux.HandleFunc("GET /sitemap.xml", s.sitemap)
 	mux.HandleFunc("GET /robots.txt", s.robots)
+	mux.HandleFunc("GET /indexnow/{file}", s.indexNowKey)
 	mux.HandleFunc("GET /style.css", s.style)
 	// The number in the name changes when the file does, so it can be cached for good.
 	font, err := files.ReadFile("static/bricolage-1.ttf")
@@ -356,6 +357,26 @@ func writeXML(w http.ResponseWriter, contentType string, v any) {
 func (s *server) robots(w http.ResponseWriter, _ *http.Request) {
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	_, _ = w.Write([]byte("User-agent: *\nAllow: /\nSitemap: " + s.site.BaseURL + "/sitemap.xml\n"))
+}
+
+// indexNowKey serves the key a search engine fetches to check that this site
+// really asked for IndexNow pings. It exists only while the Search ping plugin is
+// added, and answers 404 for any other name.
+func (s *server) indexNowKey(w http.ResponseWriter, r *http.Request) {
+	k, ok := s.store.(interface {
+		SiteKey(context.Context, string) (string, bool, error)
+	})
+	if !ok {
+		http.NotFound(w, r)
+		return
+	}
+	key, found, err := k.SiteKey(r.Context(), "indexnow")
+	if err != nil || !found || r.PathValue("file") != key+".txt" {
+		http.NotFound(w, r)
+		return
+	}
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	_, _ = w.Write([]byte(key))
 }
 
 func (s *server) style(w http.ResponseWriter, _ *http.Request) {

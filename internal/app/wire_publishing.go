@@ -1,13 +1,18 @@
 package app
 
 import (
+	"context"
 	"os"
 	"strings"
 	"time"
 
 	"github.com/dhawalhost/hci/internal/adapters/devto"
+	"github.com/dhawalhost/hci/internal/adapters/ghost"
+	"github.com/dhawalhost/hci/internal/adapters/hashnode"
 	"github.com/dhawalhost/hci/internal/adapters/ownedblog"
+	"github.com/dhawalhost/hci/internal/adapters/wordpress"
 	"github.com/dhawalhost/hci/internal/identity"
+	"github.com/dhawalhost/hci/internal/newsletter"
 	"github.com/dhawalhost/hci/internal/persistence/postgres"
 	"github.com/dhawalhost/hci/internal/platform/wake"
 	"github.com/dhawalhost/hci/internal/plugins"
@@ -29,6 +34,16 @@ func WithDevTo(r publishing.Registry, baseURL string, sec secrets.Resolver) publ
 		d.MediaBase = strings.TrimRight(own.BaseURL, "/")
 	}
 	r[devto.Kind] = d
+	return r
+}
+
+// WithSites adds the destinations for WordPress, Ghost and Hashnode. They are
+// reached over public HTTPS only, and never at a private address.
+func WithSites(r publishing.Registry, sec secrets.Resolver) publishing.Registry {
+	h := plugins.NewClient(plugins.WithTimeout(30 * time.Second))
+	r[wordpress.Kind] = wordpress.New(h, sec)
+	r[ghost.Kind] = ghost.New(h, sec)
+	r[hashnode.Kind] = hashnode.New(h, sec)
 	return r
 }
 
@@ -76,5 +91,16 @@ func NewPluginService(db *postgres.DB, ids *identity.Generator, store *secrets.S
 	if store != nil {
 		svc.Secrets = store
 	}
+	svc.Keys = postgres.SiteKeys{Pool: db.Pool}
+	svc.BlogURL = os.Getenv("HCI_BLOG_BASE_URL")
 	return svc
+}
+
+// PluginMailer lets the bundled "Email me" plugin send through the newsletter's
+// mail account.
+type PluginMailer struct{ Mail newsletter.Mailer }
+
+// Send implements plugins.Mailer.
+func (m PluginMailer) Send(ctx context.Context, to, subject, text string) error {
+	return m.Mail.Send(ctx, newsletter.Message{To: to, Subject: subject, Text: text})
 }

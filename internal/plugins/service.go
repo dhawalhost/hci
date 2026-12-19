@@ -41,6 +41,7 @@ var (
 	ErrBaseURLInvalid = errors.New("plugin address is not valid")
 	ErrInUse          = errors.New("destinations still use this plugin; they cannot be deleted, so disable the plugin instead")
 	ErrBuiltinRefused = errors.New("the address did not accept the test message")
+	ErrNoKeys         = errors.New("this plugin needs the blog key store, which this server does not have")
 	ErrNotBundled     = errors.New("there is no bundled plugin with that name")
 	ErrBuiltinAction  = errors.New("a bundled plugin has no manifest or signing secret to refresh")
 	ErrNoSecrets      = errors.New("plugins cannot be installed until HCI_SECRETS_KEY is set: the signing secret has nowhere to be kept")
@@ -97,6 +98,12 @@ type Service struct {
 	HTTP    *Client
 	IDs     *identity.Generator
 	Clock   func() time.Time
+
+	// Optional. Mail lets "Email me" test itself, Keys lets the blog serve
+	// IndexNow's key, and BlogURL says where the blog is.
+	Mail    Mailer
+	Keys    KeyStore
+	BlogURL string
 }
 
 // SecretName is the name a plugin's signing secret has in the secret store.
@@ -185,11 +192,17 @@ func (s *Service) Install(ctx context.Context, ws identity.ID, a Actor, baseURL 
 	return p, secret, nil
 }
 
-// InstallBundled adds a bundled plugin. target is the address it will send to;
-// a test message goes there first, and nothing is stored if it is not accepted.
-// The owner chose the plugin and typed its one setting and it asks for no access
-// to posts, so it is turned on at once.
-func (s *Service) InstallBundled(ctx context.Context, ws identity.ID, a Actor, name, target string) (Plugin, error) {
+// KeyStore publishes a value the blog must serve (IndexNow's key) and takes it down.
+type KeyStore interface {
+	Put(ctx context.Context, ws identity.ID, name, value string) error
+	Delete(ctx context.Context, ws identity.ID, name string) error
+}
+
+// InstallBundled adds a bundled plugin with the settings the owner typed. A test
+// runs first (it may send a message), and nothing is stored if it fails. The
+// owner chose the plugin and filled in its settings and it asks for no access to
+// posts, so it is turned on at once.
+func (s *Service) InstallBundled(ctx context.Context, ws identity.ID, a Actor, name string, values map[string]string) (Plugin, error) {
 	if err := s.guard(a); err != nil {
 		return Plugin{}, err
 	}
@@ -200,24 +213,55 @@ func (s *Service) InstallBundled(ctx context.Context, ws identity.ID, a Actor, n
 	if !ok {
 		return Plugin{}, ErrNotBundled
 	}
-	target = strings.TrimSpace(target)
-	u, err := s.HTTP.CheckURL(target)
+	cfg, err := b.Check(values, s.HTTP.CheckURL)
 	if err != nil {
-		return Plugin{}, errors.Join(ErrBaseURLInvalid, err)
-	}
-	if err := b.Hello(ctx, s.HTTP, u.String()); err != nil {
 		return Plugin{}, err
+	}
+	if b.PublicKey != "" && s.Keys == nil {
+		return Plugin{}, ErrNoKeys
+	}
+	if existing, err := s.Store.List(ctx, ws); err == nil {
+		for _, e := range existing {
+			if e.Name == b.Name {
+				return Plugin{}, ErrExists
+			}
+		}
+	}
+	published := false
+	if b.PublicKey != "" {
+		if err := s.Keys.Put(ctx, ws, b.Name, cfg[b.PublicKey]); err != nil {
+			return Plugin{}, err
+		}
+		published = true
+	}
+	undo := func() {
+		if published {
+			_ = s.Keys.Delete(context.WithoutCancel(ctx), ws, b.Name)
+		}
+	}
+	if b.Test != nil {
+		if err := b.Test(ctx, Exec{Cfg: cfg, HTTP: s.HTTP, Mail: s.Mail, BlogURL: s.BlogURL}); err != nil {
+			undo()
+			return Plugin{}, err
+		}
 	}
 	raw, err := json.Marshal(b.Manifest())
 	if err != nil {
+		undo()
+		return Plugin{}, err
+	}
+	blob, err := json.Marshal(cfg)
+	if err != nil {
+		undo()
 		return Plugin{}, err
 	}
 	now := s.Clock().UTC()
 	p := Plugin{ID: s.IDs.New(), WorkspaceID: ws, Name: b.Name, Version: "1.0.0", BaseURL: b.Address(), Manifest: raw,
 		RequestedScopes: []string{}, ApprovedScopes: []string{}, Status: StatusEnabled,
 		InstalledByType: a.Type, InstalledByID: a.ID, CreatedAt: now, UpdatedAt: now}
-	// The setting is the "secret": the address often carries a token.
-	if p.SecretRef, err = s.Secrets.Put(ctx, ws, SecretName(p.ID), u.String()); err != nil {
+	// The settings are the "secret": they often hold a token.
+	if p.SecretRef, err = s.Secrets.Put(ctx, ws, SecretName(p.ID), string(blob)); err != nil {
+		undo()
 		return Plugin{}, err
 	}
 	err = s.UoW.WithinTransaction(ctx, func(ctx context.Context, tx uow.Tx) error {
@@ -227,6 +271,7 @@ func (s *Service) InstallBundled(ctx context.Context, ws identity.ID, a Actor, n
 		return s.emit(ctx, tx, ws, a, "plugin.installed", p, map[string]any{"bundled": true, "provides": b.Manifest().Provides})
 	})
 	if err != nil {
+		undo()
 		_ = s.Secrets.Delete(context.WithoutCancel(ctx), ws, p.SecretRef)
 		return Plugin{}, err
 	}
@@ -379,12 +424,16 @@ func (s *Service) Remove(ctx context.Context, ws identity.ID, a Actor, id identi
 		return err
 	}
 	var ref string
+	var published string // a key the blog serves for this plugin
 	err := s.UoW.WithinTransaction(ctx, func(ctx context.Context, tx uow.Tx) error {
 		p, err := s.Store.Get(ctx, tx, ws, id)
 		if err != nil {
 			return err
 		}
 		ref = p.SecretRef
+		if b, ok := BuiltinOf(p); ok && b.PublicKey != "" {
+			published = b.Name
+		}
 		if p.DestinationKind != "" {
 			n, err := s.Store.DestinationCount(ctx, tx, ws, p.DestinationKind)
 			if err != nil {
@@ -401,6 +450,9 @@ func (s *Service) Remove(ctx context.Context, ws identity.ID, a Actor, id identi
 	})
 	if err == nil && ref != "" && s.Secrets != nil {
 		_ = s.Secrets.Delete(context.WithoutCancel(ctx), ws, ref)
+	}
+	if err == nil && published != "" && s.Keys != nil {
+		_ = s.Keys.Delete(context.WithoutCancel(ctx), ws, published)
 	}
 	return err
 }

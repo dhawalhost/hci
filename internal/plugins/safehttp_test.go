@@ -77,3 +77,21 @@ func TestClientLimitsAndRedirects(t *testing.T) {
 		t.Fatal("a redirect must not be followed")
 	}
 }
+
+// A request may carry a query; only an address someone types may not.
+func TestDoAllowsAQueryButNotAPrivateHost(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write([]byte(r.URL.RawQuery)) }))
+	defer srv.Close()
+	req, _ := http.NewRequest("GET", srv.URL+"/x?context=edit", nil)
+	resp, err := plugins.NewClient(plugins.WithAllowPrivate(), plugins.WithAllowHTTP()).Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = resp.Body.Close()
+	if _, err := plugins.NewClient(plugins.WithAllowHTTP()).Do(req); err == nil {
+		t.Fatal("a private host was reached")
+	}
+	if _, err := plugins.NewClient().CheckURL("https://example.com/?q=1"); err == nil {
+		t.Fatal("an address with a query was accepted")
+	}
+}

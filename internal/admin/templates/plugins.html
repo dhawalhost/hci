@@ -19,17 +19,17 @@
 </li>{{end}}</ul>{{end}}
 
 {{if .Plugins.Bundled}}<h2 class="subhead">Ships with HCI</h2>
-<p class="lede tight">These run inside HCI, so there is nothing to host. Each sends a test message when you add it, so a wrong address shows up now.</p>
+<p class="lede tight">These run inside HCI, so there is nothing to host. Each is tested when you add it, so a wrong address or token shows up now.</p>
 <ul class="cards">{{range .Plugins.Bundled}}{{$b := .}}<li>
-  <h3>{{.Title}}</h3>
+  <h3>{{.Title}}{{if .Suggested}} <span class="account">Suggested first</span>{{end}}</h3>
   <p>{{.Summary}}</p>
   <p class="when">Sends a message when {{.When}}.</p>
   <p class="when">{{.Detail}}</p>
   {{if $.Plugins.Ready}}<details{{if eq $p.Open $b.Name}} open{{end}}><summary>Add {{.Title}}</summary>
   <form method="post" action="/plugins-bundled/{{.Name}}"><input type="hidden" name="csrf" value="{{$p.CSRF}}">
-    <label class="field">{{.Field}} <input type="url" name="target" required autocomplete="off" spellcheck="false" placeholder="{{.Placeholder}}"></label>
-    <p class="when">{{.Help}}</p>
-    <button class="pill">Send a test and add it</button>
+    {{range .Fields}}<label class="field">{{.Label}} <input type="{{.Input}}" name="{{.Name}}"{{if not .Optional}} required{{end}} autocomplete="off" spellcheck="false" placeholder="{{.Placeholder}}"></label>
+    {{with .Help}}<p class="when">{{.}}</p>{{end}}{{end}}
+    <button class="pill">{{if .Fields}}Test it and add it{{else}}Add it{{end}}</button>
   </form></details>{{end}}
 </li>{{end}}</ul>{{end}}
 

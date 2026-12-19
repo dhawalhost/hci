@@ -126,7 +126,7 @@ func TestInstallIsInertUntilApproved(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if p.Status != plugins.StatusPending || len(p.ApprovedScopes) != 0 || p.DestinationKind != "hashnode" {
+	if p.Status != plugins.StatusPending || len(p.ApprovedScopes) != 0 || p.DestinationKind != "lobsters" {
 		t.Fatalf("%+v", p)
 	}
 	if _, err := f.svc.SetEnabled(ctx, ws, owner, p.ID, true); !errors.Is(err, plugins.ErrNeedsApproval) {
@@ -168,8 +168,8 @@ func TestRefreshThatAsksForMoreWaitsForTheOwner(t *testing.T) {
 	if _, err := f.svc.Approve(ctx, ws, owner, p.ID, []string{"read"}); err != nil {
 		t.Fatal(err)
 	}
-	f.manifest.Store(`{"schema":1,"name":"hashnode","version":"0.2.0","provides":["destination"],"scopes":["read","draft"],
-		"destination":{"kind":"hashnode"}}`)
+	f.manifest.Store(`{"schema":1,"name":"lobsters","version":"0.2.0","provides":["destination"],"scopes":["read","draft"],
+		"destination":{"kind":"lobsters"}}`)
 	p, err := f.svc.Refresh(ctx, ws, owner, p.ID)
 	if err != nil {
 		t.Fatal(err)
@@ -184,8 +184,8 @@ func TestRefreshThatAsksForMoreWaitsForTheOwner(t *testing.T) {
 	if p, err = f.svc.Approve(ctx, ws, owner, p.ID, []string{"draft", "read"}); err != nil {
 		t.Fatal(err)
 	}
-	f.manifest.Store(`{"schema":1,"name":"hashnode","version":"0.3.0","provides":["destination"],"scopes":["read"],
-		"destination":{"kind":"hashnode"}}`)
+	f.manifest.Store(`{"schema":1,"name":"lobsters","version":"0.3.0","provides":["destination"],"scopes":["read"],
+		"destination":{"kind":"lobsters"}}`)
 	if p, err = f.svc.Refresh(ctx, ws, owner, p.ID); err != nil || p.Status != plugins.StatusEnabled {
 		t.Fatalf("%+v %v", p, err)
 	}
@@ -198,7 +198,7 @@ func TestRefreshRefusesAnotherPluginOrKind(t *testing.T) {
 	if _, err := f.svc.Refresh(ctx, ws, owner, p.ID); !errors.Is(err, plugins.ErrNameChanged) {
 		t.Fatalf("%v", err)
 	}
-	f.manifest.Store(`{"schema":1,"name":"hashnode","version":"1.0.0","provides":["destination"],"destination":{"kind":"medium"}}`)
+	f.manifest.Store(`{"schema":1,"name":"lobsters","version":"1.0.0","provides":["destination"],"destination":{"kind":"medium"}}`)
 	if _, err := f.svc.Refresh(ctx, ws, owner, p.ID); !errors.Is(err, plugins.ErrKindChanged) {
 		t.Fatalf("%v", err)
 	}

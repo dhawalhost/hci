@@ -90,6 +90,12 @@ func TestPublicPages(t *testing.T) {
 		t.Fatalf("all destinations: %d posts, one: %d, err=%v", len(all), len(one), err)
 	}
 
+	// Search ping's key is served only while it is published, and only under its own name.
+	exec(`INSERT INTO site_keys (workspace_id, name, value) VALUES ($1,'indexnow','k3y')`, ws)
+	if _, err := pool.Exec(ctx, `DELETE FROM site_keys`); err == nil {
+		t.Error("public role may delete site keys")
+	}
+
 	h, err := blog.NewHandler(blog.Site{BaseURL: "https://blog.test", Title: "T", Author: "A", About: "hi **there** <script>x</script>"},
 		blog.PostgresStore{Pool: pool, WorkspaceID: ws, DestinationID: dest},
 		slog.New(slog.NewTextHandler(io.Discard, nil)), pool.Ping)
@@ -121,6 +127,9 @@ func TestPublicPages(t *testing.T) {
 		"/fonts/bricolage-1.ttf": {200, "GDEF"},
 		"/covers/live":           {404, "Page not found"},
 		"/robots.txt":            {200, "Sitemap: https://blog.test/sitemap.xml"},
+		"/indexnow/k3y.txt":      {200, "k3y"},
+		"/indexnow/other.txt":    {404, "404"},
+		"/indexnow/k3y":          {404, "404"},
 		"/style.css":             {200, "prefers-color-scheme"},
 		"/healthz":               {200, "ok"},
 		"/readyz":                {200, "ready"},

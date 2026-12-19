@@ -28,7 +28,7 @@
       "additionalProperties": false,
       "required": ["kind"],
       "properties": {
-        "kind": { "type": "string", "pattern": "^[a-z][a-z0-9_]{2,31}$", "not": { "enum": ["devto", "owned_blog", "ownedblog"] } },
+        "kind": { "type": "string", "pattern": "^[a-z][a-z0-9_]{2,31}$", "not": { "enum": ["devto", "owned_blog", "ownedblog", "wordpress", "ghost", "hashnode"] } },
         "config_fields": {
           "type": "array", "maxItems": 16,
           "items": {

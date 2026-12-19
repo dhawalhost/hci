@@ -12,7 +12,7 @@
   <h2>What it does</h2>
   <p>Sends a message when {{.When}}.</p>
   <p>{{.Detail}}</p>
-  <p class="when">It runs inside HCI. The address you gave is kept encrypted and cannot be shown again. To change it, remove the plugin and add it again.</p>
+  <p class="when">It runs inside HCI. What you entered is kept encrypted and cannot be shown again. To change it, remove the plugin and add it again.</p>
 </section>{{else}}<section class="panel">
   <h2>What it asks for</h2>
   <ul>{{range .Asks}}<li>{{.}}</li>{{else}}<li>No access to your posts.</li>{{end}}</ul>
@@ -45,7 +45,7 @@
 <section class="panel">
   <h2>Remove</h2>
   <form method="post" action="/plugins/{{.Plugin.ID}}/remove"><input type="hidden" name="csrf" value="{{$p.CSRF}}">
-    <label class="check"><input type="checkbox" name="sure" value="yes"> Remove this plugin and the {{if .Bundled}}address it keeps{{else}}signing secret{{end}}</label>
+    <label class="check"><input type="checkbox" name="sure" value="yes"> Remove this plugin and the {{if .Bundled}}settings it keeps{{else}}signing secret{{end}}</label>
     <button class="pill danger">Remove</button></form>
 </section>
 </div>{{end}}{{end}}

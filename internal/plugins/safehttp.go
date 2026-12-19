@@ -134,9 +134,12 @@ func (c *Client) CheckURL(raw string) (*url.URL, error) {
 	return u, nil
 }
 
-// Do sends req after checking its URL.
+// Do sends req after checking its URL. A request may carry a query (an address
+// someone types may not), so only the rest of the URL is held to CheckURL's rules.
 func (c *Client) Do(req *http.Request) (*http.Response, error) {
-	if _, err := c.CheckURL(req.URL.String()); err != nil {
+	u := *req.URL
+	u.RawQuery, u.Fragment = "", ""
+	if _, err := c.CheckURL(u.String()); err != nil {
 		return nil, err
 	}
 	return c.HTTP.Do(req)

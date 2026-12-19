@@ -22,13 +22,21 @@ const request = "admin"
 
 type connection struct {
 	ID, Name, Account string
-	Devto, Stored     bool // Stored: the key was entered here
+	Devto, Site       bool
+	Stored            bool // Stored: the key was entered here
 	Problem           string
+}
+
+// siteForm is one connect form on the page.
+type siteForm struct {
+	Kind, Name, Help string
+	Fields           []SiteField
 }
 
 type connectionsPage struct {
 	Items   []connection
 	CanKeys bool
+	Sites   []siteForm
 }
 
 func (s *server) showConnections(w http.ResponseWriter, r *http.Request, sess session, status int, msg string) {
@@ -38,14 +46,19 @@ func (s *server) showConnections(w http.ResponseWriter, r *http.Request, sess se
 		return
 	}
 	cp := &connectionsPage{CanKeys: s.svc.Keys != nil && s.svc.DevTo != nil}
+	if s.svc.Keys != nil {
+		for _, x := range s.svc.Sites {
+			cp.Sites = append(cp.Sites, siteForm{Kind: x.Kind, Name: x.Name, Help: x.Help, Fields: x.Fields})
+		}
+	}
 	for _, d := range dests {
-		c := connection{ID: d.ID.String(), Name: destinationNames[d.Kind], Account: d.AccountID, Devto: d.Kind == devto.Kind,
+		c := connection{ID: d.ID.String(), Name: destinationNames[d.Kind], Account: d.AccountID, Devto: d.Kind == devto.Kind, Site: isSite(d.Kind),
 			Stored: strings.HasPrefix(d.ConfigRef, "db:")}
 		if c.Name == "" {
 			c.Name = d.Kind
 		}
-		if c.Devto && d.ConfigRef == "" {
-			c.Problem = "No key. Paste one below to publish here."
+		if (c.Devto || c.Site) && d.ConfigRef == "" {
+			c.Problem = "No key. Connect it below to publish here."
 		}
 		cp.Items = append(cp.Items, c)
 	}
@@ -451,4 +464,13 @@ func uploaded(r *http.Request, limit int) (string, []byte, error) {
 		return "", nil, errors.New("the file is too large")
 	}
 	return h.Filename, b, nil
+}
+
+// isSite says whether a destination kind is one of the connectable sites.
+func isSite(kind string) bool {
+	switch kind {
+	case "wordpress", "ghost", "hashnode":
+		return true
+	}
+	return false
 }

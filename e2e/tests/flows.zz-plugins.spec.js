@@ -20,8 +20,8 @@ test('install a plugin, approve it, add its destination and publish through it',
   // A bundled plugin tests its address first and adds nothing when it is refused.
   await page.getByText('Add Webhook').click();
   await page.getByLabel('Address to send events to').fill(plugin + '/nowhere');
-  await page.getByRole('button', { name: 'Send a test and add it' }).click();
-  await expect(page.getByText('did not accept the test message')).toBeVisible();
+  await page.getByRole('button', { name: 'Test it and add it' }).click();
+  await expect(page.getByText('test did not go through')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Webhook', exact: true })).toBeVisible();
 
   // An address that is not a plugin explains itself.

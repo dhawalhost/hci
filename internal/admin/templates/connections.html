@@ -3,8 +3,8 @@
 <p class="lede">Places your posts can be published to.</p>
 <ul class="cards">{{range .Connections.Items}}<li>
   <h2>{{.Name}} <span class="account">{{.Account}}</span></h2>
-  {{if .Problem}}<p class="problem">{{.Problem}}</p>{{else if .Stored}}<p>Key saved here, encrypted. It cannot be shown again.</p>{{else if .Devto}}<p>Key is read from the server's environment.</p>{{else}}<p>Your own blog. Nothing to set up.</p>{{end}}
-  {{if .Stored}}<form method="post" action="/connections/{{.ID}}/forget"><input type="hidden" name="csrf" value="{{$p.CSRF}}"><button class="pill danger">Forget key</button></form>{{end}}
+  {{if .Problem}}<p class="problem">{{.Problem}}</p>{{else if .Stored}}<p>Saved here, encrypted. It cannot be shown again.</p>{{else if or .Devto .Site}}<p>Key is read from the server's environment.</p>{{else}}<p>Your own blog. Nothing to set up.</p>{{end}}
+  {{if .Stored}}<form method="post" action="/connections/{{.ID}}/forget"><input type="hidden" name="csrf" value="{{$p.CSRF}}"><button class="pill danger">Forget it</button></form>{{end}}
 </li>{{else}}<li><p>Nothing connected yet.</p></li>{{end}}</ul>
 <section class="panel">
   <h2>Connect DEV.to</h2>
@@ -14,4 +14,13 @@
     <button class="pill">Check and connect</button>
   </form>{{else}}<p>To paste keys here, set <code>HCI_SECRETS_KEY</code> (32 or more random characters) for the editor and the worker, then restart them.</p>{{end}}
 </section>
+{{range .Connections.Sites}}<section class="panel">
+  <h2>Connect {{.Name}}</h2>
+  <p>{{.Help}}</p>
+  <form method="post" action="/connect-site/{{.Kind}}"><input type="hidden" name="csrf" value="{{$p.CSRF}}">
+    {{range .Fields}}<label class="field">{{.Label}} <input type="{{.Input}}" name="{{.Name}}"{{if not .Optional}} required{{end}} autocomplete="off" spellcheck="false" placeholder="{{.Placeholder}}"></label>
+    {{with .Help}}<p class="when">{{.}}</p>{{end}}{{end}}
+    <button class="pill">Check and connect</button>
+  </form>
+</section>{{end}}
 </div>{{end}}

@@ -57,7 +57,7 @@ func run() error {
 	}
 	ids := identity.NewSystemGenerator()
 	host, _ := os.Hostname()
-	w := app.NewPublishingWorker(db, ids, time.Now, app.WithDevTo(app.NewAdapters(db, ids, time.Now, cfg.BlogBaseURL), cfg.DevToBaseURL, sec),
+	w := app.NewPublishingWorker(db, ids, time.Now, app.WithSites(app.WithDevTo(app.NewAdapters(db, ids, time.Now, cfg.BlogBaseURL), cfg.DevToBaseURL, sec), sec),
 		fmt.Sprintf("%s-%d", host, os.Getpid()))
 	w.Log = log
 	w.Dynamic = app.NewPluginDirectory(db, sec, time.Now)
@@ -95,7 +95,10 @@ func run() error {
 	deliveries := postgres.DeliveryStore{DB: db}
 	fan := &plugins.Fanout{Store: deliveries, IDs: ids, Clock: time.Now, Wake: hookWake.Kick}
 	disp := &plugins.Dispatcher{Deliveries: deliveries, Plugins: postgres.PluginStore{DB: db}, Secrets: sec,
-		HTTP: plugins.NewClient(), Clock: time.Now, Log: log, Wake: hookWake.C()}
+		HTTP: plugins.NewClient(), Clock: time.Now, Log: log, Wake: hookWake.C(), Posts: postgres.Posts{Pool: db.Pool}}
+	if mailOn {
+		disp.Mail = app.PluginMailer{Mail: smtp}
+	}
 	hooksDone := make(chan struct{})
 	go func() { defer close(hooksDone); disp.Run(ctx, max(cfg.WorkerPoll, 5*time.Second)) }()
 	defer func() { <-hooksDone }()

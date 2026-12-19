@@ -37,7 +37,7 @@ var knownEvents = []string{
 
 // reservedKinds are destinations built into HCI; a plugin may not shadow them.
 // internal/app tests that every built-in kind constant is listed.
-var reservedKinds = []string{"owned_blog", "ownedblog", "devto"}
+var reservedKinds = []string{"owned_blog", "ownedblog", "devto", "wordpress", "ghost", "hashnode"}
 
 var (
 	nameRe = regexp.MustCompile(`^[a-z][a-z0-9-]{1,30}[a-z0-9]$`)

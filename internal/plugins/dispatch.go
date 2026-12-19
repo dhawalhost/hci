@@ -6,6 +6,7 @@ import (
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -54,6 +55,11 @@ type Dispatcher struct {
 	HTTP       *Client
 	Clock      func() time.Time
 	Log        *slog.Logger
+
+	// Bundled plugins that announce posts need the post's title and address,
+	// and the one that emails needs a mail account. Both are optional.
+	Posts PostLookup
+	Mail  Mailer
 
 	Batch       int           // deliveries claimed at once; default 20
 	Lease       time.Duration // how long a claim holds; default 2m
@@ -202,12 +208,12 @@ func (d *Dispatcher) finish(ctx context.Context, dl Delivery, status string, now
 func (d *Dispatcher) post(ctx context.Context, p Plugin, dl Delivery, secret []byte) (int, error) {
 	ctx, cancel := context.WithTimeout(ctx, d.CallTimeout)
 	defer cancel()
+	if b, ok := BuiltinOf(p); ok {
+		return d.postBuiltin(ctx, b, p, dl, string(secret))
+	}
 	var req *http.Request
 	var err error
-	if b, ok := BuiltinOf(p); ok {
-		// A bundled plugin: the "secret" is the address it sends to.
-		req, err = b.request(ctx, string(secret), dl)
-	} else {
+	{
 		ts := strconv.FormatInt(d.Clock().UTC().Unix(), 10)
 		req, err = http.NewRequestWithContext(ctx, http.MethodPost, p.BaseURL+EventsPath, bytes.NewReader(dl.Payload))
 		if err == nil {
@@ -239,6 +245,34 @@ func (d *Dispatcher) post(ctx context.Context, p Plugin, dl Delivery, secret []b
 	default:
 		return c, fmt.Errorf("plugin refused the event with %d", c)
 	}
+}
+
+// postBuiltin delivers an event to a plugin that ships with HCI: the settings
+// are the "secret", and HCI makes the request itself.
+func (d *Dispatcher) postBuiltin(ctx context.Context, b Builtin, p Plugin, dl Delivery, settings string) (int, error) {
+	var env Envelope
+	if err := json.Unmarshal(dl.Payload, &env); err != nil {
+		return 0, err
+	}
+	x := Exec{Cfg: ParseConfig(settings), Env: env, Key: dl.ID.String(), HTTP: d.HTTP, Mail: d.Mail}
+	if d.Posts != nil {
+		if agg, err := identity.Parse(env.AggregateID); err == nil {
+			if post, ok, err := d.Posts.Post(ctx, dl.WorkspaceID, agg); err != nil {
+				return 0, &errRetry{msg: "could not read the post"}
+			} else if ok {
+				x.Post, x.HavePost = post, true
+			}
+		}
+	}
+	_, err := b.run(ctx, x)
+	var retry *errRetry
+	switch {
+	case err == nil:
+		return http.StatusOK, nil
+	case errors.As(err, &retry):
+		return retry.status, err
+	}
+	return 0, err
 }
 
 func truncate(s string) string {

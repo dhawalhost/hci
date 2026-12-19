@@ -30,6 +30,8 @@ type target struct {
 	ID        identity.ID
 	Name      string
 	Devto     bool
+	Copy      bool // a copy of the blog post elsewhere
+	Canonical bool // the destination can record where the original lives
 	Status    publishing.PublicationStatus
 	Behind    bool
 	URL       string
@@ -337,7 +339,7 @@ func (s *server) load(ctx context.Context, assetID, rev identity.ID) (content.As
 	return asset, head, e, err
 }
 
-var destinationNames = map[string]string{ownedblog.Kind: "Blog", "devto": "DEV.to"}
+var destinationNames = map[string]string{ownedblog.Kind: "Blog", "devto": "DEV.to", "wordpress": "WordPress", "ghost": "Ghost", "hashnode": "Hashnode"}
 
 func (s *server) targets(ctx context.Context, assetID, head identity.ID) ([]target, error) {
 	dests, err := s.svc.Publishing.ListDestinations(ctx, s.ws)
@@ -354,7 +356,7 @@ func (s *server) targets(ctx context.Context, assetID, head identity.ID) ([]targ
 		if name == "" {
 			name = d.Kind
 		}
-		t := target{ID: d.ID, Name: name, Devto: d.Kind == "devto", Status: publishing.StatusNotPublished}
+		t := target{ID: d.ID, Name: name, Devto: d.Kind == "devto", Copy: d.Kind != ownedblog.Kind, Canonical: d.Kind == "devto" || d.Kind == "ghost", Status: publishing.StatusNotPublished}
 		for _, p := range pubs {
 			if p.DestinationID != d.ID {
 				continue
@@ -506,7 +508,7 @@ func (s *server) deliver(w http.ResponseWriter, r *http.Request, sess session, d
 		refuse("The post changed after you opened this page. Check the text, then publish.")
 		return
 	}
-	sort.SliceStable(chosen, func(i, j int) bool { return !chosen[i].Devto && chosen[j].Devto })
+	sort.SliceStable(chosen, func(i, j int) bool { return !chosen[i].Copy && chosen[j].Copy })
 
 	var problems []string
 	for _, t := range chosen {
@@ -548,7 +550,7 @@ func (s *server) send(ctx context.Context, r *http.Request, sess session, id, he
 			return "This post is not published there.", false, nil
 		}
 		canonical := ""
-		if t.Devto { // point readers and search engines at the blog copy
+		if t.Canonical { // point readers and search engines at the blog copy
 			targets, err := s.targets(ctx, id, head)
 			if err != nil {
 				return "", queued, err

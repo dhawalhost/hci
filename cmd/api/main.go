@@ -67,7 +67,7 @@ func run() error {
 	}
 	ids := identity.NewSystemGenerator()
 	svc := app.NewContentService(db, ids, time.Now)
-	pubSvc := app.WithPlugins(app.NewPublishingService(db, ids, time.Now, app.WithDevTo(app.NewAdapters(db, ids, time.Now, cfg.BlogBaseURL), cfg.DevToBaseURL, sec)),
+	pubSvc := app.WithPlugins(app.NewPublishingService(db, ids, time.Now, app.WithSites(app.WithDevTo(app.NewAdapters(db, ids, time.Now, cfg.BlogBaseURL), cfg.DevToBaseURL, sec), sec)),
 		app.NewPluginDirectory(db, sec, time.Now))
 	var ready httptransport.Pinger = db
 	if !config.ReadyChecksDB(os.Getenv) {

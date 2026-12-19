@@ -50,11 +50,8 @@ func (s PostList) Entries(ctx context.Context, ws identity.ID) ([]Entry, error) 
 		}
 		if kind != nil && status != nil {
 			name := *kind
-			switch name {
-			case "owned_blog":
-				name = "Blog"
-			case "devto":
-				name = "DEV.to"
+			if n := destinationNames[name]; n != "" {
+				name = n
 			}
 			last := &out[len(out)-1]
 			last.States = append(last.States, State{Destination: name, Status: publishing.PublicationStatus(*status),
