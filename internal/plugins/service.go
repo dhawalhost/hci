@@ -40,6 +40,9 @@ var (
 	ErrKindChanged    = errors.New("a plugin may not change its destination kind; remove it and install it again")
 	ErrBaseURLInvalid = errors.New("plugin address is not valid")
 	ErrInUse          = errors.New("destinations still use this plugin; they cannot be deleted, so disable the plugin instead")
+	ErrBuiltinRefused = errors.New("the address did not accept the test message")
+	ErrNotBundled     = errors.New("there is no bundled plugin with that name")
+	ErrBuiltinAction  = errors.New("a bundled plugin has no manifest or signing secret to refresh")
 	ErrNoSecrets      = errors.New("plugins cannot be installed until HCI_SECRETS_KEY is set: the signing secret has nowhere to be kept")
 )
 
@@ -182,6 +185,54 @@ func (s *Service) Install(ctx context.Context, ws identity.ID, a Actor, baseURL 
 	return p, secret, nil
 }
 
+// InstallBundled adds a bundled plugin. target is the address it will send to;
+// a test message goes there first, and nothing is stored if it is not accepted.
+// The owner chose the plugin and typed its one setting and it asks for no access
+// to posts, so it is turned on at once.
+func (s *Service) InstallBundled(ctx context.Context, ws identity.ID, a Actor, name, target string) (Plugin, error) {
+	if err := s.guard(a); err != nil {
+		return Plugin{}, err
+	}
+	if s.Secrets == nil {
+		return Plugin{}, ErrNoSecrets
+	}
+	b, ok := LookupBuiltin(name)
+	if !ok {
+		return Plugin{}, ErrNotBundled
+	}
+	target = strings.TrimSpace(target)
+	u, err := s.HTTP.CheckURL(target)
+	if err != nil {
+		return Plugin{}, errors.Join(ErrBaseURLInvalid, err)
+	}
+	if err := b.Hello(ctx, s.HTTP, u.String()); err != nil {
+		return Plugin{}, err
+	}
+	raw, err := json.Marshal(b.Manifest())
+	if err != nil {
+		return Plugin{}, err
+	}
+	now := s.Clock().UTC()
+	p := Plugin{ID: s.IDs.New(), WorkspaceID: ws, Name: b.Name, Version: "1.0.0", BaseURL: b.Address(), Manifest: raw,
+		RequestedScopes: []string{}, ApprovedScopes: []string{}, Status: StatusEnabled,
+		InstalledByType: a.Type, InstalledByID: a.ID, CreatedAt: now, UpdatedAt: now}
+	// The setting is the "secret": the address often carries a token.
+	if p.SecretRef, err = s.Secrets.Put(ctx, ws, SecretName(p.ID), u.String()); err != nil {
+		return Plugin{}, err
+	}
+	err = s.UoW.WithinTransaction(ctx, func(ctx context.Context, tx uow.Tx) error {
+		if err := s.Store.Create(ctx, tx, p); err != nil {
+			return err
+		}
+		return s.emit(ctx, tx, ws, a, "plugin.installed", p, map[string]any{"bundled": true, "provides": b.Manifest().Provides})
+	})
+	if err != nil {
+		_ = s.Secrets.Delete(context.WithoutCancel(ctx), ws, p.SecretRef)
+		return Plugin{}, err
+	}
+	return p, nil
+}
+
 // RotateSecret replaces the signing secret and returns the new one once. The old
 // secret stops working at once, so the plugin must be given the new one before
 // it can verify another delivery.
@@ -200,6 +251,9 @@ func (s *Service) RotateSecret(ctx context.Context, ws identity.ID, a Actor, id 
 		p, err := s.Store.Get(ctx, tx, ws, id)
 		if err != nil {
 			return err
+		}
+		if IsBuiltin(p.BaseURL) {
+			return ErrBuiltinAction
 		}
 		if _, err := s.Secrets.Put(ctx, ws, SecretName(p.ID), secret); err != nil {
 			return err
@@ -280,6 +334,9 @@ func (s *Service) Refresh(ctx context.Context, ws identity.ID, a Actor, id ident
 	cur, err := s.Store.Get(ctx, nil, ws, id)
 	if err != nil {
 		return Plugin{}, err
+	}
+	if IsBuiltin(cur.BaseURL) {
+		return Plugin{}, ErrBuiltinAction
 	}
 	m, raw, _, err := s.fetch(ctx, cur.BaseURL)
 	if err != nil {

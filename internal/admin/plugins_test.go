@@ -63,7 +63,7 @@ func TestPluginsPages(t *testing.T) {
 	signedOut := browser{t, srv.URL, &http.Client{}}
 
 	// Signed out: nothing is shown and nothing can be installed.
-	if _, page, _ := signedOut.do("GET", "/plugins", nil, ""); strings.Contains(page, "Install a plugin") || !strings.Contains(page, "Sign in") {
+	if _, page, _ := signedOut.do("GET", "/plugins", nil, ""); strings.Contains(page, "Add one that runs elsewhere") || !strings.Contains(page, "Sign in") {
 		t.Fatal("plugins page shown to a signed-out visitor")
 	}
 	if code, _, _ := signedOut.do("POST", "/plugins", url.Values{"address": {plug.URL}}, ""); code == 200 {
@@ -75,7 +75,8 @@ func TestPluginsPages(t *testing.T) {
 
 	me.do("GET", "/login", nil, "")
 	_, page, _ := me.do("GET", "/plugins", nil, "")
-	if !strings.Contains(page, "Install a plugin") || !strings.Contains(page, `href="/plugins"`) {
+	if !strings.Contains(page, "Add one that runs elsewhere") || !strings.Contains(page, `href="/plugins"`) ||
+		!strings.Contains(page, "How it works") || !strings.Contains(page, "Chat notice") || !strings.Contains(page, "Webhook") {
 		t.Fatalf("plugins page and menu entry: %s", page)
 	}
 	csrf := field(t, page, "csrf")
@@ -192,5 +193,42 @@ func TestPluginsPages(t *testing.T) {
 	}
 	if list, _ = psvc.List(ctx, wsID); len(list) != 1 {
 		t.Fatalf("after remove: %d", len(list))
+	}
+
+	// A bundled plugin: it needs no server. The address is tested, a bad one adds
+	// nothing, and a good one is on at once and never shown again.
+	var hits []string
+	var refuse bool
+	hook := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		hits = append(hits, string(b))
+		if refuse {
+			http.Error(w, "no", http.StatusNotFound)
+		}
+	}))
+	t.Cleanup(hook.Close)
+	refuse = true
+	code, page, _ = me.do("POST", "/plugins-bundled/chat-notice", url.Values{"csrf": {csrf}, "target": {hook.URL + "/secret-token"}}, srv.URL)
+	if code != 422 || !strings.Contains(page, "did not accept the test message") || !strings.Contains(page, "Send a test and add it") {
+		t.Fatalf("a refused address: %d %s", code, page)
+	}
+	if list, _ = psvc.List(ctx, wsID); len(list) != 1 {
+		t.Fatalf("a refused address added a plugin: %d", len(list))
+	}
+	refuse = false
+	code, page, _ = me.do("POST", "/plugins-bundled/chat-notice", url.Values{"csrf": {csrf}, "target": {hook.URL + "/secret-token"}}, srv.URL)
+	if code != 200 || !strings.Contains(page, "Added and on") || !strings.Contains(page, "Ships with HCI") ||
+		strings.Contains(page, "secret-token") || strings.Contains(page, "New signing secret") {
+		t.Fatalf("add bundled: %d %s", code, page)
+	}
+	if len(hits) < 2 || !strings.Contains(hits[len(hits)-1], "HCI is connected") {
+		t.Fatalf("no test message sent: %v", hits)
+	}
+	if code, _, _ = me.do("POST", "/plugins-bundled/nothing", url.Values{"csrf": {csrf}, "target": {hook.URL}}, srv.URL); code != 422 {
+		t.Fatalf("unknown bundled plugin: %d", code)
+	}
+	_, page, _ = me.do("GET", "/plugins", nil, "")
+	if strings.Contains(page, `action="/plugins-bundled/chat-notice"`) || !strings.Contains(page, `action="/plugins-bundled/webhook"`) {
+		t.Fatalf("catalog after adding: %s", page)
 	}
 }

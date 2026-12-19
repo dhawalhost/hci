@@ -12,13 +12,25 @@ test('install a plugin, approve it, add its destination and publish through it',
   await page.getByRole('link', { name: 'Plugins', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Plugins', exact: true })).toBeVisible();
 
+  // The page says how plugins work and offers the ones that ship with HCI.
+  await expect(page.getByRole('heading', { name: 'How it works' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Chat notice' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Webhook', exact: true })).toBeVisible();
+
+  // A bundled plugin tests its address first and adds nothing when it is refused.
+  await page.getByText('Add Webhook').click();
+  await page.getByLabel('Address to send events to').fill(plugin + '/nowhere');
+  await page.getByRole('button', { name: 'Send a test and add it' }).click();
+  await expect(page.getByText('did not accept the test message')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Webhook', exact: true })).toBeVisible();
+
   // An address that is not a plugin explains itself.
-  await page.getByLabel('Address').fill('https://127.0.0.1:1/');
-  await page.getByRole('button', { name: /Read the manifest/ }).click();
+  await page.getByLabel('Address', { exact: true }).fill('https://127.0.0.1:1/');
+  await page.getByRole('button', { name: /Read it and add it/ }).click();
   await expect(page.getByText('could not be read from that address')).toBeVisible();
 
-  await page.getByLabel('Address').fill(plugin);
-  await page.getByRole('button', { name: /Read the manifest/ }).click();
+  await page.getByLabel('Address', { exact: true }).fill(plugin);
+  await page.getByRole('button', { name: /Read it and add it/ }).click();
   await expect(page.getByText('Waiting for your approval')).toBeVisible();
   const secret = (await page.locator('[data-secret]').innerText()).trim();
   expect(secret).toMatch(/^[0-9a-f]{64}$/);

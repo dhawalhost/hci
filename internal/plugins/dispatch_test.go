@@ -4,8 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
+	"net/http/httptest"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -350,5 +353,76 @@ func TestNewRevisionReachesAPlugin(t *testing.T) {
 	rs := f.requests()
 	if len(rs) != 1 || !contains(string(rs[0].Body), res.Revision.ID.String()) || contains(string(rs[0].Body), "Private words") {
 		t.Fatalf("%d requests: %s", len(rs), rs[0].Body)
+	}
+}
+
+// A bundled plugin goes through the same fanout and dispatcher as any other, and
+// its message reaches the address the owner gave, which is never stored in the
+// plugins table.
+func TestBundledPluginReceivesEvents(t *testing.T) {
+	f, ctx, ws := setup(t), context.Background(), identity.MustParse(wsA)
+	var got []string
+	hook := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		f.mu.Lock()
+		got = append(got, string(b))
+		f.mu.Unlock()
+	}))
+	t.Cleanup(hook.Close)
+	p, err := f.svc.InstallBundled(ctx, ws, owner, "chat-notice", hook.URL+"/T0K3N")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.Status != plugins.StatusEnabled || !plugins.IsBuiltin(p.BaseURL) {
+		t.Fatalf("installed: %+v", p)
+	}
+	var stored string
+	if err := f.db.Owner.QueryRow(ctx, `SELECT base_url || manifest::text || coalesce(secret_ref,'') FROM plugins WHERE id=$1`, p.ID.String()).Scan(&stored); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(stored, "T0K3N") {
+		t.Fatal("the address was stored in the plugins table")
+	}
+	if _, err := f.svc.InstallBundled(ctx, ws, owner, "chat-notice", hook.URL); !errors.Is(err, plugins.ErrExists) {
+		t.Fatalf("twice: %v", err)
+	}
+	// Not listening for revision.created: nothing is queued. Listening for published.
+	if err := f.fanout().Handle(ctx, f.event(ws, "revision.created")); err != nil {
+		t.Fatal(err)
+	}
+	if n, _ := f.dispatcher().RunOnce(ctx); n != 0 {
+		t.Fatalf("an unsubscribed event was queued: %d", n)
+	}
+	ev := f.event(ws, "publication.delivered")
+	if err := f.fanout().Handle(ctx, ev); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := f.dispatcher().RunOnce(ctx); err != nil || n != 1 {
+		t.Fatalf("%d %v", n, err)
+	}
+	if st, _, _ := f.delivery(t, ev.ID.String()); st != "delivered" {
+		t.Fatalf("delivery %s", st)
+	}
+	f.mu.Lock()
+	last, n := "", len(got)
+	if n > 0 {
+		last = got[n-1]
+	}
+	f.mu.Unlock()
+	if n < 2 || !strings.Contains(last, "a post was published") {
+		t.Fatalf("messages: %q", got)
+	}
+	// There is no manifest to refresh and no signing secret to renew.
+	if _, err := f.svc.Refresh(ctx, ws, owner, p.ID); !errors.Is(err, plugins.ErrBuiltinAction) {
+		t.Fatalf("refresh: %v", err)
+	}
+	if _, err := f.svc.RotateSecret(ctx, ws, owner, p.ID); !errors.Is(err, plugins.ErrBuiltinAction) {
+		t.Fatalf("rotate: %v", err)
+	}
+	if _, err := f.svc.InstallBundled(ctx, ws, owner, "no-such", hook.URL); !errors.Is(err, plugins.ErrNotBundled) {
+		t.Fatalf("unknown: %v", err)
+	}
+	if err := f.svc.Remove(ctx, ws, owner, p.ID); err != nil {
+		t.Fatal(err)
 	}
 }

@@ -1,5 +1,9 @@
 # Writing an HCI plugin
 
+Most owners never need to write one: HCI ships a **Chat notice** (Slack or Discord) and a **Webhook** (any address that
+accepts JSON) that run inside HCI. Add them from the editor's Plugins page. Write a plugin only for something they do
+not cover.
+
 A plugin is a small web server that you run yourself, in any language. HCI calls it over HTTPS. It can do two things:
 
 - **Hear about events** (a revision was saved, a publication finished or failed).

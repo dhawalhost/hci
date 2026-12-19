@@ -1,19 +1,24 @@
 {{define "body"}}{{$p := .}}{{with .Plugin}}<div class="wrap page narrow">
 <p class="lede"><a href="/plugins">All plugins</a></p>
-<h1 class="heading">{{.Plugin.Name}} <span class="account">{{.Plugin.Version}}</span></h1>
-<p><span class="state s-{{.Plugin.Status}}">{{.Plugin.State}}</span> <span class="account">{{.Address}}</span></p>
+<h1 class="heading">{{.Plugin.Name}}{{if not .Bundled}} <span class="account">{{.Plugin.Version}}</span>{{end}}</h1>
+<p><span class="state s-{{.Plugin.Status}}">{{.Plugin.State}}</span> <span class="account">{{if .Bundled}}Ships with HCI{{else}}{{.Address}}{{end}}</span></p>
 {{with .Plugin.Description}}<p>{{.}}</p>{{end}}
 {{with .Secret}}<section class="panel" id="secret">
   <h2>Signing secret</h2>
   <p>The plugin uses this to check that a request came from HCI. Copy it into the plugin now. It cannot be shown again.</p>
   <p><code class="secret" data-secret>{{.}}</code></p>
 </section>{{end}}
-<section class="panel">
+{{if .Bundled}}<section class="panel">
+  <h2>What it does</h2>
+  <p>Sends a message when {{.When}}.</p>
+  <p>{{.Detail}}</p>
+  <p class="when">It runs inside HCI. The address you gave is kept encrypted and cannot be shown again. To change it, remove the plugin and add it again.</p>
+</section>{{else}}<section class="panel">
   <h2>What it asks for</h2>
   <ul>{{range .Asks}}<li>{{.}}</li>{{else}}<li>No access to your posts.</li>{{end}}</ul>
   {{range .Plugin.Gives}}<p>{{.}}</p>{{end}}
   {{if .Pending}}<form method="post" action="/plugins/{{.Plugin.ID}}/approve"><input type="hidden" name="csrf" value="{{$p.CSRF}}"><button class="pill">Approve and turn on</button></form>{{end}}
-</section>
+</section>{{end}}
 {{if not .Pending}}<section class="panel">
   <h2>State</h2>
   <form method="post" action="/plugins/{{.Plugin.ID}}/{{if eq .Plugin.Status "enabled"}}off{{else}}on{{end}}"><input type="hidden" name="csrf" value="{{$p.CSRF}}"><button class="pill">{{if eq .Plugin.Status "enabled"}}Turn off{{else}}Turn on{{end}}</button></form>
@@ -32,7 +37,7 @@
   {{if .Report.Recent}}<ul class="cards">{{range .Report.Recent}}<li><p>{{words .Event}} <span class="state s-{{.Status}}">{{.Status}}</span> <span class="when">{{date .Created}}</span></p>
     {{if .Error}}<p class="problem">{{.Error}}</p>{{end}}</li>{{end}}</ul>{{end}}
 </section>{{end}}
-{{if not .Pending}}<section class="panel">
+{{if and (not .Pending) (not .Bundled)}}<section class="panel">
   <h2>Maintenance</h2>
   <form method="post" action="/plugins/{{.Plugin.ID}}/refresh"><input type="hidden" name="csrf" value="{{$p.CSRF}}"><button class="pill">Read the manifest again</button></form>
   <form method="post" action="/plugins/{{.Plugin.ID}}/secret"><input type="hidden" name="csrf" value="{{$p.CSRF}}"><button class="pill">New signing secret</button></form>
@@ -40,7 +45,7 @@
 <section class="panel">
   <h2>Remove</h2>
   <form method="post" action="/plugins/{{.Plugin.ID}}/remove"><input type="hidden" name="csrf" value="{{$p.CSRF}}">
-    <label class="check"><input type="checkbox" name="sure" value="yes"> Remove this plugin and its signing secret</label>
+    <label class="check"><input type="checkbox" name="sure" value="yes"> Remove this plugin and the {{if .Bundled}}address it keeps{{else}}signing secret{{end}}</label>
     <button class="pill danger">Remove</button></form>
 </section>
 </div>{{end}}{{end}}

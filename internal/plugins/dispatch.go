@@ -202,17 +202,26 @@ func (d *Dispatcher) finish(ctx context.Context, dl Delivery, status string, now
 func (d *Dispatcher) post(ctx context.Context, p Plugin, dl Delivery, secret []byte) (int, error) {
 	ctx, cancel := context.WithTimeout(ctx, d.CallTimeout)
 	defer cancel()
-	ts := strconv.FormatInt(d.Clock().UTC().Unix(), 10)
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, p.BaseURL+EventsPath, bytes.NewReader(dl.Payload))
+	var req *http.Request
+	var err error
+	if b, ok := BuiltinOf(p); ok {
+		// A bundled plugin: the "secret" is the address it sends to.
+		req, err = b.request(ctx, string(secret), dl)
+	} else {
+		ts := strconv.FormatInt(d.Clock().UTC().Unix(), 10)
+		req, err = http.NewRequestWithContext(ctx, http.MethodPost, p.BaseURL+EventsPath, bytes.NewReader(dl.Payload))
+		if err == nil {
+			req.Header.Set("Content-Type", "application/json")
+			req.Header.Set("User-Agent", "hci-plugin-host")
+			req.Header.Set(HeaderSignature, Sign(dl.Payload, ts, secret))
+			req.Header.Set(HeaderTimestamp, ts)
+			req.Header.Set(HeaderEvent, dl.Event)
+			req.Header.Set("Idempotency-Key", dl.ID.String())
+		}
+	}
 	if err != nil {
 		return 0, err
 	}
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("User-Agent", "hci-plugin-host")
-	req.Header.Set(HeaderSignature, Sign(dl.Payload, ts, secret))
-	req.Header.Set(HeaderTimestamp, ts)
-	req.Header.Set(HeaderEvent, dl.Event)
-	req.Header.Set("Idempotency-Key", dl.ID.String())
 	resp, err := d.HTTP.Do(req)
 	if err != nil {
 		if errors.Is(err, ErrBlockedAddress) {

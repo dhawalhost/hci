@@ -356,6 +356,7 @@ type page struct {
 	Subscribers *subscribersPage
 	Home        *homePage
 	Plugins     *pluginsPage
+	Open        string // the bundled plugin whose form was just submitted
 	Plugin      *pluginPage
 
 	HasPlugins bool // the menu shows Plugins

@@ -395,4 +395,10 @@ Items marked **[review]** need an owner ruling; they are not blocking.
      the image under both the commit and the version, builds the version into the binaries, and creates the GitHub
      release. Deploying stays a visible commit that changes `image.tag`; CI does not push to `main`. `v1.0.0` waits for
      the API and plugin protocol to be stable.
-
+119. **Plugins ship with HCI, and the plugins page explains itself.** A page of "install a plugin by address" is empty
+     for anyone who does not host one. Two bundled plugins (Chat notice for Slack or Discord, and Webhook for Zapier,
+     Make, n8n or any server) run inside HCI and need nothing hosted. They use the same install, enable, delivery,
+     retry, audit and removal path as any plugin, so they are tested and behave the same. Only the last hop differs: HCI
+     makes the POST itself. Their address is the one setting and often carries a token, so it is kept in the encrypted
+     secret store (in the signing secret's place) and never shown again. Adding one sends a test message first and
+     stores nothing if it is refused. Messages carry ids and statuses only, as for every plugin (#108 onward).

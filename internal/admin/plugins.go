@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -55,15 +56,48 @@ var scopeWords = map[string]string{
 	"request_publish": "Ask you to publish a post (you still decide)",
 }
 
+// What each event means, in the owner's words.
+var eventWords = map[string]string{
+	"revision.created":      "a new version of a post is saved",
+	"publication.requested": "someone asks to publish a post",
+	"publication.published": "a post goes live",
+	"publication.failed":    "publishing a post fails",
+}
+
+// eventsInWords reads events as a sentence: "a post goes live, or publishing fails".
+func eventsInWords(ev []string) string {
+	var w []string
+	for _, e := range ev {
+		if x, ok := eventWords[e]; ok {
+			w = append(w, x)
+		}
+	}
+	switch len(w) {
+	case 0:
+		return ""
+	case 1:
+		return w[0]
+	}
+	return strings.Join(w[:len(w)-1], ", ") + ", or " + w[len(w)-1]
+}
+
 type pluginRow struct {
 	ID, Name, Version, Description string
 	Status, State                  string // State: the words the owner reads
 	Gives                          []string
+	Bundled                        bool
+}
+
+// bundledCard is a plugin that ships with HCI and is not installed yet.
+type bundledCard struct {
+	Name, Title, Summary, Detail, Field, Placeholder, Help string
+	When                                                   string
 }
 
 type pluginsPage struct {
-	Items []pluginRow
-	Ready bool // the server can keep signing secrets
+	Items   []pluginRow
+	Bundled []bundledCard
+	Ready   bool // the server can keep signing secrets
 }
 
 type pluginPage struct {
@@ -77,6 +111,9 @@ type pluginPage struct {
 	Pending     bool // waiting for approval
 	Report      DeliveryReport
 	Secret      string // shown once, right after install or a new secret
+	Bundled     bool   // ships with HCI: no server, no signing secret
+	Detail      string
+	When        string
 }
 
 func gives(m plugins.Manifest) []string {
@@ -112,6 +149,9 @@ func (s *server) pluginRow(p plugins.Plugin) pluginRow {
 	if m, err := plugins.ParseManifest(p.Manifest); err == nil {
 		row.Description, row.Gives = m.Description, gives(m)
 	}
+	if b, ok := plugins.BuiltinOf(p); ok {
+		row.Name, row.Bundled = b.Title, true
+	}
 	return row
 }
 
@@ -133,11 +173,19 @@ func (s *server) showPlugins(w http.ResponseWriter, r *http.Request, sess sessio
 		return
 	}
 	pp := &pluginsPage{Ready: s.svc.Plugins.Secrets != nil}
+	have := map[string]bool{}
 	for _, p := range list {
 		pp.Items = append(pp.Items, s.pluginRow(p))
+		have[p.Name] = true
+	}
+	for _, b := range plugins.Builtins() {
+		if !have[b.Name] {
+			pp.Bundled = append(pp.Bundled, bundledCard{Name: b.Name, Title: b.Title, Summary: b.Summary, Detail: b.Detail,
+				Field: b.Field, Placeholder: b.Placeholder, Help: b.Help, When: eventsInWords(b.Events)})
+		}
 	}
 	s.render(w, status, "plugins", page{Title: "Plugins", Section: "plugins", Email: sess.Email, CSRF: sess.CSRF, Message: msg,
-		Text: r.PostForm.Get("address"), Plugins: pp})
+		Text: r.PostForm.Get("address"), Plugins: pp, Open: r.PostForm.Get("bundled")})
 }
 
 func (s *server) plugins(w http.ResponseWriter, r *http.Request, sess session) {
@@ -168,6 +216,10 @@ func (s *server) showPlugin(w http.ResponseWriter, r *http.Request, sess session
 	}
 	pg := &pluginPage{Plugin: s.pluginRow(p), Address: p.BaseURL, Kind: p.DestinationKind, Secret: secret,
 		Pending: p.Status == plugins.StatusPending}
+	if b, ok := plugins.BuiltinOf(p); ok {
+		pg.Bundled, pg.Detail, pg.Address = true, b.Detail, ""
+		pg.When = eventsInWords(b.Events)
+	}
 	for _, sc := range p.RequestedScopes {
 		pg.Asks = append(pg.Asks, scopeWords[sc])
 	}
@@ -215,6 +267,12 @@ func explainPlugin(err error) (string, bool) {
 		return "That address is not on the public internet, so it is not allowed.", true
 	case errors.Is(err, plugins.ErrExists):
 		return "A plugin with that name or destination is already installed.", true
+	case errors.Is(err, plugins.ErrBuiltinRefused):
+		return "The address did not accept the test message, so nothing was added. Check that you copied it whole. " + err.Error() + ".", true
+	case errors.Is(err, plugins.ErrNotBundled):
+		return "There is no bundled plugin with that name.", true
+	case errors.Is(err, plugins.ErrBuiltinAction):
+		return "A bundled plugin is part of HCI. It has no manifest or signing secret to renew.", true
 	case errors.Is(err, plugins.ErrNoSecrets):
 		return "Set HCI_SECRETS_KEY on the server first: the plugin's signing secret needs somewhere to be kept.", true
 	case errors.Is(err, plugins.ErrInUse):
@@ -255,6 +313,28 @@ func (s *server) installPlugin(w http.ResponseWriter, r *http.Request, sess sess
 	s.showPlugin(w, r, sess, p.ID, http.StatusOK, "Installed. It does nothing until you approve it.", secret)
 }
 
+// installBundled adds a plugin that ships with HCI. The address it is given is
+// tested first; nothing is stored if the test message is refused.
+func (s *server) installBundled(w http.ResponseWriter, r *http.Request, sess session) {
+	if !s.pluginsAvailable(w, r, sess) {
+		return
+	}
+	name := r.PathValue("name")
+	p, err := s.svc.Plugins.InstallBundled(r.Context(), s.ws, s.pluginActor(sess), name, r.PostForm.Get("target"))
+	if err != nil {
+		if msg, ok := explainPlugin(err); ok {
+			r.PostForm.Set("bundled", name)
+			s.showPlugins(w, r, sess, http.StatusUnprocessableEntity, msg)
+			return
+		}
+		s.log.Warn("bundled plugin install failed", "plugin", name, "err", err.Error())
+		r.PostForm.Set("bundled", name)
+		s.showPlugins(w, r, sess, http.StatusUnprocessableEntity, "That address could not be reached. Check that it is public and uses https.")
+		return
+	}
+	s.showPlugin(w, r, sess, p.ID, http.StatusOK, "Added and on. A test message was sent to your address.", "")
+}
+
 // change runs one change to a plugin and shows the plugin afterwards.
 func (s *server) change(done string, do func(ctx context.Context, id identity.ID, who plugins.Actor, r *http.Request) (secret string, err error)) handler {
 	return func(w http.ResponseWriter, r *http.Request, sess session) {
@@ -282,6 +362,7 @@ func (s *server) pluginRoutes(mux *http.ServeMux) {
 	svc := s.svc.Plugins
 	mux.HandleFunc("GET /plugins", s.signedIn(s.plugins))
 	mux.HandleFunc("POST /plugins", s.signedIn(s.installPlugin))
+	mux.HandleFunc("POST /plugins-bundled/{name}", s.signedIn(s.installBundled))
 	mux.HandleFunc("GET /plugins/{id}", s.signedIn(s.plugin))
 	mux.HandleFunc("POST /plugins/{id}/approve", s.signedIn(s.change("Approved. The plugin is on.",
 		func(ctx context.Context, id identity.ID, who plugins.Actor, _ *http.Request) (string, error) {

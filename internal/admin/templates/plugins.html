@@ -1,17 +1,45 @@
 {{define "body"}}{{$p := .}}<div class="wrap page narrow">
 <h1 class="heading">Plugins</h1>
-<p class="lede">Programs on other servers that hear about your posts or publish them somewhere new. Each one runs on its own, and you decide what it may do.</p>
+<p class="lede">A plugin lets HCI tell something else when things happen to your posts, or publish them somewhere new. You choose each one and see what it hears.</p>
+
+<section class="panel">
+  <h2>How it works</h2>
+  <ol class="steps">
+    <li><strong>Add one.</strong> Pick a plugin below, or paste the address of one you or someone else runs.</li>
+    <li><strong>It hears about events.</strong> When a post is saved, sent to be published, goes live or fails, HCI sends the plugin a short message with ids only. No titles and no text from your posts.</li>
+    <li><strong>You stay in charge.</strong> A plugin never edits a post. It does nothing until you add it, and you can turn it off or remove it on its page, which also shows what it received.</li>
+  </ol>
+</section>
+
+{{if .Plugins.Items}}<h2 class="subhead">Added</h2>
 <ul class="cards">{{range .Plugins.Items}}<li>
-  <h2><a href="/plugins/{{.ID}}">{{.Name}}</a> <span class="account">{{.Version}}</span></h2>
+  <h3><a href="/plugins/{{.ID}}">{{.Name}}</a> <span class="account">{{if .Bundled}}Ships with HCI{{else}}{{.Version}}{{end}}</span></h3>
   <p><span class="state s-{{.Status}}">{{.State}}</span>{{with .Description}} {{.}}{{end}}</p>
   {{range .Gives}}<p class="when">{{.}}</p>{{end}}
-</li>{{else}}<li><p>No plugins yet.</p></li>{{end}}</ul>
+</li>{{end}}</ul>{{end}}
+
+{{if .Plugins.Bundled}}<h2 class="subhead">Ships with HCI</h2>
+<p class="lede tight">These run inside HCI, so there is nothing to host. Each sends a test message when you add it, so a wrong address shows up now.</p>
+<ul class="cards">{{range .Plugins.Bundled}}{{$b := .}}<li>
+  <h3>{{.Title}}</h3>
+  <p>{{.Summary}}</p>
+  <p class="when">Sends a message when {{.When}}.</p>
+  <p class="when">{{.Detail}}</p>
+  {{if $.Plugins.Ready}}<details{{if eq $p.Open $b.Name}} open{{end}}><summary>Add {{.Title}}</summary>
+  <form method="post" action="/plugins-bundled/{{.Name}}"><input type="hidden" name="csrf" value="{{$p.CSRF}}">
+    <label class="field">{{.Field}} <input type="url" name="target" required autocomplete="off" spellcheck="false" placeholder="{{.Placeholder}}"></label>
+    <p class="when">{{.Help}}</p>
+    <button class="pill">Send a test and add it</button>
+  </form></details>{{end}}
+</li>{{end}}</ul>{{end}}
+
 <section class="panel">
-  <h2>Install a plugin</h2>
-  {{if .Plugins.Ready}}<p>Paste the https address of the plugin. HCI reads its manifest from <code>/.well-known/hci-plugin.json</code> and shows you what it asks for. Nothing runs until you approve it.</p>
+  <h2>Add one that runs elsewhere</h2>
+  {{if .Plugins.Ready}}<p>A plugin can be any small web service that follows the plugin guide: it can hear events, or publish posts to a new place. Paste its https address. HCI reads what it offers from <code>/.well-known/hci-plugin.json</code> and shows you what it asks for before anything runs.</p>
   <form method="post" action="/plugins"><input type="hidden" name="csrf" value="{{.CSRF}}">
     <label class="field">Address <input type="url" name="address" required autocomplete="off" spellcheck="false" placeholder="https://plugin.example.com" value="{{.Text}}"></label>
-    <button class="pill">Read the manifest and install</button>
-  </form>{{else}}<p>To install plugins, set <code>HCI_SECRETS_KEY</code> (32 or more random characters) for the editor and the worker, then restart them.</p>{{end}}
+    <button class="pill">Read it and add it</button>
+  </form>
+  <p class="when">Writing one? See <a href="https://github.com/dhawalhost/hci/blob/main/docs/PLUGINS.md">the plugin guide</a>. <code>hci plugin test</code> checks yours before you add it.</p>{{else}}<p>To add plugins, set <code>HCI_SECRETS_KEY</code> (32 or more random characters) for the editor and the worker, then restart them.</p>{{end}}
 </section>
 </div>{{end}}
