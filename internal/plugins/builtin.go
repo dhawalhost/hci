@@ -278,10 +278,3 @@ func announcement(x Exec) string {
 	}
 	return "A new post is live."
 }
-
-func str(v any) string {
-	if s, ok := v.(string); ok && s != "" {
-		return s
-	}
-	return "unknown"
-}
