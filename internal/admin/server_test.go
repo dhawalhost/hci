@@ -290,7 +290,7 @@ func TestSignInAndEdit(t *testing.T) {
 	// The owner signs in, writes and previews.
 	me := newBrowser()
 	code, page, _ := me.do("GET", "/login", nil, "")
-	if code != 200 || !strings.Contains(page, "Posts</h1>") {
+	if code != 200 || !strings.Contains(page, "Nothing is out of step</h1>") {
 		t.Fatalf("sign in: %d %s", code, page)
 	}
 	_, page, _ = me.do("GET", "/new", nil, "")
@@ -504,6 +504,11 @@ func TestSignInAndEdit(t *testing.T) {
 		t.Errorf("DEV got %v", sent)
 	}
 	mu.Unlock()
+	// The board shows both places, and sending from it comes back to it.
+	_, home, _ := me.do("GET", "/", nil, "")
+	if !strings.Contains(home, `aria-label="Blog: Live"`) || !strings.Contains(home, `aria-label="Email: Not sent"`) {
+		t.Errorf("board: %s", home)
+	}
 	code, out2, _ = me.do("GET", "/activity", nil, "")
 	if code != 200 || !strings.Contains(out2, "DEV.to") || !strings.Contains(out2, "Check destination") {
 		t.Errorf("activity: %d %s", code, out2)

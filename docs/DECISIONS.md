@@ -419,3 +419,10 @@ Items marked **[review]** need an owner ruling; they are not blocking.
      the words, not the markup, because a site may rewrite markup. Hashnode offers no delete: it can only remove a
      post for good, and that is not undoable. Canonical links are sent only where the site records them (DEV.to, Ghost).
      They are tested against fake sites; trying each against a real account is still to do.
+124. **The blog has themes, chosen in the editor.** A theme is a home page layout and a set of colours over the same
+     posts and addresses. The choice is one row in `site_keys`; `?theme=` previews another without choosing it. The
+     blog still sends no scripts: a reader's light or dark and text size are a cookie the server reads.
+125. **Comments are held until the owner approves them, and are closed until opened.** The blog's role cannot read or
+     write the table. It may call two functions: one returns approved comments, one queues a new one, within limits.
+     Only the name the reader gives and their words are kept: no email, address or account. Comments are plain text.
+

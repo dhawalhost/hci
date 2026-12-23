@@ -19,7 +19,8 @@ func (s PostList) Entries(ctx context.Context, ws identity.ID) ([]Entry, error) 
 		       d.kind, p.status, p.delivered_revision_id IS DISTINCT FROM a.head_revision_id AND p.remote_content_id IS NOT NULL,
 		       EXISTS (SELECT 1 FROM newsletter_issues i JOIN publications m ON m.workspace_id=i.workspace_id AND m.remote_content_id=i.post_id
 		               WHERE m.workspace_id=a.workspace_id AND m.asset_id=a.id)
-		       , COALESCE((SELECT d2.sequence FROM content_revisions d2 WHERE d2.asset_id=a.id AND d2.id=p.delivered_revision_id),0)
+		       , COALESCE((SELECT d2.sequence FROM content_revisions d2 WHERE d2.asset_id=a.id AND d2.id=p.delivered_revision_id),0),
+		       COALESCE(a.head_revision_id::text,''), COALESCE(d.id::text,''), COALESCE(p.remote_url,''), COALESCE(p.draft AND p.remote_content_id IS NOT NULL, false)
 		FROM (SELECT * FROM content_assets WHERE workspace_id=$1 AND deleted_at IS NULL ORDER BY updated_at DESC, id DESC LIMIT 200) a
 		LEFT JOIN content_revisions r ON r.workspace_id=a.workspace_id AND r.id=a.head_revision_id
 		LEFT JOIN publications p ON p.workspace_id=a.workspace_id AND p.asset_id=a.id
@@ -37,8 +38,11 @@ func (s PostList) Entries(ctx context.Context, ws identity.ID) ([]Entry, error) 
 			kind, status *string
 			behind       *bool
 			live         int64
+			dest, remote string
+			draft        bool
 		)
-		if err := rows.Scan(&id, &e.Title, &e.Slug, &e.Version, &e.Cover, &e.Updated, &kind, &status, &behind, &e.Emailed, &live); err != nil {
+		if err := rows.Scan(&id, &e.Title, &e.Slug, &e.Version, &e.Cover, &e.Updated, &kind, &status, &behind, &e.Emailed, &live,
+			&e.Head, &dest, &remote, &draft); err != nil {
 			return nil, err
 		}
 		if e.ID, err = identity.Parse(id); err != nil {
@@ -54,7 +58,7 @@ func (s PostList) Entries(ctx context.Context, ws identity.ID) ([]Entry, error) 
 				name = n
 			}
 			last := &out[len(out)-1]
-			last.States = append(last.States, State{Destination: name, Status: publishing.PublicationStatus(*status),
+			last.States = append(last.States, State{ID: dest, URL: remote, Draft: draft, Destination: name, Status: publishing.PublicationStatus(*status),
 				Behind: behind != nil && *behind, Live: live})
 		}
 	}

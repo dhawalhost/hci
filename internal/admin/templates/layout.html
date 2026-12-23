@@ -21,6 +21,8 @@
       <div>
         <a href="/approvals">Approvals{{with .Asking}} <em>{{.}}</em>{{end}}</a>
         <a href="/conflicts">Conflicts{{with .Clashing}} <em>{{.}}</em>{{end}}</a>
+        <a href="/comments" {{if eq .Section "comments"}}aria-current="page"{{end}}>Comments{{with .Commented}} <em>{{.}}</em>{{end}}</a>
+        <a href="/appearance" {{if eq .Section "appearance"}}aria-current="page"{{end}}>Appearance</a>
         <a href="/activity">Activity</a>
         <a href="/sources">Sources</a>
         <a href="/connections">Connections</a>

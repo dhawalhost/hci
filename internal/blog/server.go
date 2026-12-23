@@ -19,7 +19,7 @@ import (
 	"github.com/dhawalhost/hci/internal/adapters/ownedblog"
 )
 
-//go:embed templates/*.html static/style.css static/bricolage-1.ttf static/OFL.txt
+//go:embed templates/*.html static/style.css static/themes.css static/bricolage-1.ttf static/OFL.txt
 var files embed.FS
 
 const (
@@ -34,9 +34,10 @@ type server struct {
 	pages map[string]*template.Template
 	css   []byte
 	// cssVersion changes with the stylesheet, so a deploy is never styled by a cached one.
-	cssVersion string
-	about      template.HTML
-	limit      limiter
+	cssVersion   string
+	about        template.HTML
+	limit        limiter
+	commentLimit limiter
 }
 
 type page struct {
@@ -56,6 +57,16 @@ type page struct {
 	Related     []Post
 	Query       string
 	Notice      notice
+	Theme       string
+	Preview     bool // a theme being tried, not the chosen one
+	Reading     appearance
+	Path        string // where the reader is, to come back to
+	Years       []Year
+	Series      []Series
+	Parts       *Series
+	Older       *Post
+	Newer       *Post
+	Talk        *talk
 }
 
 // NewHandler serves the site. ping may be nil; otherwise it backs /readyz.
@@ -64,6 +75,11 @@ func NewHandler(site Site, store Store, log *slog.Logger, ping func(context.Cont
 	if err != nil {
 		return nil, err
 	}
+	themed, err := files.ReadFile("static/themes.css")
+	if err != nil {
+		return nil, err
+	}
+	css = append(css, themed...)
 	s := &server{site: site, store: store, log: log, css: css, pages: map[string]*template.Template{},
 		about: template.HTML(ownedblog.RenderMarkdown(site.About))} // #nosec G203 -- renderer escapes raw HTML
 	sum := sha256.Sum256(css)
@@ -71,19 +87,25 @@ func NewHandler(site Site, store Store, log *slog.Logger, ping func(context.Cont
 	funcs := template.FuncMap{
 		"date":    func(t time.Time) string { return t.UTC().Format("2 January 2006") },
 		"minutes": minutes,
+		"short":   func(t time.Time) string { return t.UTC().Format("2 Jan") },
+		"iso10":   func(t time.Time) string { return t.UTC().Format(time.DateOnly) },
 		"initial": func(name string) string {
 			for _, r := range name {
 				return strings.ToUpper(string(r))
 			}
 			return ""
 		},
-		"topicPath": func(t string) string { return "/topics/" + url.PathEscape(t) },
-		"iso":       func(t time.Time) string { return t.UTC().Format(time.RFC3339) },
+		"topicPath":  func(t string) string { return "/topics/" + url.PathEscape(t) },
+		"seriesPath": func(t string) string { return "/series/" + url.PathEscape(t) },
+		"labels":     labels,
+		"seriesOf":   seriesName,
+		"inc":        func(i int) int { return i + 1 },
+		"iso":        func(t time.Time) string { return t.UTC().Format(time.RFC3339) },
 		"day": func(a, b time.Time) bool {
 			return a.UTC().Format(time.DateOnly) == b.UTC().Format(time.DateOnly)
 		},
 	}
-	for _, name := range []string{"home", "post", "about", "missing", "search", "subscribe"} {
+	for _, name := range []string{"home", "post", "about", "missing", "search", "subscribe", "archive", "series"} {
 		t, err := template.New("layout.html").Funcs(funcs).ParseFS(files, "templates/layout.html", "templates/cards.html", "templates/signup.html", "templates/"+name+".html")
 		if err != nil {
 			return nil, err
@@ -96,10 +118,15 @@ func NewHandler(site Site, store Store, log *slog.Logger, ping func(context.Cont
 		mux.Handle("GET /media/{name}", site.Media)
 	}
 	mux.HandleFunc("GET /posts/{slug}", s.post)
+	mux.HandleFunc("POST /posts/{slug}/comments", s.comment)
 	mux.HandleFunc("GET /topics/{topic}", s.topic)
 	mux.HandleFunc("GET /covers/{name}", s.cover)
 	mux.HandleFunc("GET /about", s.aboutPage)
 	mux.HandleFunc("GET /search", s.search)
+	mux.HandleFunc("GET /archive", s.archive)
+	mux.HandleFunc("GET /series/{name}", s.series)
+	mux.HandleFunc("GET /llms.txt", s.llms)
+	mux.HandleFunc("POST /appearance", s.setAppearance)
 	if site.Subscriptions != nil {
 		mux.HandleFunc("GET /subscribe", s.subscribePage)
 		mux.HandleFunc("POST /subscribe", s.subscribe)
@@ -164,6 +191,8 @@ func secure(next http.Handler) http.Handler {
 
 func (s *server) render(w http.ResponseWriter, r *http.Request, status int, name string, p page) {
 	p.Site, p.CSSVersion = s.site, s.cssVersion
+	p.Theme, p.Preview = s.theme(r)
+	p.Reading, p.Path = readAppearance(r), r.URL.RequestURI()
 	if p.Type == "" {
 		p.Type = "website"
 	}
@@ -173,8 +202,14 @@ func (s *server) render(w http.ResponseWriter, r *http.Request, status int, name
 		return
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	// A page dressed for one reader must not be handed to the next.
+	w.Header().Set("Vary", "Cookie")
 	if status == http.StatusOK {
-		w.Header().Set("Cache-Control", "public, max-age=60")
+		if _, err := r.Cookie(appearanceCookie); err == nil || p.Preview {
+			w.Header().Set("Cache-Control", "private, max-age=60")
+		} else {
+			w.Header().Set("Cache-Control", "public, max-age=60")
+		}
 	}
 	w.WriteHeader(status)
 	_, _ = w.Write(buf.Bytes())
@@ -196,7 +231,7 @@ func (s *server) home(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.render(w, r, http.StatusOK, "home", page{Title: s.site.Title, Description: s.site.Tagline,
-		Canonical: s.site.BaseURL + "/", Posts: posts, Topics: topics(posts)})
+		Canonical: s.site.BaseURL + "/", Posts: lead(posts), Years: byYear(posts), Series: seriesList(posts), Topics: topics(posts)})
 }
 
 func (s *server) topic(w http.ResponseWriter, r *http.Request) {
@@ -208,7 +243,7 @@ func (s *server) topic(w http.ResponseWriter, r *http.Request) {
 	name := r.PathValue("topic")
 	var posts []Post
 	for _, p := range all {
-		if slices.Contains(p.Tags, name) {
+		if slices.Contains(labels(p.Tags), name) {
 			posts = append(posts, p)
 		}
 	}
@@ -217,7 +252,7 @@ func (s *server) topic(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.render(w, r, http.StatusOK, "home", page{Title: name + " · " + s.site.Title, Description: "Posts about " + name,
-		Canonical: s.site.BaseURL + "/topics/" + url.PathEscape(name), Posts: posts, Topics: topics(all), Topic: name})
+		Canonical: s.site.BaseURL + "/topics/" + url.PathEscape(name), Posts: posts, Years: byYear(posts), Series: seriesList(all), Topics: topics(all), Topic: name})
 }
 
 func (s *server) cover(w http.ResponseWriter, r *http.Request) {
@@ -231,26 +266,57 @@ func (s *server) cover(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write([]byte(coverSVG(slug)))
 }
 
-func (s *server) post(w http.ResponseWriter, r *http.Request) {
-	p, err := s.store.Get(r.Context(), r.PathValue("slug"))
+// gone answers for a post that cannot be read.
+func (s *server) gone(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
 	case errors.Is(err, ErrNotFound):
 		s.missing(w, r, http.StatusNotFound)
 	case errors.Is(err, ErrRemoved):
 		s.missing(w, r, http.StatusGone)
-	case err != nil:
-		s.fail(w, r, err)
 	default:
-		all, err := s.store.List(r.Context(), listLimit)
-		if err != nil {
-			s.fail(w, r, err)
-			return
-		}
-		s.render(w, r, http.StatusOK, "post", page{Title: p.Title + " · " + s.site.Title, Description: p.Description,
-			Canonical: s.postURL(p.Slug), Type: "article", Post: p, Image: s.absolute(p.Cover),
-			Contents: contents(p.HTML), Related: related(p, all, 3),
-			Body: template.HTML(p.HTML)}) // #nosec G203 -- produced by ownedblog.Render
+		s.fail(w, r, err)
 	}
+}
+
+func (s *server) post(w http.ResponseWriter, r *http.Request) {
+	// A slug holds no dots, so ".md" can only be asking for the Markdown.
+	if slug, ok := strings.CutSuffix(r.PathValue("slug"), ".md"); ok {
+		s.markdown(w, r, slug)
+		return
+	}
+	s.showPost(w, r, http.StatusOK, r.PathValue("slug"), nil)
+}
+
+// showPost draws a post. draft is a comment being handed back to its writer.
+func (s *server) showPost(w http.ResponseWriter, r *http.Request, status int, slug string, draft *talk) {
+	p, err := s.store.Get(r.Context(), slug)
+	if err != nil {
+		s.gone(w, r, err)
+		return
+	}
+	var section *talk
+	if store, ok := s.store.(commentStore); ok {
+		list, open, err := store.Comments(r.Context(), slug)
+		if err != nil {
+			// The post still reads without its comments.
+			s.log.WarnContext(r.Context(), "comments unavailable", "err", err)
+		} else if open {
+			if section = draft; section == nil {
+				section = &talk{Sent: r.URL.Query().Get("commented") == "1"}
+			}
+			section.List = list
+		}
+	}
+	all, err := s.store.List(r.Context(), listLimit)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	older, newer := neighbours(p, all)
+	s.render(w, r, status, "post", page{Title: p.Title + " · " + s.site.Title, Description: p.Description,
+		Canonical: s.postURL(p.Slug), Type: "article", Post: p, Image: s.absolute(p.Cover),
+		Contents: contents(p.HTML), Related: related(p, all, 3), Parts: inSeries(p, all), Older: older, Newer: newer, Talk: section,
+		Body: template.HTML(p.HTML)}) // #nosec G203 -- produced by ownedblog.Render
 }
 
 // absolute turns an uploaded picture's address into a whole one, for other sites.
@@ -340,7 +406,7 @@ func (s *server) sitemap(w http.ResponseWriter, r *http.Request) {
 	set := struct {
 		XMLName xml.Name     `xml:"http://www.sitemaps.org/schemas/sitemap/0.9 urlset"`
 		URLs    []sitemapURL `xml:"url"`
-	}{URLs: []sitemapURL{{Loc: s.site.BaseURL + "/"}, {Loc: s.site.BaseURL + "/about"}}}
+	}{URLs: []sitemapURL{{Loc: s.site.BaseURL + "/"}, {Loc: s.site.BaseURL + "/about"}, {Loc: s.site.BaseURL + "/archive"}}}
 	for _, p := range list {
 		set.URLs = append(set.URLs, sitemapURL{Loc: s.postURL(p.Slug), LastMod: p.Updated.UTC().Format(time.DateOnly)})
 	}

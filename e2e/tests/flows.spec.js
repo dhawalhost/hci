@@ -1,6 +1,6 @@
 // These change the data, so they run after every screenshot has been taken.
 const { test, expect } = require('@playwright/test');
-const { editor, watch, signIn } = require('./helpers');
+const { editor, watch, signIn, noSidewaysScroll } = require('./helpers');
 
 test('write, format, publish and read a post', async ({ page }) => {
   const problems = watch(page);
@@ -83,4 +83,46 @@ test('sign up, confirm, get a post by email, unsubscribe', async ({ page, reques
   await page.goto(post.Unsubscribe);
   await page.getByRole('button', { name: 'Unsubscribe' }).click();
   await expect(page.getByRole('heading', { name: 'You are unsubscribed' })).toBeVisible();
+});
+
+test('the owner changes how the blog looks', async ({ page }) => {
+  await signIn(page);
+  await page.goto(editor + '/appearance');
+  await page.getByRole('button', { name: 'Use Journal' }).click();
+  await expect(page.getByText('Saved. The blog changes within a minute.')).toBeVisible();
+  await page.goto('/');
+  await expect(page.locator('body')).toHaveClass('theme-journal');
+  await page.goto(editor + '/appearance');
+  await page.getByRole('button', { name: 'Use Studio' }).click();
+});
+
+test('a comment shows only after the owner approves it', async ({ page }) => {
+  const problems = watch(page);
+  await signIn(page);
+  await page.goto(editor + '/comments');
+  await page.getByRole('button', { name: 'Open comments' }).click();
+  await expect(page.getByRole('button', { name: 'Close comments' })).toBeVisible();
+
+  await page.goto('/posts/small-services');
+  await page.getByLabel('Add a comment').fill('We split too early and paid for it.');
+  await page.getByLabel('Your name').fill('Ada');
+  await page.getByRole('button', { name: 'Send comment' }).click();
+  await expect(page.getByText('Your comment appears once Dhawal has read it.')).toBeVisible();
+  await expect(page.locator('.talk li')).toHaveCount(0);
+
+  await page.goto(editor + '/comments');
+  await page.getByLabel('Your reply to Ada').fill('What did you merge back first?');
+  await page.getByRole('button', { name: 'Approve' }).click();
+  await page.goto('/posts/small-services');
+  await page.reload(); // the page may be kept for a minute
+  await expect(page.getByText('We split too early and paid for it.')).toBeVisible();
+  await expect(page.getByText('What did you merge back first?')).toBeVisible();
+  await noSidewaysScroll(page);
+  await page.locator('#comments').screenshot({ path: 'test-results/comments.png' });
+  await page.setViewportSize({ width: 320, height: 700 });
+  await noSidewaysScroll(page);
+  await page.goto(editor + '/comments');
+  await noSidewaysScroll(page);
+  await page.screenshot({ path: 'test-results/comments-editor.png' });
+  expect(problems).toEqual([]);
 });

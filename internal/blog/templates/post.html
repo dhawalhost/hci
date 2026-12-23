@@ -18,6 +18,10 @@
     </div>
     {{with .Post.Cover}}<figure class="cover"><img src="{{.}}" alt=""></figure>{{end}}
   </header>
+  {{with .Parts}}<nav class="column parts" aria-label="Series">
+    <p>Part {{.Part}} of {{len .Posts}} in <a href="{{seriesPath .Name}}">{{.Name}}</a></p>
+    <ol>{{range $i, $p := .Posts}}<li>{{if eq (inc $i) $.Parts.Part}}<span aria-current="page">{{$p.Title}}</span>{{else}}<a href="/posts/{{$p.Slug}}">{{$p.Title}}</a>{{end}}</li>{{end}}</ol>
+  </nav>{{end}}
   <div class="layout">
     {{if gt (len .Contents) 1}}<aside class="toc"><nav aria-label="In this post"><h2>In this post</h2>
       <ol>{{range .Contents}}<li><a href="#{{.ID}}">{{.Text}}</a></li>{{end}}</ol></nav></aside>{{end}}
@@ -26,7 +30,8 @@
     </div>
   </div>
   <footer class="column endnote">
-    {{with .Post.Tags}}<p class="tags">{{range .}}<a href="{{topicPath .}}">{{.}}</a>{{end}}</p>{{end}}
+    {{with labels .Post.Tags}}<p class="tags">{{range .}}<a href="{{topicPath .}}">{{.}}</a>{{end}}</p>{{end}}
+    <p class="meta plaintext"><a href="/posts/{{.Post.Slug}}.md">Read this as Markdown</a></p>
     {{if .Site.Subscriptions}}<section class="subscribe">
       <h2>Get new posts by email</h2>
       {{template "signup" .}}
@@ -35,8 +40,31 @@
       <span class="avatar" aria-hidden="true">{{initial .Site.Author}}</span>
       <div><p>Written by {{.Site.Author}}</p><p class="about"><a href="/about">About the author</a></p></div>
     </div>
+    {{if or .Older .Newer}}<nav class="beside" aria-label="Posts before and after">
+      {{with .Older}}<a href="/posts/{{.Slug}}" rel="prev"><span>Before this</span>{{.Title}}</a>{{end}}
+      {{with .Newer}}<a href="/posts/{{.Slug}}" rel="next"><span>After this</span>{{.Title}}</a>{{end}}
+    </nav>{{end}}
   </footer>
 </article>
+{{with .Talk}}<section class="talk column" id="comments">
+  <h2>Comments</h2>
+  {{if .Sent}}<p class="said" role="status">Thank you. Your comment appears once {{$.Site.Author}} has read it.</p>{{end}}
+  {{if .List}}<ol>{{range .List}}<li>
+    <p class="meta"><strong>{{.Name}}</strong><time datetime="{{iso .At}}">{{date .At}}</time></p>
+    <p class="words">{{.Body}}</p>
+    {{if .Reply}}<div class="reply"><p class="meta"><strong>{{$.Site.Author}}</strong><span>author</span></p><p class="words">{{.Reply}}</p></div>{{end}}
+  </li>{{end}}</ol>{{end}}
+  <form method="post" action="/posts/{{$.Post.Slug}}/comments#comments">
+    {{with .Problem}}<p class="problem" role="alert">{{.}}</p>{{end}}
+    <label for="comment">Add a comment</label>
+    <textarea id="comment" name="comment" rows="4" required minlength="2" maxlength="2000">{{.Body}}</textarea>
+    <label for="name">Your name</label>
+    <input id="name" name="name" value="{{.Name}}" required maxlength="60" autocomplete="name">
+    <p class="visually-hidden" aria-hidden="true"><label>Leave this empty <input name="website" tabindex="-1" autocomplete="off"></label></p>
+    <button>Send comment</button>
+    <p class="meta">Shown after the author approves it. No account or email needed.</p>
+  </form>
+</section>{{end}}
 {{with .Related}}<section class="next column">
   <h2>Read next</h2>
   <ol class="feed">{{range .}}{{template "card" .}}{{end}}</ol>

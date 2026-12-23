@@ -11,7 +11,7 @@ test('the sign-in page looks right', async ({ page }) => {
 // Fixed text keeps the screenshots the same from one run to the next.
 async function freezeClock(page) {
   await page.evaluate(() => {
-    const fixed = { '.when, .history span': '1 Mar 2026 09:00 UTC', '.slip .when': 'edited 1 March', '.ledger .day': '1', '.month h2': 'March 2026' };
+    const fixed = { '.when, .history span': '1 Mar 2026 09:00 UTC', '.board .when': '1 March' };
     for (const [selector, text] of Object.entries(fixed)) document.querySelectorAll(selector).forEach((e) => { e.textContent = text; });
   });
 }
@@ -56,4 +56,17 @@ test('the More menu opens', async ({ page }) => {
   await page.getByText('More').click();
   await expect(link).toBeVisible();
   await noSidewaysScroll(page);
+});
+
+test('picking a square on the board says how that copy stands', async ({ page }) => {
+  const problems = watch(page);
+  await signIn(page);
+  const row = page.getByRole('row').filter({ hasText: 'Keep it one service until it hurts' });
+  await row.getByRole('link', { name: 'Blog: Live' }).click();
+  const panel = page.locator('#panel');
+  await expect(panel.getByText('This copy matches your latest saved version.')).toBeVisible();
+  await row.getByRole('link', { name: 'Email: Not sent' }).click();
+  await expect(panel.getByRole('link', { name: 'Go to the post' })).toBeVisible();
+  await noSidewaysScroll(page);
+  expect(problems).toEqual([]);
 });

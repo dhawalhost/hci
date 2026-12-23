@@ -1,0 +1,7 @@
+{{define "main"}}
+<div class="column">
+  <h1 class="heading">Archive</h1>
+  {{with .Series}}<section class="year"><h2>Series</h2><ul class="plain">{{range .}}<li><a href="{{seriesPath .Name}}">{{.Name}}</a><span>{{len .Posts}} {{if eq (len .Posts) 1}}post{{else}}posts{{end}}</span></li>{{end}}</ul></section>{{end}}
+  {{range .Years}}<section class="year"><h2>{{.Year}}</h2><ul class="plain">{{range .Posts}}<li><a href="/posts/{{.Slug}}">{{.Title}}</a><time datetime="{{iso .Published}}">{{short .Published}}</time></li>{{end}}</ul></section>{{else}}<p class="empty">No posts yet.</p>{{end}}
+</div>
+{{end}}

@@ -74,3 +74,31 @@ test('a reader can move around', async ({ page }, info) => {
   await expect(page.getByRole('heading', { name: 'Posts about architecture' })).toBeVisible();
   await expect(page.locator('.feed li')).toHaveCount(1);
 });
+
+// Each theme is previewed by address, so the owner's choice is left alone.
+for (const theme of ['studio', 'journal', 'notebook', 'dispatch']) {
+  test(`the ${theme} theme looks right`, async ({ page }) => {
+    const problems = watch(page);
+    await page.goto(`/?theme=${theme}`);
+    await settle(page);
+    await noSidewaysScroll(page);
+    await expect(page).toHaveScreenshot(`blog-theme-${theme}.png`, { fullPage: true });
+    expect(problems).toEqual([]);
+  });
+}
+
+test('the archive lists every post', async ({ page }) => {
+  await page.goto('/archive');
+  await expect(page.locator('ul.plain li')).toHaveCount(6);
+  await noSidewaysScroll(page);
+});
+
+test('a reader can choose dark and large', async ({ page }) => {
+  await page.goto('/about');
+  await page.getByRole('button', { name: 'Dark', exact: true }).click();
+  await page.getByRole('button', { name: 'Large', exact: true }).click();
+  await expect(page).toHaveURL(/\/about$/);
+  await expect(page.locator('html')).toHaveAttribute('data-mode', 'dark');
+  await expect(page.locator('html')).toHaveAttribute('data-size', 'large');
+  await noSidewaysScroll(page);
+});

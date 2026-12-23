@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-mode="{{.Reading.Mode}}" data-size="{{.Reading.Size}}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -8,27 +8,41 @@
 <meta property="og:description" content="{{.}}">
 {{end}}{{with .Canonical}}<link rel="canonical" href="{{.}}">
 <meta property="og:url" content="{{.}}">
+{{end}}{{if .Preview}}<meta name="robots" content="noindex">
 {{end}}<meta property="og:title" content="{{.Title}}">
 <meta property="og:type" content="{{.Type}}">
 <meta property="og:site_name" content="{{.Site.Title}}">
 {{with .Image}}<meta property="og:image" content="{{.}}">
 <meta name="twitter:card" content="summary_large_image">{{else}}<meta name="twitter:card" content="summary">{{end}}
 <link rel="alternate" type="application/atom+xml" title="{{.Site.Title}}" href="/feed.xml">
-<link rel="preload" href="/fonts/bricolage-1.ttf" as="font" type="font/ttf" crossorigin>
+{{if eq .Type "article"}}<link rel="alternate" type="text/markdown" href="/posts/{{.Post.Slug}}.md">
+{{end}}<link rel="preload" href="/fonts/bricolage-1.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="stylesheet" href="/style.css?v={{.CSSVersion}}">
 </head>
-<body>
+<body class="theme-{{.Theme}}">
 <a class="skip" href="#main">Skip to content</a>
-<header class="site">
+{{if eq .Type "article"}}<div class="progress" aria-hidden="true"></div>
+{{end}}<header class="site">
   <a class="name" href="/">{{.Site.Title}}</a>
-  <nav><a href="/">Writing</a><a href="/about">About</a><a href="/search">Search</a>{{if .Site.Subscriptions}}<a href="/subscribe">Subscribe</a>{{else}}<a href="/feed.xml">Feed</a>{{end}}</nav>
+  <nav aria-label="Main"><a href="/">Writing</a><a href="/archive">Archive</a><a href="/about">About</a><a href="/search">Search</a>{{if .Site.Subscriptions}}<a href="/subscribe">Subscribe</a>{{else}}<a href="/feed.xml">Feed</a>{{end}}</nav>
 </header>
 <main id="main">
 {{template "main" .}}
 </main>
 <footer class="site">
-  <p>{{.Site.Title}}</p>
-  <a href="/feed.xml">Get new posts in your feed reader</a>
+  <form class="reading" method="post" action="/appearance">
+    <input type="hidden" name="back" value="{{.Path}}">
+    <span class="group"><span>Colours</span><span class="choice">
+      <button name="mode" value="auto" aria-pressed="{{eq .Reading.Mode "auto"}}">Auto</button>
+      <button name="mode" value="light" aria-pressed="{{eq .Reading.Mode "light"}}">Light</button>
+      <button name="mode" value="dark" aria-pressed="{{eq .Reading.Mode "dark"}}">Dark</button>
+    </span></span>
+    <span class="group"><span>Text</span><span class="choice">
+      <button name="size" value="normal" aria-pressed="{{eq .Reading.Size "normal"}}">Normal</button>
+      <button name="size" value="large" aria-pressed="{{eq .Reading.Size "large"}}">Large</button>
+    </span></span>
+  </form>
+  <p><a href="/feed.xml">Get new posts in your feed reader</a></p>
 </footer>
 </body>
 </html>

@@ -1,18 +1,81 @@
-{{define "main"}}
-<div class="column">
-{{if .Posts}}
-  {{if .Topic}}<h1 class="heading">Posts about {{.Topic}}</h1>{{else}}<section class="masthead">
+{{define "topics"}}{{with .Topics}}<nav class="topics" aria-label="Topics">
+    <a href="/"{{if not $.Topic}} aria-current="page"{{end}}>Latest</a>
+    {{range .}}<a href="{{topicPath .}}"{{if eq . $.Topic}} aria-current="page"{{end}}>{{.}}</a>{{end}}
+  </nav>{{end}}{{end}}
+
+{{define "intro"}}{{if .Topic}}<h1 class="heading">Posts about {{.Topic}}</h1>{{else}}<section class="masthead">
     <h1>{{if .Site.Tagline}}{{.Site.Tagline}}{{else}}{{.Site.Title}}{{end}}</h1>
     <p><a href="/about">About {{.Site.Author}}</a></p>
     {{if .Site.Subscriptions}}{{template "signup" .}}{{end}}
-  </section>{{end}}
-  {{with .Topics}}<nav class="topics" aria-label="Topics">
-    <a href="/"{{if not $.Topic}} aria-current="page"{{end}}>Latest</a>
-    {{range .}}<a href="{{topicPath .}}"{{if eq . $.Topic}} aria-current="page"{{end}}>{{.}}</a>{{end}}
-  </nav>{{end}}
+  </section>{{end}}{{end}}
+
+{{define "studio"}}<div class="home column wide">
+  {{template "intro" .}}
+  {{template "topics" .}}
   <ol class="feed{{if not .Topic}} lead{{end}}">
-  {{range .Posts}}{{template "card" .}}{{end}}
+  {{range .Posts}}{{if not .Cover}}<li class="art">
+    <div>
+      <h2><a href="/posts/{{.Slug}}">{{.Title}}</a></h2>
+      {{with .Description}}<p class="summary">{{.}}</p>{{end}}
+      <p class="meta"><time datetime="{{iso .Published}}">{{date .Published}}</time><span>{{minutes .HTML}} min read</span>{{with seriesOf .}}<span>{{.}}</span>{{end}}</p>
+    </div>
+    <img src="/covers/{{.Slug}}.svg" alt="" loading="lazy">
+  </li>{{else}}{{template "card" .}}{{end}}{{end}}
   </ol>
-{{else}}<h1 class="heading">No posts yet.</h1>{{end}}
-</div>
+</div>{{end}}
+
+{{define "journal"}}<div class="home column">
+  {{template "intro" .}}
+  {{template "topics" .}}
+  {{range .Years}}<section class="year">
+    <h2>{{.Year}}</h2>
+    <ol class="feed contents">{{range .Posts}}<li>
+      <div>
+        <h3><a href="/posts/{{.Slug}}">{{.Title}}</a></h3>
+        {{with .Description}}<p class="summary">{{.}}</p>{{end}}
+      </div>
+      <time datetime="{{iso .Published}}">{{short .Published}}</time>
+    </li>{{end}}</ol>
+  </section>{{end}}
+</div>{{end}}
+
+{{define "notebook"}}<div class="home column wide">
+  <aside class="rail">
+    <h1>{{if .Topic}}Posts about {{.Topic}}{{else if .Site.Tagline}}{{.Site.Tagline}}{{else}}{{.Site.Title}}{{end}}</h1>
+    <p><a href="/about">About {{.Site.Author}}</a></p>
+    {{with .Series}}<h2>Series</h2><ul>{{range .}}<li><a href="{{seriesPath .Name}}">{{.Name}}</a> <span>{{len .Posts}}</span></li>{{end}}</ul>{{end}}
+    {{with .Topics}}<h2>Topics</h2><ul>{{range .}}<li><a href="{{topicPath .}}">{{.}}</a></li>{{end}}</ul>{{end}}
+    {{if and .Site.Subscriptions (not .Topic)}}<h2>By email</h2>{{template "signup" .}}{{end}}
+  </aside>
+  <ol class="feed log">{{range .Posts}}<li>
+    <time datetime="{{iso .Published}}">{{iso10 .Published}}</time>
+    <div>
+      <h2><a href="/posts/{{.Slug}}">{{.Title}}</a></h2>
+      {{with .Description}}<p class="summary">{{.}}</p>{{end}}
+      <p class="meta"><span>{{minutes .HTML}} min</span>{{range labels .Tags}}<span>#{{.}}</span>{{end}}</p>
+    </div>
+  </li>{{end}}</ol>
+</div>{{end}}
+
+{{define "dispatch"}}
+<section class="band"><div class="column">
+  <h1>{{if .Topic}}Posts about {{.Topic}}{{else if .Site.Tagline}}{{.Site.Tagline}}{{else}}{{.Site.Title}}{{end}}</h1>
+  {{if .Site.Subscriptions}}<p>Each new post by {{.Site.Author}}, in your inbox.</p>{{template "signup" .}}{{else}}<p><a href="/about">About {{.Site.Author}}</a></p>{{end}}
+</div></section>
+<div class="home column">
+  {{template "topics" .}}
+  <ol class="feed letters">{{range .Posts}}<li>
+    <p class="meta"><time datetime="{{iso .Published}}">{{date .Published}}</time><span>{{minutes .HTML}} min read</span></p>
+    <h2><a href="/posts/{{.Slug}}">{{.Title}}</a></h2>
+    {{if .Cover}}<img src="{{.Cover}}" alt="" loading="lazy">{{end}}
+    {{with .Description}}<p class="summary">{{.}}</p>{{end}}
+  </li>{{end}}</ol>
+</div>{{end}}
+
+{{define "main"}}
+{{if not .Posts}}<div class="column"><h1 class="heading">No posts yet.</h1></div>
+{{else if eq .Theme "journal"}}{{template "journal" .}}
+{{else if eq .Theme "notebook"}}{{template "notebook" .}}
+{{else if eq .Theme "dispatch"}}{{template "dispatch" .}}
+{{else}}{{template "studio" .}}{{end}}
 {{end}}

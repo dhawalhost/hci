@@ -28,7 +28,7 @@ async function noSidewaysScroll(page) {
 
 async function signIn(page) {
   await page.goto(editor + '/login'); // the stand-in provider signs the owner straight in
-  await expect(page.getByRole('heading', { name: 'Posts', exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Write', exact: true })).toBeVisible();
 }
 
 module.exports = { editor, watch, settle, noSidewaysScroll, signIn };

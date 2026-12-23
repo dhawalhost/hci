@@ -22,24 +22,6 @@
 .sheet { max-width: 52rem; margin: 0 auto; padding: 1rem 1.5rem 0; }
 .marks { margin: 0 0 2.5rem; padding: 0 0 0 1rem; border-left: 2px solid var(--danger); list-style: none; color: var(--danger); font: 1rem/1.9 var(--serif); }
 .marks a { color: var(--ink); font-weight: 600; }
-.ondesk { margin: 0 0 4rem; padding: 2rem 0 0; border-top: 2px solid var(--ink); }
-.ondesk .slip { margin: 0 0 1.25rem; color: var(--soft); font-size: .875rem; }
-.ondesk h2 { margin: 0 0 1rem; font: 600 2.25rem/1.15 var(--serif); letter-spacing: -.01em; }
-.ondesk h2 a { text-decoration: none; }
-.ondesk .excerpt { max-width: 38rem; margin: 0 0 1.5rem; font: 1.25rem/1.65 var(--serif); }
-
-.month h2 { margin: 2rem 0 .5rem; color: var(--soft); font: 400 1rem var(--serif); }
-.ledger { margin: 0; padding: 0; list-style: none; }
-.ledger li { position: relative; display: grid; grid-template-columns: 2rem minmax(0, 1fr) auto 2.5rem; gap: 1rem; align-items: baseline; padding: .75rem 0; border-top: 1px solid var(--line); }
-.ledger li:focus-within { outline: 2px solid var(--ink); }
-.ledger a { font: 600 1.125rem/1.4 var(--serif); text-decoration: none; }
-.ledger a::after { content: ""; position: absolute; inset: 0; }
-.ledger li:hover a { text-decoration: underline; text-underline-offset: 4px; }
-.ledger .day, .ledger .ver, .ledger .standing { color: var(--soft); font-size: .8rem; font-variant-numeric: tabular-nums; }
-.ledger .ver { text-align: right; }
-.ledger em { color: var(--danger); font-style: normal; }
-@media (max-width: 40rem) { .ledger li { grid-template-columns: 2rem minmax(0, 1fr) 2.5rem; row-gap: .15rem; } .ledger .standing { grid-column: 2; grid-row: 2; } .ledger .ver { grid-column: 3; grid-row: 1; } }
-
 .pill { display: inline-block; padding: .45rem .9rem; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--ink); font: 500 .875rem/1.3 var(--sans); text-decoration: none; cursor: pointer; }
 .pill:hover { border-color: var(--soft); }
 .pill.hot { background: var(--ink); border-color: var(--ink); color: var(--bg); }
@@ -209,3 +191,59 @@
 .cards details form { margin-top: .75rem; display: grid; gap: .5rem; justify-items: start; }
 .cards details form .field { justify-self: stretch; }
 .lede.tight { margin-bottom: 1rem; }
+
+/* The board: posts down, places across. Each square has a shape as well as a
+   colour, so neither carries the meaning alone. */
+.home { max-width: 72rem; margin: 0 auto; padding: 1rem 1.5rem 0; }
+.home .filters { margin-bottom: 1rem; }
+.boardgrid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2rem; align-items: start; }
+@media (min-width: 62rem) { .boardgrid { grid-template-columns: minmax(0, 1fr) 19rem; } .picked-panel { position: sticky; top: 1rem; } }
+.scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; }
+.board { width: 100%; border-collapse: collapse; }
+.board th, .board td { padding: .55rem .5rem; border-bottom: 1px solid var(--line); text-align: center; }
+.board tbody tr:last-child > * { border-bottom: 0; }
+.board thead th { color: var(--soft); font-weight: 500; font-size: .8rem; }
+.board tr > :first-child { min-width: 13rem; padding-left: 1rem; text-align: left; }
+.board tbody th a { display: block; font: 600 1.05rem/1.35 var(--serif); text-decoration: none; }
+.board tbody th a:hover { text-decoration: underline; text-underline-offset: 4px; }
+.board tbody th span { color: var(--soft); font-weight: 400; font-size: .8rem; }
+.cell { display: inline-grid; place-items: center; width: 2.75rem; height: 2.75rem; border: 1px solid transparent; border-radius: 8px; background: var(--panel); font-size: 1.05rem; line-height: 1; text-decoration: none; }
+.cell.small { width: 1.5rem; height: 1.5rem; border-radius: 6px; font-size: .75rem; }
+a.cell:hover { border-color: var(--soft); }
+a.cell.picked { border: 2px solid var(--ink); }
+.c-live { color: var(--ok); background: color-mix(in srgb, var(--ok) 13%, transparent); }
+.c-behind, .c-sending { color: var(--accent); background: color-mix(in srgb, var(--accent) 13%, transparent); }
+.c-differs, .c-unknown { color: var(--code-num); background: color-mix(in srgb, var(--code-num) 15%, transparent); }
+.c-failed { color: var(--danger); background: color-mix(in srgb, var(--danger) 13%, transparent); }
+.c-draft { color: var(--soft); }
+.c-none { color: var(--soft); background: transparent; border: 1px dashed var(--line); }
+.legend { display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; margin: 1rem 0 0; padding: 0; list-style: none; color: var(--soft); font-size: .8rem; }
+.legend li { display: flex; align-items: center; gap: .5rem; }
+.picked-panel { padding: 1rem 0 0; border-top: 2px solid var(--ink); scroll-margin-top: 1rem; }
+.picked-panel h2 { margin: .25rem 0 .75rem; font: 600 1.35rem/1.25 var(--serif); }
+.picked-panel h2 a { text-decoration: none; }
+.picked-panel .standing { display: flex; align-items: center; gap: .6rem; }
+.picked-panel .account { margin: 0; }
+.picked-panel .actions form { margin: 0; }
+
+/* Appearance: a small drawing of each layout. */
+.admin .themes { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(17rem, 100%), 1fr)); gap: 2rem 1.5rem; margin: 0; padding: 0; list-style: none; }
+.themes h2 { margin: .75rem 0 .25rem; font-size: 1.125rem; }
+.themes p { margin: 0 0 .75rem; color: var(--soft); font-size: .925rem; }
+.themes form { margin: 0; }
+.sketch { display: grid; gap: 6px; height: 9rem; padding: 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+.sketch i { display: block; border-radius: 3px; background: var(--line); }
+.sketch i:first-child { background: var(--soft); }
+.sketch-studio { grid-template: 3fr 2fr / 1fr 1fr 1fr 1fr; }
+.sketch-studio i:first-child { grid-column: 1 / -1; }
+.sketch-journal { grid-template: 2fr repeat(4, 1fr) / 1fr; padding-inline: 3.5rem; }
+.sketch-journal i:first-child { justify-self: center; width: 60%; }
+.sketch-notebook { grid-template: repeat(4, 1fr) / 1fr 3fr; }
+.sketch-notebook i:first-child { grid-row: 1 / -1; }
+.sketch-dispatch { grid-template: 3fr repeat(4, 1fr) / 1fr; }
+.sketch-dispatch i:not(:first-child) { justify-self: center; width: 65%; }
+
+/* Comments */
+.comments .said { white-space: pre-line; overflow-wrap: anywhere; font: 1.05rem/1.6 var(--serif); }
+.admin .comments textarea { padding: .6rem .75rem; font: 400 .95rem/1.5 var(--sans); }
+.comments .actions { margin-top: .5rem; }

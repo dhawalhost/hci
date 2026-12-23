@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"html/template"
 	"net/http"
+	"net/url"
 	"regexp"
 	"sort"
 	"strings"
@@ -205,58 +206,50 @@ func (s *server) list(w http.ResponseWriter, r *http.Request, sess session) {
 		s.fail(w, r, sess, err, "")
 		return
 	}
-	q := strings.TrimSpace(r.URL.Query().Get("q"))
-	show := r.URL.Query().Get("show")
-	keep := map[string]func(Entry) bool{
-		"":          func(Entry) bool { return true },
-		"drafts":    func(e Entry) bool { return !published(e) },
-		"published": published,
+	cols, err := s.columns(r.Context())
+	if err != nil {
+		s.fail(w, r, sess, err, "")
+		return
+	}
+	query := r.URL.Query()
+	q, show := strings.TrimSpace(query.Get("q")), query.Get("show")
+	keep := map[string]func(row) bool{
+		"":          func(row) bool { return true },
+		"needs":     row.needsYou,
+		"drafts":    func(x row) bool { return !published(x.Entry) },
+		"published": func(x row) bool { return published(x.Entry) },
 	}
 	if keep[show] == nil {
 		show = ""
 	}
-	p := page{Title: "Posts", Email: sess.Email, CSRF: sess.CSRF, Section: "posts", Query: q, Show: show, Home: &homePage{}}
-	for _, t := range []struct{ key, name, url string }{{"", "All", "/"}, {"drafts", "Drafts", "/?show=drafts"}, {"published", "Published", "/?show=published"}} {
+	rows := makeRows(all, cols)
+	b := &board{Columns: cols, Legend: legend, Headline: headline(rows), Nonce: token()}
+	p := page{Title: "Posts", Email: sess.Email, CSRF: sess.CSRF, Section: "posts", Query: q, Show: show, Home: &homePage{Board: b}}
+	for _, t := range []struct{ key, name, url string }{{"", "All", "/"}, {"needs", "Needs you", "/?show=needs"},
+		{"drafts", "Drafts", "/?show=drafts"}, {"published", "Published", "/?show=published"}} {
 		n := 0
-		for _, e := range all {
-			if keep[t.key](e) {
+		for _, x := range rows {
+			if keep[t.key](x) {
 				n++
 			}
 		}
 		p.Tabs = append(p.Tabs, tab{Name: t.name, URL: t.url, Count: n, Current: t.key == show})
 	}
-	for _, e := range all {
-		if keep[show](e) && strings.Contains(strings.ToLower(e.Title), strings.ToLower(q)) {
-			p.Entries = append(p.Entries, e)
+	for _, x := range rows {
+		if keep[show](x) && strings.Contains(strings.ToLower(x.Title), strings.ToLower(q)) {
+			b.Rows = append(b.Rows, x)
 		}
 	}
-	// The plain view is the desk: what waits, the draft in hand, then the rest.
-	listed := p.Entries
-	if show == "" && q == "" {
-		waiting := map[string]bool{}
-		if s.svc.Data.Pool != nil {
-			if p.Home.Todo, err = s.svc.Data.Todo(r.Context(), s.ws); err != nil {
-				s.fail(w, r, sess, err, "")
-				return
-			}
-			for _, todo := range p.Home.Todo {
-				waiting[todo.Asset] = true
-			}
-		}
-		if p.Home.Draft, err = s.desk(r.Context(), all, waiting); err != nil {
+	b.Picked = pick(b.Rows, cols, query.Get("pick"), query)
+	if s.svc.Data.Pool != nil {
+		if p.Home.Todo, err = s.svc.Data.Todo(r.Context(), s.ws); err != nil {
 			s.fail(w, r, sess, err, "")
 			return
 		}
-		if d := p.Home.Draft; d != nil {
-			listed = nil
-			for _, e := range p.Entries {
-				if e.ID != d.ID {
-					listed = append(listed, e)
-				}
-			}
-		}
 	}
-	p.Home.Months = byMonth(listed)
+	if query.Get("queued") != "" {
+		p.Message = "Sent for publishing. It usually takes a few seconds."
+	}
 	s.render(w, http.StatusOK, "home", p)
 }
 
@@ -526,6 +519,11 @@ func (s *server) deliver(w http.ResponseWriter, r *http.Request, sess session, d
 			e = fresh
 		}
 		refuse(strings.Join(problems, " "))
+		return
+	}
+	// Sent from the board: go back to the square it was sent from.
+	if back := r.PostForm.Get("back"); back != "" {
+		http.Redirect(w, r, "/?"+url.Values{"pick": {back}, "queued": {"1"}}.Encode(), http.StatusSeeOther)
 		return
 	}
 	http.Redirect(w, r, "/posts/"+id.String()+"?queued=1", http.StatusSeeOther)

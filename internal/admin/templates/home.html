@@ -1,25 +1,43 @@
-{{define "body"}}<div class="sheet">
+{{define "body"}}<div class="home">
 {{with .Home}}
 {{if .Todo}}<ul class="marks" aria-label="Waiting on you">{{range .Todo}}<li><a href="{{.URL}}">{{.Title}}</a> {{.What}}</li>{{end}}</ul>{{end}}
-{{with .Draft}}<article class="ondesk">
-  <p class="slip">On your desk, version {{.Version}}, <span class="when">edited {{day .Updated}}</span></p>
-  <h2><a href="/posts/{{.ID}}">{{.Title}}</a></h2>
-  <p class="excerpt">{{if .Excerpt}}{{.Excerpt}}{{else}}Nothing written yet.{{end}}</p>
-  <p><a class="pill hot" href="/posts/{{.ID}}">Keep writing</a></p>
-</article>{{end}}
 {{end}}
 <div class="filters">
-  <h1 class="heading">Posts</h1>
+  <h1 class="heading">{{.Home.Board.Headline}}</h1>
   <p class="topics">{{range .Tabs}}<a href="{{.URL}}" {{if .Current}}aria-current="page"{{end}}>{{.Name}} {{.Count}}</a>{{end}}</p>
   <form method="get" action="/" role="search"><input type="hidden" name="show" value="{{.Show}}"><label class="visually-hidden" for="q">Search titles</label><input id="q" type="search" name="q" value="{{.Query}}" placeholder="Search"></form>
 </div>
-{{range .Home.Months}}<section class="month">
-<h2>{{.Name}}</h2>
-<ul class="ledger">{{range .Posts}}<li>
-  <span class="day">{{.Updated.Day}}</span>
-  <a href="/posts/{{.ID}}">{{.Title}}</a>
-  <span class="standing">{{.Standing}}{{with .Mark}} <em>{{.}}</em>{{end}}</span>
-  <span class="ver">v{{.Version}}</span>
-</li>{{end}}</ul>
-</section>{{else}}<p class="empty">{{if .Query}}Nothing matches that search.{{else}}No posts here yet. Start with Write.{{end}}</p>{{end}}
+{{with .Home.Board}}{{if .Rows}}<div class="boardgrid">
+<div>
+<div class="scroll"><table class="board">
+  <caption class="visually-hidden">Where each post is published</caption>
+  <thead><tr><th scope="col">Post</th>{{range .Columns}}<th scope="col">{{.Name}}</th>{{end}}</tr></thead>
+  <tbody>{{range .Rows}}<tr>
+    <th scope="row"><a href="/posts/{{.ID}}">{{.Title}}</a><span>Version {{.Version}}, <span class="when">{{day .Updated}}</span></span></th>
+    {{range .Cells}}<td><a class="cell c-{{.Code}}{{if .Picked}} picked{{end}}" href="{{.URL}}" aria-label="{{.Place}}: {{.Name}}" title="{{.Place}}: {{.Name}}"{{if .Picked}} aria-current="true"{{end}}>{{.Mark}}</a></td>{{end}}
+  </tr>{{end}}</tbody>
+</table></div>
+<ul class="legend" aria-label="What the marks mean">{{range .Legend}}<li><span class="cell small c-{{.Code}}" aria-hidden="true">{{.Mark}}</span>{{.Name}}</li>{{end}}</ul>
+</div>
+<aside class="picked-panel" id="panel">
+{{with .Picked}}
+  <p class="account">{{.Place}}</p>
+  <h2><a href="{{.Post}}">{{.Title}}</a></h2>
+  <p class="standing"><span class="cell small c-{{.Code}}" aria-hidden="true">{{.Mark}}</span><strong>{{.Name}}</strong></p>
+  <p>{{.Note}}</p>
+  <div class="actions">
+    {{if .Send}}<form method="post" action="{{.Post}}/publish">
+      <input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="base" value="{{.Base}}">
+      <input type="hidden" name="nonce" value="{{$.Home.Board.Nonce}}"><input type="hidden" name="destination" value="{{.SendTo}}">
+      <input type="hidden" name="back" value="{{.Back}}">{{if .Draft}}<input type="hidden" name="draft" value="1">{{end}}
+      <button class="pill hot">{{.Send}}</button>
+    </form>{{end}}
+    {{if .Open}}<a class="pill" href="{{.Open}}" target="_blank" rel="noreferrer">Open it</a>{{end}}
+    {{if .Link}}<a class="pill" href="{{.Link}}">{{.LinkText}}</a>{{end}}
+  </div>
+{{else}}
+  <p>Pick a square to see that copy.</p>
+{{end}}
+</aside>
+</div>{{else}}<p class="empty">{{if $.Query}}Nothing matches that search.{{else if eq $.Show "needs"}}Nothing needs you.{{else}}No posts here yet. Start with Write.{{end}}</p>{{end}}{{end}}
 </div>{{end}}

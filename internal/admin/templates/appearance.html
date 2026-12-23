@@ -1,0 +1,16 @@
+{{define "body"}}<div class="wrap page">
+<h1 class="heading">Appearance</h1>
+<p class="lede">How your blog looks. Your posts and their addresses stay the same.</p>
+<ul class="themes">{{range .Appearance.Themes}}<li>
+  <div class="sketch sketch-{{.Key}}" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+  <h2>{{.Name}}{{if eq .Key $.Appearance.Current}} <span class="account">in use</span>{{end}}</h2>
+  <p>{{.About}}</p>
+  <div class="actions">
+    {{if ne .Key $.Appearance.Current}}<form method="post" action="/appearance">
+      <input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="theme" value="{{.Key}}">
+      <button class="pill hot">Use {{.Name}}</button>
+    </form>{{end}}
+    {{if $.BlogURL}}<a class="pill" href="{{$.BlogURL}}/?theme={{.Key}}" target="_blank" rel="noreferrer">Preview {{.Name}}</a>{{end}}
+  </div>
+</li>{{end}}</ul>
+</div>{{end}}

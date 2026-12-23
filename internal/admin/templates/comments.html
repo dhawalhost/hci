@@ -1,0 +1,29 @@
+{{define "comment"}}<li>
+  <p class="account">{{.C.Name}} on <a href="{{.Blog}}/posts/{{.C.Slug}}" target="_blank" rel="noreferrer">{{.C.Title}}</a>, {{day .C.At}}</p>
+  <p class="said">{{.C.Body}}</p>
+  <form method="post" action="/comments/{{.C.ID}}">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <label class="visually-hidden" for="reply-{{.C.ID}}">Your reply to {{.C.Name}}</label>
+    <textarea id="reply-{{.C.ID}}" name="reply" rows="2" maxlength="2000" placeholder="Reply (optional)">{{.C.Reply}}</textarea>
+    <div class="actions">
+      <button class="pill hot" name="do" value="show">{{if .C.Approved}}Save reply{{else}}Approve{{end}}</button>
+      <button class="pill danger" name="do" value="delete">Delete</button>
+    </div>
+  </form>
+</li>{{end}}
+{{define "body"}}<div class="wrap page narrow">
+<div class="pagehead">
+  <h1 class="heading">Comments</h1>
+  <form method="post" action="/comments">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    {{if .Comments.Open}}<button class="pill" name="open" value="0">Close comments</button>
+    {{else}}<button class="pill hot" name="open" value="1">Open comments</button>{{end}}
+  </form>
+</div>
+<p class="lede">{{if .Comments.Open}}Readers can comment under each post. Nothing shows until you approve it.{{else}}Comments are closed. No form or comment shows on the blog.{{end}}</p>
+{{with .Comments.Waiting}}<h2>Waiting for you</h2>
+<ul class="cards comments">{{range .}}{{template "comment" (dict "C" . "CSRF" $.CSRF "Blog" $.BlogURL)}}{{end}}</ul>{{end}}
+{{with .Comments.Shown}}<h2>On the blog</h2>
+<ul class="cards comments">{{range .}}{{template "comment" (dict "C" . "CSRF" $.CSRF "Blog" $.BlogURL)}}{{end}}</ul>{{end}}
+{{if not (or .Comments.Waiting .Comments.Shown)}}<p class="empty">No comments yet.</p>{{end}}
+</div>{{end}}

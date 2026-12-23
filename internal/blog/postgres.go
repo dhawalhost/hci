@@ -7,6 +7,9 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/dhawalhost/hci/internal/adapters/ownedblog"
+	"github.com/dhawalhost/hci/internal/content"
 )
 
 // PostgresStore reads one workspace's posts, of one destination if given. It needs SELECT on
@@ -75,6 +78,25 @@ func (s PostgresStore) Get(ctx context.Context, slug string) (Post, error) {
 	}
 	p.HTML = body
 	return p, nil
+}
+
+// Markdown rebuilds a live post's Markdown from the document it was made from.
+func (s PostgresStore) Markdown(ctx context.Context, slug string) (string, error) {
+	var raw []byte
+	err := s.Pool.QueryRow(ctx, `SELECT document FROM owned_blog_posts
+		WHERE workspace_id=$1 AND ($2='' OR destination_id=$2) AND slug=$3 AND removed_at IS NULL LIMIT 1`,
+		s.WorkspaceID, s.DestinationID, slug).Scan(&raw)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", ErrNotFound
+	}
+	if err != nil {
+		return "", err
+	}
+	var doc content.CanonicalDocument
+	if err := json.Unmarshal(raw, &doc); err != nil {
+		return "", err
+	}
+	return ownedblog.Markdown(doc), nil
 }
 
 // SiteKey reads a value the owner published for third parties to check (see

@@ -53,12 +53,16 @@ type Entry struct {
 	Cover   string
 	Updated time.Time
 	States  []State
-	Emailed bool  // sent to subscribers
-	Version int64 // number of the latest saved revision
+	Emailed bool   // sent to subscribers
+	Version int64  // number of the latest saved revision
+	Head    string // id of that revision
 }
 
 // State is how one post stands at one destination.
 type State struct {
+	ID          string // destination id
+	URL         string // the copy there, if it has an address
+	Draft       bool   // held there, but not public
 	Destination string
 	Status      publishing.PublicationStatus
 	Behind      bool  // published, but not the latest saved version
@@ -118,7 +122,15 @@ func NewHandler(ctx context.Context, c Config, svc Services, log *slog.Logger, c
 	s := &server{auth: a, svc: svc, ws: c.WorkspaceID, base: base, log: log, tmpl: map[string]*template.Template{}}
 	labels := map[publishing.PublicationStatus]string{publishing.StatusNotPublished: "not published",
 		publishing.StatusOutOfSync: "changed at destination", publishing.StatusUnknown: "needs checking", publishing.StatusDraft: "draft there"}
-	funcs := template.FuncMap{"day": func(t time.Time) string { return t.UTC().Format("2 January") },
+	funcs := template.FuncMap{
+		// dict hands a nested template more than one value.
+		"dict": func(kv ...any) map[string]any {
+			m := map[string]any{}
+			for i := 0; i+1 < len(kv); i += 2 {
+				m[fmt.Sprint(kv[i])] = kv[i+1]
+			}
+			return m
+		}, "day": func(t time.Time) string { return t.UTC().Format("2 January") },
 		"job": func(v any) string {
 			switch fmt.Sprint(v) {
 			case "create":
@@ -145,7 +157,7 @@ func NewHandler(ctx context.Context, c Config, svc Services, log *slog.Logger, c
 			}
 			return string(st)
 		}, "date": func(t time.Time) string { return t.UTC().Format("2 Jan 2006 15:04") + " UTC" }}
-	for _, name := range []string{"signin", "home", "editor", "message", "connections", "activity", "conflicts", "conflict", "sources", "source", "approvals", "approval", "subscribers", "plugins", "plugin"} {
+	for _, name := range []string{"signin", "home", "editor", "message", "connections", "activity", "conflicts", "conflict", "sources", "source", "approvals", "approval", "subscribers", "plugins", "plugin", "appearance", "comments"} {
 		t, err := template.New("layout.html").Funcs(funcs).ParseFS(files, "templates/layout.html", "templates/"+name+".html")
 		if err != nil {
 			return nil, err
@@ -213,6 +225,13 @@ func NewHandler(ctx context.Context, c Config, svc Services, log *slog.Logger, c
 	mux.HandleFunc("POST /connections/{id}/forget", s.signedIn(s.forgetKey))
 	if svc.Plugins != nil {
 		s.pluginRoutes(mux)
+	}
+	if svc.Data.Pool != nil {
+		mux.HandleFunc("GET /comments", s.signedIn(s.comments))
+		mux.HandleFunc("POST /comments", s.signedIn(s.openComments))
+		mux.HandleFunc("POST /comments/{id}", s.signedIn(s.decideComment))
+		mux.HandleFunc("GET /appearance", s.signedIn(s.appearance))
+		mux.HandleFunc("POST /appearance", s.signedIn(s.chooseTheme))
 	}
 	mux.HandleFunc("GET /activity", s.signedIn(s.activity))
 	mux.HandleFunc("POST /activity/{id}", s.signedIn(s.act))
@@ -357,14 +376,16 @@ type page struct {
 	Approval    *approvalPage
 	Subscribers *subscribersPage
 	Home        *homePage
+	Appearance  *appearancePage
+	Comments    *commentsPage
 	Plugins     *pluginsPage
 	Open        string // the bundled plugin whose form was just submitted
 	Plugin      *pluginPage
 
 	HasPlugins bool // the menu shows Plugins
 
-	Waiting, Asking, Clashing int // menu marks
-	BlogURL, Blog             string
+	Waiting, Asking, Clashing, Commented int // menu marks
+	BlogURL, Blog                        string
 }
 
 type tab struct {
@@ -409,6 +430,9 @@ func (s *server) badges(p *page) {
 		switch t.Kind {
 		case "approval":
 			p.Asking++
+			p.Waiting++
+		case "comment":
+			p.Commented++
 			p.Waiting++
 		case "conflict":
 			p.Clashing++

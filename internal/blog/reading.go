@@ -33,7 +33,7 @@ func minutes(body string) int {
 // posts must be newest first.
 func related(p Post, posts []Post, n int) []Post {
 	score := func(o Post) (s int) {
-		for _, t := range o.Tags {
+		for _, t := range labels(o.Tags) {
 			if slices.Contains(p.Tags, t) {
 				s++
 			}
@@ -55,7 +55,7 @@ func topics(posts []Post) []string {
 	count := map[string]int{}
 	var out []string
 	for _, p := range posts {
-		for _, t := range p.Tags {
+		for _, t := range labels(p.Tags) {
 			if count[t] == 0 {
 				out = append(out, t)
 			}
