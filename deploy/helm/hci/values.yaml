@@ -1,6 +1,6 @@
 image:
   repository: ghcr.io/dhawalhost/hci
-  tag: "v0.3.0"  # the release; see docs/RELEASING.md
+  tag: "v0.4.0"  # the release; see docs/RELEASING.md
   pullPolicy: IfNotPresent
   pullSecret: "ghcr"            # needed while the package is private
 
