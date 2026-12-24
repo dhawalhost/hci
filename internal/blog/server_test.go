@@ -138,7 +138,7 @@ func TestPublicPages(t *testing.T) {
 		"/llms.txt":              {200, "https://blog.test/posts/live.md"},
 		"/series/nope":           {404, "Page not found"},
 		"/?theme=journal":        {200, `<body class="theme-journal">`},
-		"/?theme=nope":           {200, `<body class="theme-studio">`},
+		"/?theme=nope":           {200, `<body class="theme-line">`},
 		"/healthz":               {200, "ok"},
 		"/readyz":                {200, "ready"},
 	} {

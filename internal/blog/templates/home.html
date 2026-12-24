@@ -72,8 +72,43 @@
   </li>{{end}}</ol>
 </div>{{end}}
 
+{{define "strands"}}{{range .}}<path class="{{.Class}}" d="{{.On}}" vector-effect="non-scaling-stroke"/>{{end}}{{end}}
+
+{{define "line"}}<div class="home column wide">
+  <section class="mast{{if .Topic}} about{{end}}">
+    <svg class="arrive" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">{{template "strands" arrive .Posts .Topics}}</svg>
+    <h1>{{if .Topic}}<span class="visually-hidden">Posts about </span>{{.Topic}}{{else if .Site.Tagline}}{{.Site.Tagline}}{{else}}{{.Site.Title}}{{end}}</h1>
+    {{if .Topic}}<p>{{with .About.About}}{{.}} {{end}}{{len .Posts}} {{if eq (len .Posts) 1}}post{{else}}posts{{end}}.</p>
+    {{with .About.Cover}}<img src="{{.}}" alt="">{{end}}
+    {{else}}<p>Written by <a href="/about">{{.Site.Author}}</a></p>
+    {{if .Site.Subscriptions}}{{template "signup" .}}{{end}}{{end}}
+    {{with .Topics}}<nav class="topics" aria-label="Topics">
+      <a href="/"{{if not $.Topic}} aria-current="page"{{end}}>Latest</a>
+      {{range .}}<a href="{{topicPath .}}"{{if eq . $.Topic}} aria-current="page"{{end}}>{{.}}</a>{{end}}
+    </nav>{{end}}
+  </section>
+  {{if .Posts}}{{$shown := .Posts}}{{if not .Topic}}{{$shown = firstStops .Posts}}{{end}}<ol class="feed stops{{if not .Topic}} lead{{end}}">
+  {{range stops $shown .Topics}}<li{{if .Cover}} class="pictured"{{end}}>
+    <div class="track" aria-hidden="true">
+      <svg class="stop">{{$last := .Last}}{{range .Strands}}<line class="{{.Class}}" x1="{{.X}}%" x2="{{.X}}%" y2="{{if $last}}24{{else}}100%{{end}}"/>{{end}}<circle class="hush" cx="{{.X}}%" cy="24" r="15"/><circle class="ring" cx="{{.X}}%" cy="24" r="14"/><circle class="core" cx="{{.X}}%" cy="24" r="7" pathLength="1"/></svg>
+      {{if not .Last}}<svg class="on" viewBox="0 0 100 100" preserveAspectRatio="none">{{template "strands" .Strands}}{{with index .Strands 0}}<path class="dot" d="{{.On}}" vector-effect="non-scaling-stroke"/>{{end}}</svg>{{end}}
+    </div>
+    <div class="words">
+      <h2><a href="{{.Path}}">{{.Title}}</a></h2>
+      {{with .Description}}<p class="summary">{{.}}</p>{{end}}
+      <p class="meta"><time datetime="{{iso .Published}}">{{date .Published}}</time><span>{{lasts .Post}}</span>{{with seriesOf .Post}}<span>Series: {{.}}</span>{{end}}{{range labels .Tags}}<span class="tag">{{.}}</span>{{end}}</p>
+    </div>
+    {{if .Cover}}<img src="{{.Cover}}" alt="" loading="lazy">{{end}}
+  </li>{{end}}
+  </ol>
+  {{if lt (len $shown) (len .Posts)}}<p class="more"><a class="button" href="/archive">All {{len .Posts}} posts</a></p>{{end}}
+  {{else}}<div class="stops none"><div class="track" aria-hidden="true"><svg class="stop"><circle class="ring" cx="50%" cy="24" r="14"/></svg></div>
+    <div class="words"><h2>The first post is on its way</h2><p class="summary">It will be the first stop on this line. {{if .Site.Subscriptions}}Leave your email above to get it when it is out.{{else}}Follow the <a href="/feed.xml">feed</a> to get it when it is out.{{end}}</p></div></div>{{end}}
+</div>{{end}}
+
 {{define "main"}}
-{{if not .Posts}}<div class="column"><h1 class="heading">No posts yet.</h1></div>
+{{if eq .Theme "line"}}{{template "line" .}}
+{{else if not .Posts}}<div class="column"><h1 class="heading">No posts yet.</h1></div>
 {{else if eq .Theme "journal"}}{{template "journal" .}}
 {{else if eq .Theme "notebook"}}{{template "notebook" .}}
 {{else if eq .Theme "dispatch"}}{{template "dispatch" .}}

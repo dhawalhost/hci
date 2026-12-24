@@ -236,6 +236,9 @@ a.cell.picked { border: 2px solid var(--ink); }
 .sketch i:first-child { background: var(--soft); }
 .sketch-studio { grid-template: 3fr 2fr / 1fr 1fr 1fr 1fr; }
 .sketch-studio i:first-child { grid-column: 1 / -1; }
+.sketch-line { grid-template: 2fr repeat(3, 1fr) / 1fr 4fr; }
+.sketch-line i:first-child { grid-column: 1 / -1; width: 70%; }
+.sketch-line i:nth-child(2) { grid-row: 2 / -1; justify-self: center; width: 4px; background: #ff5925; }
 .sketch-journal { grid-template: 2fr repeat(4, 1fr) / 1fr; padding-inline: 3.5rem; }
 .sketch-journal i:first-child { justify-self: center; width: 60%; }
 .sketch-notebook { grid-template: repeat(4, 1fr) / 1fr 3fr; }

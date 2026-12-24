@@ -90,10 +90,10 @@ form for places that cannot show it.
 
 | Ghost feature | HCI | Size | Phase | Note |
 | --- | --- | --- | --- | --- |
-| Themes | Have | – | – | Four: Studio, Journal, Notebook, Dispatch |
+| Themes | Have | – | – | Five: Line, Studio, Journal, Notebook, Dispatch |
 | Site search | Have | – | – | |
 | Accent colour, logo, icon, site cover | Have | – | – | A colour too pale to read is refused |
-| Heading and body fonts | Have | – | – | Fonts readers already have, so nothing is downloaded |
+| Heading and body fonts | Have | – | – | Fonts readers already have; the Line theme loads its own, Switzer, from Fontshare |
 | Navigation menu editor | Have | – | – | |
 | Announcement bar | Have | – | – | For everybody, visitors, members or a label |
 | Redirects | Have | – | – | |

@@ -23,6 +23,7 @@
     <p>Part {{.Part}} of {{len .Posts}} in <a href="{{seriesPath .Name}}">{{.Name}}</a></p>
     <ol>{{range $i, $p := .Posts}}<li>{{if eq (inc $i) $.Parts.Part}}<span aria-current="page">{{$p.Title}}</span>{{else}}<a href="{{$p.Path}}">{{$p.Title}}</a>{{end}}</li>{{end}}</ol>
   </nav>{{end}}
+  {{if and (eq .Theme "line") (gt (len .Contents) 1)}}<svg class="turn" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">{{range $i, $c := turn}}<path class="{{if eq $i 0}}main{{else}}s0{{end}}" d="{{$c}}" vector-effect="non-scaling-stroke"/>{{end}}</svg>{{end}}
   <div class="layout">
     {{if gt (len .Contents) 1}}<aside class="toc"><nav aria-label="In this post"><h2>In this post</h2>
       <ol>{{range .Contents}}<li><a href="#{{.ID}}">{{.Text}}</a></li>{{end}}</ol></nav></aside>{{end}}

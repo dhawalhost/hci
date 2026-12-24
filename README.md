@@ -12,7 +12,7 @@ and never overwrites anything in silence. HCI is a working name. Current release
 |---|---|
 | **Write** | Rich editor or Markdown, blocks from a "/" menu, snippets, pages, every version kept |
 | **Publish** | Several places at once, now or later; private links to drafts; a board of which copy is behind |
-| **Blog** | Four themes, your colours and menu, search, series, RSS, redirects; no scripts and no tracking cookies |
+| **Blog** | Five themes, your colours and menu, search, series, RSS, redirects; no scripts and no tracking cookies |
 | **Email** | Several newsletters with their own design, groups, import and export, automations, previews and tests |
 | **Know** | Visitors, sources, countries, sign-ups and email clicks, counted on your own server |
 | **Members** | Sign-in by email, posts or parts for members or a label, gift links, your own fields |

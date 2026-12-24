@@ -1,6 +1,7 @@
 {{define "main"}}
 <article class="column">
-  <h1 class="heading">{{.Post.Title}}</h1>
+  {{if eq .Theme "line"}}<svg class="lost" aria-hidden="true"><svg viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M0 20C35 20 45 80 100 80" vector-effect="non-scaling-stroke" transform="scale(.93 1)"/></svg><circle cx="93%" cy="80%" r="14" transform="translate(14)"/></svg>
+  {{end}}  <h1 class="heading">{{.Post.Title}}</h1>
   <div class="prose"><p>Nothing to read at this address. <a href="/">Go to all writing.</a></p></div>
 </article>
 {{end}}

@@ -93,7 +93,7 @@ so in Activity.
 
 Under More, Appearance:
 
-- **Theme:** Studio (a lead story over a grid), Journal (a quiet contents page by year), Notebook (dates, topics and series
+- **Theme:** Line (posts as stops on one flowing line, with a strand for each main topic; the default), Studio (a lead story over a grid), Journal (a quiet contents page by year), Notebook (dates, topics and series
   at a glance) or Dispatch (sign-up first). Preview one without choosing it.
 - **Brand:** colour, fonts, logo, icon and cover. A colour too pale to read is refused.
 - **Menu, announcement line (for everybody or some readers), share links, topic pages and redirects.** A redirect works only where no page exists.

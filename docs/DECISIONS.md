@@ -487,3 +487,17 @@ Items marked **[review]** need an owner ruling; they are not blocking.
      counted as a visit, and starts from a link that works once.
 153. **A deleted comment that was answered keeps its place without its words**, so the answers still make sense.
 154. **Pages for a signed-in reader are never cached** (`private, no-store`). Everybody else's pages are as before.
+
+## The Line theme (2026-12-24)
+
+155. **Line is the default theme**, in the design of the owner's portfolio: one line with a stop for each post, and a fine
+     strand for each of the five most used topics that bends into the posts about it. The server draws it from the posts
+     (`internal/blog/line.go`), so it fits any subject. A theme already chosen in the editor stays. The home page shows
+     24 posts, then a link to the archive.
+156. **Its typeface, Switzer, comes from Fontshare**, because the licence does not allow passing the files on. This
+     narrows "no third-party fonts" to the other themes: `font-src` also allows `cdn.fontshare.com`, which can send
+     fonts but no styles or scripts. A reader of a Line page therefore contacts that server; if it is down, the
+     reader's own font is used.
+157. **Motion is CSS only**, so the blog still sends no scripts. The line draws as the reader scrolls, and a title carries
+     over from the list to the post, in browsers that can; elsewhere, and for readers who ask for less motion, the
+     drawing is simply there.

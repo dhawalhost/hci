@@ -18,8 +18,9 @@
 <link rel="alternate" type="application/atom+xml" title="{{.Site.Title}}" href="/feed.xml">
 {{with .Feed}}<link rel="alternate" type="application/atom+xml" title="{{$.Topic}}" href="{{.}}">
 {{end}}{{if and (eq .Type "article") (not .Hidden) (not .Post.Page)}}<link rel="alternate" type="text/markdown" href="/posts/{{.Post.Slug}}.md">
-{{end}}<link rel="preload" href="/fonts/bricolage-1.ttf" as="font" type="font/ttf" crossorigin>
-<link rel="stylesheet" href="/style.css?v={{.CSSVersion}}">
+{{end}}{{if eq .Theme "line"}}<link rel="preconnect" href="https://cdn.fontshare.com" crossorigin>
+{{else}}<link rel="preload" href="/fonts/bricolage-1.ttf" as="font" type="font/ttf" crossorigin>
+{{end}}<link rel="stylesheet" href="/style.css?v={{.CSSVersion}}">
 {{with .Look.Style}}<link rel="stylesheet" href="{{.}}">
 {{end}}{{with .Data}}<script type="application/ld+json">{{.}}</script>
 {{end}}</head>
@@ -30,7 +31,7 @@
 {{end}}{{end}}{{with .Look.Announcement}}{{if .Label}}<p class="announce">{{if .URL}}<a href="{{.URL}}">{{.Label}}</a>{{else}}{{.Label}}{{end}}</p>
 {{end}}{{end}}<header class="site">
   <a class="name" href="/">{{if .Look.Logo}}<img src="{{.Look.Logo}}" alt="{{.Site.Title}}">{{else}}{{.Site.Title}}{{end}}</a>
-  <nav aria-label="Main">{{if .Look.Menu}}{{range .Look.Menu}}<a href="{{.URL}}">{{.Label}}</a>{{end}}{{else}}<a href="/">Writing</a><a href="/archive">Archive</a><a href="/about">About</a><a href="/search">Search</a>{{if .Site.Subscriptions}}<a href="/subscribe">Subscribe</a>{{else}}<a href="/feed.xml">Feed</a>{{end}}{{end}}{{if .Accounts}}{{if .Reader}}<a href="/account">Account</a>{{else}}<a href="/sign-in">Sign in</a>{{end}}{{end}}</nav>
+  <nav aria-label="Main">{{if .Look.Menu}}{{range .Look.Menu}}<a href="{{.URL}}"{{if here $.Path .URL}} aria-current="page"{{end}}>{{.Label}}</a>{{end}}{{else}}<a href="/"{{if here .Path "/"}} aria-current="page"{{end}}>Writing</a><a href="/archive"{{if here .Path "/archive"}} aria-current="page"{{end}}>Archive</a><a href="/about"{{if here .Path "/about"}} aria-current="page"{{end}}>About</a><a href="/search"{{if here .Path "/search"}} aria-current="page"{{end}}>Search</a>{{if .Site.Subscriptions}}<a href="/subscribe">Subscribe</a>{{else}}<a href="/feed.xml">Feed</a>{{end}}{{end}}{{if .Accounts}}{{if .Reader}}<a href="/account">Account</a>{{else}}<a href="/sign-in">Sign in</a>{{end}}{{end}}</nav>
 </header>
 <main id="main">
 {{template "main" .}}

@@ -76,7 +76,7 @@ test('a reader can move around', async ({ page }, info) => {
 });
 
 // Each theme is previewed by address, so the owner's choice is left alone.
-for (const theme of ['studio', 'journal', 'notebook', 'dispatch']) {
+for (const theme of ['line', 'studio', 'journal', 'notebook', 'dispatch']) {
   test(`the ${theme} theme looks right`, async ({ page }) => {
     const problems = watch(page);
     await page.goto(`/?theme=${theme}`);

@@ -13,6 +13,7 @@ type Theme struct{ Key, Name, About string }
 
 // Themes are the looks the owner can choose between. The first is the default.
 var Themes = []Theme{
+	{"line", "Line", "Posts as stops on one flowing line, with a strand for each topic. For engineers."},
 	{"studio", "Studio", "A large lead story over a grid. For posts with pictures."},
 	{"journal", "Journal", "A quiet contents page, grouped by year. For essays."},
 	{"notebook", "Notebook", "Dates, topics and series at a glance. For technical notes."},

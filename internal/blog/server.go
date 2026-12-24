@@ -21,7 +21,7 @@ import (
 	"github.com/dhawalhost/hci/internal/content"
 )
 
-//go:embed templates/*.html static/style.css static/themes.css static/bricolage-1.ttf static/OFL.txt
+//go:embed templates/*.html static/style.css static/themes.css static/line.css static/bricolage-1.ttf static/OFL.txt
 var files embed.FS
 
 const (
@@ -98,6 +98,11 @@ func NewHandler(site Site, store Store, log *slog.Logger, ping func(context.Cont
 		return nil, err
 	}
 	css = append(css, themed...)
+	line, err := files.ReadFile("static/line.css")
+	if err != nil {
+		return nil, err
+	}
+	css = append(css, line...)
 	s := &server{count: counter{busy: make(chan struct{}, visitWriters)}, site: site, store: store, log: log, css: css, pages: map[string]*template.Template{},
 		about: template.HTML(ownedblog.RenderMarkdown(site.About))} // #nosec G203 -- renderer escapes raw HTML
 	sum := sha256.Sum256(css)
@@ -124,6 +129,11 @@ func NewHandler(site Site, store Store, log *slog.Logger, ping func(context.Cont
 		"seriesPath": func(t string) string { return "/series/" + url.PathEscape(t) },
 		"labels":     labels,
 		"seriesOf":   seriesName,
+		"stops":      stops,
+		"arrive":     arrive,
+		"firstStops": firstStops,
+		"turn":       turn,
+		"here":       func(at, path string) bool { p, _, _ := strings.Cut(at, "?"); return p == path },
 		"inc":        func(i int) int { return i + 1 },
 		"iso":        func(t time.Time) string { return t.UTC().Format(time.RFC3339) },
 		"day": func(a, b time.Time) bool {
@@ -222,12 +232,13 @@ func NewHandler(site Site, store Store, log *slog.Logger, ping func(context.Cont
 }
 
 // secure sets headers that hold even if the renderer were to let markup through:
-// no scripts at all, styles only from this origin.
+// no scripts at all, styles only from this origin. The Line theme's typeface may
+// not be handed on, so it comes from its maker's own server.
 func secure(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
 		h.Set("Content-Security-Policy",
-			"default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self' https:; frame-src "+ownedblog.FrameSources+"; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
+			"default-src 'none'; style-src 'self'; font-src 'self' https://cdn.fontshare.com; img-src 'self' https:; frame-src "+ownedblog.FrameSources+"; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("Referrer-Policy", "strict-origin-when-cross-origin")
 		next.ServeHTTP(w, r)
