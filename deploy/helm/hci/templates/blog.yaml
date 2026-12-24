@@ -19,6 +19,10 @@ spec:
           image: {{ include "hci.image" . }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           command: ["/blog"]
+          {{- with .Values.files.secret }}
+          envFrom:
+            - secretRef: {name: {{ . }}}
+          {{- end }}
           env:
             - name: HCI_BLOG_DATABASE_URL
               valueFrom:

@@ -64,6 +64,8 @@ type Site struct {
 	OnSubscribe func()
 	// Media serves uploaded pictures at /media/{name}, if set.
 	Media http.Handler
+	// Files serves sound, video and downloads at /files/{id}/{name}, if set.
+	Files http.Handler
 }
 
 // taken are first words of addresses the blog itself uses.

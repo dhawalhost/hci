@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/dhawalhost/hci/internal/files"
 	"github.com/dhawalhost/hci/internal/identity"
 	"github.com/dhawalhost/hci/internal/media"
 	"github.com/dhawalhost/hci/internal/newsletter"
@@ -23,6 +24,7 @@ type newslettersPage struct {
 	Automations []newsletter.Automation
 	Automation  *newsletter.Automation
 	Labels      []newsletter.Label
+	Files       []files.File // to hand out
 }
 
 // Blank and NewStep fill the forms that add something.
@@ -290,6 +292,13 @@ func (s *server) showAutomations(w http.ResponseWriter, r *http.Request, sess se
 		s.fail(w, r, sess, err, "")
 		return
 	}
+	if id != 0 && s.svc.Files != nil {
+		var err error
+		if p.Files, err = s.svc.Files.List(ctx); err != nil {
+			s.fail(w, r, sess, err, "")
+			return
+		}
+	}
 	out, name := s.mailPage("Automations", "automations", sess, msg), "automations"
 	out.Letters = p
 	if id != 0 {
@@ -378,7 +387,11 @@ func (s *server) saveStep(w http.ResponseWriter, r *http.Request, sess session) 
 		s.done(w, r, sess, s.letters().RemoveStep(r.Context(), s.ws.String(), id, step.ID), at+"?did=saved")
 		return
 	}
-	err := s.letters().SaveStep(r.Context(), s.ws.String(), id, step)
+	body, err := s.withFile(r.Context(), step.Body, r.PostForm.Get("file"))
+	if err == nil {
+		step.Body = body
+		err = s.letters().SaveStep(r.Context(), s.ws.String(), id, step)
+	}
 	did := "saved"
 	if err == nil && r.PostForm.Get("do") == "test" && step.Does == "email" {
 		var n newsletter.Newsletter

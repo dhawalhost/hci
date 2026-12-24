@@ -82,6 +82,11 @@ The blog speaks plain HTTP. Put HTTPS in front of it: your reverse proxy, or a C
 Set `HCI_SMTP_HOST`, `HCI_SMTP_PORT`, `HCI_SMTP_USERNAME`, `HCI_SMTP_PASSWORD` and `HCI_MAIL_FROM` in `.env` and restart.
 Sign-up and [newsletters](../../docs/GUIDE.md#newsletters) then appear on the blog and in the editor.
 
+## Files
+Sound, video and downloads are kept in the database, up to 25 MB each. For larger ones, set `HCI_FILES_ENDPOINT`,
+`HCI_FILES_BUCKET`, `HCI_FILES_KEY_ID`, `HCI_FILES_SECRET_KEY` and, unless you use Cloudflare R2, `HCI_FILES_REGION` in
+`.env` and restart. See [Files](../README.md#files).
+
 ## Publishing
 The editor is the easy way. The API listens on `127.0.0.1:8081` of the host. From another computer:
 

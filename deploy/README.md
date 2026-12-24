@@ -138,8 +138,20 @@ kubectl -n hci create secret generic hci-keys --from-literal=HCI_SECRETS_KEY="$(
 Create a secret with `HCI_SMTP_HOST`, `HCI_SMTP_PORT`, `HCI_SMTP_USERNAME`, `HCI_SMTP_PASSWORD` and `HCI_MAIL_FROM`, then set
 `mail.enabled: true` in `values.yaml`, where the name of the secret is. Sign-up and newsletters then appear.
 
+## Files
+Sound, video and downloads are kept in the database, up to 25 MB each and 250 MB together. For files up to 95 MB
+(Cloudflare refuses larger uploads), use a bucket: Cloudflare R2, AWS S3, Backblaze B2, MinIO or similar.
+
+1. Make a **private** bucket and a key that can only read, write and delete objects in it. Do not share it with backups.
+2. Create a secret, for example `hci-files`, with `HCI_FILES_ENDPOINT` (`https://host`, without the bucket's name),
+   `HCI_FILES_BUCKET`, `HCI_FILES_KEY_ID`, `HCI_FILES_SECRET_KEY` and, unless you use R2, `HCI_FILES_REGION`.
+3. Set `files.secret: hci-files` in `values.yaml` and sync.
+
+New files then go to the bucket; earlier ones stay in the database and keep working. Do not take the bucket's settings
+away while files are in it. Database backups do not include the bucket; **Take everything with you** does.
+
 ## Backups
-The database holds posts, versions, images, subscribers and stored provider keys. With backups on, a full copy is
+The database holds posts, versions, images, files (unless they are in a bucket), subscribers and stored provider keys. With backups on, a full copy is
 taken daily and changes are copied continuously, so you can restore to within minutes.
 
 Needs CloudNativePG 1.30 or newer, cert-manager, and the Barman Cloud plugin beside the operator:

@@ -1,0 +1,15 @@
+{{define "body"}}<div class="wrap page narrow">{{with .Files}}
+<h1 class="heading">Files</h1>
+<p class="lede">Sound, video and downloads for posts and emails. Up to {{.Limit}} each{{if not .Bucket}}, kept in the database, where they take {{.Used}} of 250 MB{{end}}. Whoever has a file's address can open it.</p>
+<div id="files" data-max="{{.Max}}"><input type="hidden" name="csrf" value="{{$.CSRF}}"><p class="status" id="status" role="status"></p><noscript><p>Adding files needs JavaScript.</p></noscript></div>
+{{if .Items}}<ul class="cards">{{range .Items}}<li>
+  <h2><a href="{{.Address}}">{{.Name}}</a></h2>
+  <p class="account">{{.About}}, added {{.Created.UTC.Format "2 Jan 2006"}}. {{if .In}}Used in {{range $i, $l := .In}}{{if $i}}, {{end}}<a href="{{$l.Address}}">{{$l.Title}}</a>{{end}}.{{else}}Not used in a post or automation.{{end}}</p>
+  <details><summary>Address and delete</summary>
+    <p><code class="secret">{{.Address}}</code></p>
+    <form method="post" action="/files/{{.ID}}/remove"><input type="hidden" name="csrf" value="{{$.CSRF}}">
+      <label class="check"><input type="checkbox" name="sure" value="1" required> Links to it stop working, also in emails already sent</label>
+      <button class="pill danger">Delete it</button></form></details>
+</li>{{end}}</ul>{{else}}<p class="empty">No files yet. You can also add one while you write: type / and choose Sound, Video or File.</p>{{end}}
+{{end}}</div>
+<script src="/editor.js"></script>{{end}}

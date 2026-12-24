@@ -9,7 +9,7 @@ import { Decoration, DecorationSet } from "@tiptap/pm/view";
 
 const $ = (s) => document.querySelector(s);
 const body = $("#body");
-const csrf = $('#write input[name="csrf"]')?.value;
+const csrf = $('#write input[name="csrf"], #files input[name="csrf"]')?.value;
 
 const el = (tag, props = {}, ...children) => {
   const node = Object.assign(document.createElement(tag), props);
@@ -24,8 +24,25 @@ const status = (text, bad = false) => {
 let dirty = false;
 const changed = () => { dirty = true; status("Unsaved changes"); };
 
+// A phone's photo is often larger than the server takes, and than anybody needs.
+const maxPicture = 5 << 20;
+async function lighter(file) {
+  if (file.size <= maxPicture || file.type === "image/gif") return file;
+  const bitmap = await createImageBitmap(file);
+  const by = Math.min(1, 3000 / Math.max(bitmap.width, bitmap.height));
+  const canvas = el("canvas", { width: Math.round(bitmap.width * by), height: Math.round(bitmap.height * by) });
+  const pen = canvas.getContext("2d");
+  pen.fillStyle = "#fff"; // a JPEG has no see-through parts
+  pen.fillRect(0, 0, canvas.width, canvas.height);
+  pen.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+  const blob = await new Promise((done) => canvas.toBlob(done, "image/jpeg", 0.88));
+  return blob ? new File([blob], file.name.replace(/\.[^.]+$/, "") + ".jpg", { type: "image/jpeg" }) : file;
+}
+
 async function upload(file) {
   status("Uploading picture…");
+  file = await lighter(file).catch(() => file);
   const data = new FormData();
   data.append("file", file);
   try {
@@ -40,10 +57,33 @@ async function upload(file) {
   }
 }
 
+// Sound, video and downloads. The file itself is the request, so that a large
+// one is never in memory, and the reader of this page sees how far it is.
+function uploadFile(file, tell = status) {
+  return new Promise((done) => {
+    const req = new XMLHttpRequest();
+    const failed = (text) => { tell(text || "The file could not be uploaded. Are you still signed in?", true); done(null); };
+    req.open("POST", `/files?name=${encodeURIComponent(file.name)}`);
+    req.setRequestHeader("X-CSRF-Token", csrf);
+    req.setRequestHeader("Content-Type", "application/octet-stream");
+    req.responseType = "json";
+    req.upload.addEventListener("progress", (e) => tell(e.loaded < e.total ? `Uploading ${file.name}, ${Math.floor(e.loaded / e.total * 100)}%` : `Saving ${file.name}…`));
+    req.addEventListener("error", () => failed());
+    req.addEventListener("load", () => {
+      if (req.status !== 200) return failed(req.response?.error);
+      tell(`${file.name} added`);
+      done(req.response);
+    });
+    tell(`Uploading ${file.name}…`);
+    req.send(file);
+  });
+}
+const fileBlock = (f, name) => `[${label(name.replace(/\.[^.]+$/, ""))}](${f.url} "${f.kind === "file" ? `file: ${f.about}` : f.kind}")`;
+
 const pictures = (list) => [...(list || [])].filter((f) => f.type.startsWith("image/"));
 
-function chooseFile(then, multiple = false) {
-  const input = el("input", { type: "file", accept: "image/jpeg,image/png,image/gif,image/webp", multiple });
+function chooseFile(then, multiple = false, accept = "image/jpeg,image/png,image/gif,image/webp") {
+  const input = el("input", { type: "file", accept, multiple });
   input.addEventListener("change", () => input.files[0] && then(multiple ? [...input.files] : input.files[0]));
   input.click();
 }
@@ -61,6 +101,11 @@ function setUpCover() {
     if (field.value) {
       const drop = el("button", { type: "button", className: "pill quiet", textContent: "Remove cover" });
       drop.addEventListener("click", () => { field.value = ""; changed(); show(); });
+      if (canCrop(field.value)) {
+        const cut = el("button", { type: "button", className: "pill quiet", textContent: "Crop" });
+        cut.addEventListener("click", () => cropPicture(field.value, (url) => { field.value = url; changed(); show(); }));
+        box.lastChild.append(cut);
+      }
       box.lastChild.append(drop);
     }
   };
@@ -75,6 +120,150 @@ function setUpCover() {
     if (f) set(f);
   });
   show();
+}
+
+// ---- crop ----------------------------------------------------------------
+// Only our own pictures: a browser does not let a page read another site's.
+const canCrop = (src) => /^\/media\/[0-9a-f]{64}\.(jpg|png|webp)/.test(src || "");
+
+function cropPicture(src, then) {
+  const view = el("canvas", { tabIndex: 0, className: "cropview" });
+  view.setAttribute("aria-label", "The part to keep. Arrow keys move it; with Shift they change its size.");
+  view.setAttribute("role", "img");
+  const shape = el("select", {}, ...[["", "Any shape"], ["1.7778", "Wide, 16:9"], ["1.3333", "4:3"], ["1", "Square"], ["0.8", "Tall, 4:5"]].map(([value, text]) => el("option", { value, textContent: text })));
+  const gray = el("input", { type: "checkbox" });
+  const button = (text, className, act) => { const b = el("button", { type: "button", className, textContent: text }); b.addEventListener("click", act); return b; };
+  const save = button("Use this", "pill hot", () => finish());
+  const box = el("dialog", { className: "crop" },
+    el("h2", { textContent: "Crop the picture" }), view,
+    el("div", { className: "actions" }, el("label", {}, "Shape ", shape), button("Turn", "pill", () => turn()), el("label", { className: "check" }, gray, " Black and white")),
+    el("p", { className: "hint", textContent: "Drag inside the frame to move it, or an edge to change it. The original stays as it is." }),
+    el("div", { className: "actions" }, save, button("Cancel", "pill", () => box.close())));
+  box.addEventListener("close", () => box.remove());
+  document.body.append(box);
+  box.showModal();
+
+  const pen = view.getContext("2d");
+  let whole = null, keep = null, scale = 1; // the picture, the part to keep in its pixels, and pixels shown for each
+  const ratio = () => Number(shape.value) || 0;
+  const clamp = (n, low, high) => Math.min(Math.max(n, low), high);
+
+  const draw = () => {
+    if (!whole) return;
+    pen.filter = gray.checked ? "grayscale(1)" : "none";
+    pen.drawImage(whole, 0, 0, view.width, view.height);
+    pen.filter = "none";
+    const [x, y, w, h] = [keep.x, keep.y, keep.w, keep.h].map((n) => n * scale);
+    pen.fillStyle = "rgba(20, 10, 5, .6)";
+    pen.fillRect(0, 0, view.width, y);
+    pen.fillRect(0, y + h, view.width, view.height - y - h);
+    pen.fillRect(0, y, x, h);
+    pen.fillRect(x + w, y, view.width - x - w, h);
+    pen.strokeStyle = "#fff";
+    pen.lineWidth = 2;
+    pen.strokeRect(x + 1, y + 1, w - 2, h - 2);
+    pen.fillStyle = "#ff5925";
+    for (const [cx, cy] of [[x, y], [x + w, y], [x, y + h], [x + w, y + h]]) {
+      pen.beginPath();
+      pen.arc(clamp(cx, 7, view.width - 7), clamp(cy, 7, view.height - 7), 6, 0, 7);
+      pen.fill();
+    }
+  };
+  // The largest frame of the chosen shape, in the middle.
+  const reset = () => {
+    const r = ratio() || whole.width / whole.height;
+    const w = Math.min(whole.width, whole.height * r), h = w / r;
+    keep = { x: (whole.width - w) / 2, y: (whole.height - h) / 2, w, h };
+    draw();
+  };
+  const show = (canvas) => {
+    whole = canvas;
+    scale = Math.min(1, Math.min(640, window.innerWidth - 72) / whole.width, Math.max(200, window.innerHeight - 320) / whole.height);
+    view.width = Math.round(whole.width * scale);
+    view.height = Math.round(whole.height * scale);
+    reset();
+  };
+  const turn = () => {
+    if (!whole) return;
+    const canvas = el("canvas", { width: whole.height, height: whole.width }), p = canvas.getContext("2d");
+    p.translate(canvas.width, 0);
+    p.rotate(Math.PI / 2);
+    p.drawImage(whole, 0, 0);
+    show(canvas);
+  };
+  const smallest = () => Math.min(32, whole.width, whole.height);
+  // stretch puts the corner opposite (ax, ay) at (x, y).
+  const stretch = (ax, ay, x, y) => {
+    x = clamp(x, 0, whole.width);
+    y = clamp(y, 0, whole.height);
+    let w = Math.abs(x - ax), h = Math.abs(y - ay);
+    const r = ratio();
+    if (r) { w = Math.min(Math.max(w, h * r), x < ax ? ax : whole.width - ax, (y < ay ? ay : whole.height - ay) * r); h = w / r; }
+    if (w < smallest() || h < smallest()) return;
+    keep = { x: x < ax ? ax - w : ax, y: y < ay ? ay - h : ay, w, h };
+    draw();
+  };
+  const move = (x, y) => {
+    keep.x = clamp(x, 0, whole.width - keep.w);
+    keep.y = clamp(y, 0, whole.height - keep.h);
+    draw();
+  };
+
+  let drag = null;
+  const at = (e) => { const f = view.getBoundingClientRect(); return [(e.clientX - f.left) / f.width * whole.width, (e.clientY - f.top) / f.height * whole.height]; };
+  view.addEventListener("pointerdown", (e) => {
+    if (!whole) return;
+    const [x, y] = at(e), near = 18 / scale, { x: kx, y: ky, w, h } = keep;
+    const left = Math.abs(x - kx) < near, right = Math.abs(x - kx - w) < near, top = Math.abs(y - ky) < near, bottom = Math.abs(y - ky - h) < near;
+    const inside = x > kx - near && x < kx + w + near && y > ky - near && y < ky + h + near;
+    if (inside && (left || right || top || bottom)) {
+      // An edge moves alone; the corner it does not touch stays.
+      drag = (nx, ny) => stretch(left ? kx + w : kx, top ? ky + h : ky, left || right ? nx : kx + w, top || bottom ? ny : ky + h);
+    } else if (inside) {
+      drag = (nx, ny) => move(kx + nx - x, ky + ny - y);
+    } else {
+      drag = (nx, ny) => stretch(clamp(x, 0, whole.width), clamp(y, 0, whole.height), nx, ny);
+    }
+    view.setPointerCapture(e.pointerId);
+    e.preventDefault();
+    view.focus();
+  });
+  view.addEventListener("pointermove", (e) => drag?.(...at(e)));
+  for (const over of ["pointerup", "pointercancel"]) view.addEventListener(over, () => { drag = null; });
+  view.addEventListener("keydown", (e) => {
+    const way = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+    if (!way || !whole) return;
+    e.preventDefault();
+    const step = Math.max(whole.width, whole.height) / 50, [dx, dy] = way.map((n) => n * step);
+    if (!e.shiftKey) move(keep.x + dx, keep.y + dy);
+    else if (ratio()) { const w = keep.w + dx + dy; stretch(keep.x, keep.y, keep.x + w, keep.y + w / ratio()); }
+    else stretch(keep.x, keep.y, keep.x + keep.w + dx, keep.y + keep.h + dy);
+  });
+  shape.addEventListener("change", () => whole && reset());
+  gray.addEventListener("change", draw);
+
+  const finish = async () => {
+    if (!whole) return;
+    save.disabled = true;
+    const out = el("canvas", { width: Math.round(keep.w), height: Math.round(keep.h) }), p = out.getContext("2d");
+    if (gray.checked) p.filter = "grayscale(1)";
+    p.drawImage(whole, keep.x, keep.y, keep.w, keep.h, 0, 0, out.width, out.height);
+    const type = /\.png/.test(src) ? "image/png" : "image/jpeg";
+    const blob = await new Promise((done) => out.toBlob(done, type, 0.9));
+    const url = blob && await upload(new File([blob], "crop", { type }));
+    save.disabled = false;
+    if (url) { box.close(); then(url); }
+  };
+
+  const picture = new window.Image();
+  picture.addEventListener("load", () => {
+    const by = Math.min(1, 4000 / Math.max(picture.naturalWidth, picture.naturalHeight));
+    const canvas = el("canvas", { width: Math.round(picture.naturalWidth * by), height: Math.round(picture.naturalHeight * by) });
+    canvas.getContext("2d").drawImage(picture, 0, 0, canvas.width, canvas.height);
+    show(canvas);
+  });
+  picture.addEventListener("error", () => { box.close(); status("The picture could not be opened", true); });
+  picture.src = src.replace(/[?#].*$/, "");
 }
 
 // ---- rich text ----------------------------------------------------------
@@ -116,7 +305,7 @@ const FlatLists = Extension.create({
 // as blocks while they are written.
 const markerText = /^\[!([A-Za-z]+)\]/;
 const callouts = ["note", "tip", "important", "warning", "caution", "toggle", "email", "members", "visitors", "label", "previewend"];
-const cards = { button: "Button", bookmark: "Link preview", embed: "Player", signup: "Sign-up form" };
+const cards = { button: "Button", bookmark: "Link preview", embed: "Player", signup: "Sign-up form", audio: "Sound", video: "Video", file: "File" };
 
 const Blocks = Extension.create({
   name: "blocks",
@@ -177,6 +366,21 @@ function setUpRichText() {
     }
   };
 
+  const insertFiles = async (editor, files) => {
+    for (const file of files) {
+      const f = await uploadFile(file);
+      if (f) editor.chain().focus().insertContent(fileBlock(f, file.name), { contentType: "markdown" }).run();
+    }
+  };
+  // Files dropped or pasted: pictures become pictures, the rest players and downloads.
+  const take = (editor, list) => {
+    const all = [...(list || [])], shown = pictures(all);
+    if (shown.length) insertPictures(editor, shown);
+    const rest = all.filter((f) => !shown.includes(f));
+    if (rest.length) insertFiles(editor, rest);
+    return all.length > 0;
+  };
+
   const editor = new Editor({
     element: mount,
     injectCSS: false, // the page's security policy allows no inline styles
@@ -195,13 +399,12 @@ function setUpRichText() {
       handleKeyDown: (_, event) => menu.key(event),
       handlePaste: (_, event) => {
         const files = pictures(event.clipboardData?.files);
-        if (files.length) insertPictures(editor, files);
-        return files.length > 0;
+        return files.length > 0 && take(editor, event.clipboardData.files);
       },
       handleDrop: (_, event) => {
-        const files = pictures(event.dataTransfer?.files);
-        if (files.length) { event.preventDefault(); insertPictures(editor, files); }
-        return files.length > 0;
+        const dropped = take(editor, event.dataTransfer?.files);
+        if (dropped) event.preventDefault();
+        return dropped;
       },
     },
     onUpdate: () => { body.value = unescapeMarkers(editor.getMarkdown()); changed(); },
@@ -209,7 +412,7 @@ function setUpRichText() {
     onTransaction: () => { mount.classList.toggle("empty", editor?.isEmpty ?? !body.value.trim()); refresh(); menu?.look(); },
   });
 
-  const menu = slashMenu(editor, mount, insertPictures);
+  const menu = slashMenu(editor, mount, insertPictures, insertFiles);
   const run = (f) => f(editor.chain().focus()).run();
   const link = () => {
     const url = window.prompt("Link address (empty removes the link)", editor.getAttributes("link").href || "https://");
@@ -229,6 +432,10 @@ function setUpRichText() {
     const { src } = editor.getAttributes("image");
     run((c) => c.updateAttributes("image", { src: isWide() ? src.slice(0, -5) : src + "#wide" }));
   };
+  const crop = () => {
+    const { src } = editor.getAttributes("image"), from = editor.state.selection.from;
+    cropPicture(src, (url) => editor.chain().setNodeSelection(from).updateAttributes("image", { src: url + (src.endsWith("#wide") ? "#wide" : "") }).focus().run());
+  };
   const keep = async () => {
     const name = window.prompt("Name this snippet");
     if (!name?.trim()) return;
@@ -239,7 +446,7 @@ function setUpRichText() {
     menu.forget();
     status(res?.ok ? "Snippet saved" : "The snippet could not be saved", !res?.ok);
   };
-  const direct = new Set([link, describe, caption, wide, keep]);
+  const direct = new Set([link, describe, caption, wide, crop, keep]);
   const onPicture = () => editor.isActive("image");
   const buttons = [
     ["+", "Add a block", () => menu.open()],
@@ -263,6 +470,7 @@ function setUpRichText() {
     ["Alt text", "Describe the selected picture", describe, null, onPicture],
     ["Caption", "Caption of the selected picture", caption, null, onPicture],
     ["Wide", "Wider than the text", wide, isWide, onPicture],
+    ["Crop", "Crop or turn the picture", crop, null, () => onPicture() && canCrop(editor.getAttributes("image").src)],
     ["Keep", "Save the selected text as a snippet", keep, null, () => !editor.state.selection.empty && !onPicture()],
     null,
     ["↶", "Undo", (c) => c.undo()],
@@ -298,7 +506,7 @@ function setUpRichText() {
 }
 
 // ---- the "/" menu ---------------------------------------------------------
-function slashMenu(editor, mount, insertPictures) {
+function slashMenu(editor, mount, insertPictures, insertFiles) {
   const box = el("div", { className: "slash", id: "slash", hidden: true, role: "listbox", ariaLabel: "Add a block" });
   mount.append(box);
   let shown = [], at = 0, snippets = null, dismissed = false;
@@ -314,6 +522,9 @@ function slashMenu(editor, mount, insertPictures) {
       for (const f of files.slice(0, 9)) { const u = await upload(f); if (u) urls.push(u); }
       if (urls.length) editor.chain().focus().insertContent({ type: "paragraph", content: urls.flatMap((src, i) => (i ? [{ type: "text", text: " " }] : []).concat({ type: "image", attrs: { src, alt: "" } })) }).run();
     }, true)],
+    ["Sound", "A recording or song with a player", () => chooseFile((f) => insertFiles(editor, [f]), false, "audio/*,.mp3,.m4a,.ogg,.wav,.flac")],
+    ["Video", "Your own video with a player", () => chooseFile((f) => insertFiles(editor, [f]), false, "video/mp4,video/webm,.mov,.m4v")],
+    ["File", "Something to download", () => chooseFile((f) => insertFiles(editor, [f]), false, "")],
     ["Bulleted list", "", () => editor.chain().focus().toggleBulletList().run()],
     ["Numbered list", "", () => editor.chain().focus().toggleOrderedList().run()],
     ["Quote", "", () => editor.chain().focus().toggleBlockquote().run()],
@@ -435,6 +646,28 @@ function setUpTimes() {
   field.value = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
+// The Files page: choose or drop files, and see them in the list.
+function setUpFiles() {
+  const box = $("#files");
+  if (!box) return;
+  const max = Number(box.dataset.max);
+  const add = async (list) => {
+    let added = 0;
+    for (const f of list) {
+      if (f.size > max) { status(`${f.name} is too large`, true); continue; }
+      if (!await uploadFile(f)) return;
+      added++;
+    }
+    if (added) window.location.assign("/files");
+  };
+  const pick = el("button", { type: "button", className: "pill hot", textContent: "Add files" });
+  pick.addEventListener("click", () => chooseFile(add, true, ""));
+  box.prepend(pick, el("span", { className: "hint", textContent: "or drop them here" }));
+  box.addEventListener("dragover", (e) => { e.preventDefault(); box.classList.add("over"); });
+  box.addEventListener("dragleave", () => box.classList.remove("over"));
+  box.addEventListener("drop", (e) => { e.preventDefault(); box.classList.remove("over"); add([...e.dataTransfer.files]); });
+}
+
 function setUpSocialPicture() {
   const field = $("#social");
   if (!field) return;
@@ -462,6 +695,7 @@ setUpCover();
 setUpRichText();
 setUpTimes();
 setUpSocialPicture();
+setUpFiles();
 
 // Do not lose writing by accident.
 const form = $("#write");

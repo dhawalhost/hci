@@ -22,6 +22,7 @@ import (
 	"github.com/dhawalhost/hci/internal/admin"
 	"github.com/dhawalhost/hci/internal/app"
 	"github.com/dhawalhost/hci/internal/blog"
+	"github.com/dhawalhost/hci/internal/files"
 	"github.com/dhawalhost/hci/internal/identity"
 	"github.com/dhawalhost/hci/internal/media"
 	"github.com/dhawalhost/hci/internal/newsletter"
@@ -89,14 +90,14 @@ func newDesk(t *testing.T) *desk {
 	t.Cleanup(reader.Close)
 	store := blog.PostgresStore{Pool: reader, WorkspaceID: ws}
 	pictures := media.Store{Pool: db.Runtime.Pool, WorkspaceID: ws}
-	if blogHandler, err = blog.NewHandler(blog.Site{Subscriptions: store, BaseURL: public.URL, Title: "Blog", Author: "Me", Media: pictures},
+	if blogHandler, err = blog.NewHandler(blog.Site{Subscriptions: store, BaseURL: public.URL, Title: "Blog", Author: "Me", Media: media.Store{Pool: reader, WorkspaceID: ws}, Files: files.Store{Pool: reader, WorkspaceID: ws}},
 		store, quiet, nil); err != nil {
 		t.Fatal(err)
 	}
 	idp := newProvider(t)
 	if editor, err = admin.NewHandler(ctx, admin.Config{BaseURL: srv.URL, Issuer: idp.URL, ClientID: "client", ClientSecret: "secret",
 		AllowedEmails: []string{"owner@example.com"}, SessionKey: strings.Repeat("k", 32), WorkspaceID: wsID},
-		admin.Services{Content: app.NewContentService(db.Runtime, ids, time.Now), Publishing: pubs, Newsletter: list, Media: &pictures,
+		admin.Services{Content: app.NewContentService(db.Runtime, ids, time.Now), Publishing: pubs, Newsletter: list, Media: &pictures, Files: &files.Store{Pool: db.Runtime.Pool, WorkspaceID: ws},
 			Posts: admin.PostList{Pool: db.Runtime.Pool}, Data: admin.Queries{Pool: db.Runtime.Pool}, BlogURL: public.URL, Wake: timeWake.Kick,
 			Fetch: plugins.NewClient(plugins.WithAllowPrivate(), plugins.WithAllowHTTP())}, quiet, time.Now); err != nil {
 		t.Fatal(err)

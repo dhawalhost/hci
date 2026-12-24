@@ -17,7 +17,7 @@
         </div>
       </div>
     </div>
-    {{with .Post.Cover}}<figure class="cover"><img src="{{.}}" alt=""></figure>{{end}}
+    {{with .Post.Cover}}<figure class="cover"><img src="{{sized . 2000}}" alt=""></figure>{{end}}
   </header>
   {{with .Parts}}<nav class="column parts" aria-label="Series">
     <p>Part {{.Part}} of {{len .Posts}} in <a href="{{seriesPath .Name}}">{{.Name}}</a></p>

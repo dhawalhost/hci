@@ -72,7 +72,7 @@ internal/content   posts: document model, versions, merges, conflicts (no HTTP o
 internal/publishing, adapters      operations, leases, and one adapter per place
 internal/newsletter, schedule      emails, automations, timed posts
 internal/admin, blog               the two web programs, server-rendered
-internal/plugins, media, importer, gitpush, mcp, secrets, auth
+internal/plugins, media, files, importer, gitpush, mcp, secrets, auth
 internal/persistence/postgres      pgx adapters, transactions, migrator
 internal/transport/http            REST handlers
 internal/app       puts it together

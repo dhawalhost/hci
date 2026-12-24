@@ -8,13 +8,14 @@ Content has an identity and lifecycle independent of the platform where it lives
 
 **Write once. Live everywhere. Know what drifted.**
 
-## Where it stands (v0.6.0, December 2026)
+## Where it stands (v0.9.0, December 2026)
 A working blog, editor and newsletter for one author, self-hosted. See the [guide](GUIDE.md) for what it does and the
 [Ghost comparison](GHOST_FEATURES.md) for what is missing.
 
 - **Sources:** the editor, Git and Markdown files, imports from Ghost, WordPress, Medium and Substack, and assistants.
 - **Destinations:** the owned blog, DEV.to, WordPress, Ghost, Hashnode, and any place a plugin adds. The owned blog is a
   destination of the same engine, not a second system.
+- **Media:** pictures in several sizes, sound, video and downloads, in the database or an S3-compatible bucket.
 - **Readers:** email newsletters, automations, comments with approval, and figures without cookies. Reader accounts
   with posts for members, off until the owner turns them on.
 

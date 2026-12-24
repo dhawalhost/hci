@@ -17,6 +17,7 @@ import (
 	"github.com/dhawalhost/hci/internal/admin"
 	"github.com/dhawalhost/hci/internal/app"
 	"github.com/dhawalhost/hci/internal/config"
+	"github.com/dhawalhost/hci/internal/files"
 	"github.com/dhawalhost/hci/internal/identity"
 	"github.com/dhawalhost/hci/internal/media"
 	"github.com/dhawalhost/hci/internal/newsletter"
@@ -59,6 +60,10 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	bucket, err := files.BucketFrom(os.Getenv)
+	if err != nil {
+		return err
+	}
 	ids := identity.NewSystemGenerator()
 	ping := db.Pool.Ping
 	if !config.ReadyChecksDB(os.Getenv) {
@@ -72,7 +77,7 @@ func run() error {
 				app.NewPluginDirectory(db, sec, time.Now)),
 			Keys: sec.Stored, Plugins: app.NewPluginService(db, ids, sec.Stored, time.Now), DevTo: devtoAPI, Sites: admin.DefaultSites(plugins.NewClient(plugins.WithTimeout(30*time.Second)), plugins.NewClient().CheckURL), Data: admin.Queries{Pool: db.Pool}, BlogURL: os.Getenv("HCI_BLOG_BASE_URL"), BlogTitle: os.Getenv("HCI_BLOG_TITLE"), Newsletter: subscriberList(db.Pool),
 			Fetch: plugins.NewClient(plugins.WithTimeout(8 * time.Second)), Wake: wake.Notify(os.Getenv("HCI_WORKER_WAKE_URL")),
-			Posts: admin.PostList{Pool: db.Pool}, Media: &media.Store{Pool: db.Pool, WorkspaceID: cfg.WorkspaceID.String()}, Ping: ping}, log, time.Now)
+			Posts: admin.PostList{Pool: db.Pool}, Media: &media.Store{Pool: db.Pool, WorkspaceID: cfg.WorkspaceID.String()}, Files: &files.Store{Pool: db.Pool, WorkspaceID: cfg.WorkspaceID.String(), Bucket: bucket}, Ping: ping}, log, time.Now)
 	if err != nil {
 		return err
 	}

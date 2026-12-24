@@ -44,11 +44,19 @@ Type `/` on an empty line to add a block:
 | Picture with a caption | `![alt](address "caption")` | a picture |
 | Wide picture | `![alt](address#wide)` | a picture |
 | Gallery, up to 9 | several pictures together | the pictures |
+| Sound or video with a player | `[Title](address "audio")` or `"video"` | a link |
+| File to download | `[Title](address "file: PDF, 2 MB")` | a link |
 
 The menu also has headings, lists, quotes, code blocks, dividers and your **snippets**: text you use again and again,
 kept under More, Snippets.
 
-- **Pictures:** upload, drag or paste JPEG, PNG, GIF or WebP, up to 5 MB each.
+- **Pictures:** upload, drag or paste JPEG, PNG, GIF or WebP, up to 5 MB each. The browser makes larger photos smaller
+  first. Select a picture and choose **Crop** to cut it, turn it or make it black and white. Phones get smaller copies;
+  pictures uploaded before December 2026 need uploading again for that.
+- **Sound, video and files:** type `/` and choose Sound, Video or File, or drop the file in the text. **More → Files**
+  lists them all, shows where each is used, and deletes them. A file can be 25 MB, or 95 MB if you
+  [set up a bucket](../deploy/README.md#files). Whoever has a file's address can open it, so do not rely on
+  members-only posts to keep one private.
 - **Topics:** separated by commas. Two are special: `featured` puts the post first on the home page, and `series: Name`
   makes it a part of a series.
 - **Pages:** More, New page. A page lives at `/name` instead of `/posts/name` and stays out of the list of posts.
@@ -141,8 +149,8 @@ a label. Each step can wait some hours or days, then send an email or give a lab
 one to edit.
 
 An automation is off until you turn it on, and then only reaches people who come after that. Unsubscribing stops the rest.
-The page shows how many started, finished, left and clicked. To hand out a file, link to where it is kept: HCI stores
-pictures only.
+The page shows how many started, finished, left and clicked. To hand out a file, such as
+a checklist for signing up, add it under **More → Files**, then choose it in the step: the email gets a download button.
 
 ## Members
 
@@ -194,7 +202,7 @@ Under More, Import and export:
 - **Bring posts** from Ghost, WordPress, Medium or Substack, from their own export file of up to 32 MB. Posts arrive as drafts
   with their old dates, and old addresses lead to the new ones. Sending a file twice adds nothing twice. Pictures stay on
   the old site, so keep it online until you have moved them.
-- **Take everything with you:** one zip with posts as Markdown, pictures, subscribers, comments, snippets, redirects and
+- **Take everything with you:** one zip with posts as Markdown, pictures, files, subscribers, comments, snippets, redirects and
   settings. It has the latest version of each post only, and no keys. It does not replace a database backup.
 
 One Markdown file can be added under Sources. To publish a whole folder from Git, see [GIT.md](GIT.md).
@@ -215,7 +223,6 @@ must run on the same computer as HCI. To connect one, see [P4_PLAN.md](P4_PLAN.m
 
 - More than one author, roles, following from Mastodon, your own themes, a public read API.
 - Payments of any kind.
-- Audio, video and other files; picture compression.
 - Deleting a post for good.
 
 The order is in [GHOST_FEATURES.md](GHOST_FEATURES.md#build-order).

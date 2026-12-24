@@ -22,6 +22,9 @@ spec:
           envFrom:
             - secretRef:
                 name: {{ .Values.admin.secret }}
+            {{- with .Values.files.secret }}
+            - secretRef: {name: {{ . }}}
+            {{- end }}
           env:
             - {name: HCI_SECRETS_KEY, valueFrom: {secretKeyRef: {name: {{ .Values.secrets.keys }}, key: HCI_SECRETS_KEY, optional: true}}}
             {{- include "hci.sleepEnv" . | nindent 12 }}
@@ -70,7 +73,7 @@ metadata:
   annotations:
     cert-manager.io/cluster-issuer: {{ .Values.ingress.clusterIssuer | quote }}
     nginx.ingress.kubernetes.io/limit-rps: {{ .Values.ingress.limitRps | quote }}
-    nginx.ingress.kubernetes.io/proxy-body-size: 8m
+    nginx.ingress.kubernetes.io/proxy-body-size: 100m  # the largest upload Cloudflare lets through
 spec:
   ingressClassName: {{ .Values.ingress.className }}
   tls:

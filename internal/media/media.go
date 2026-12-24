@@ -109,12 +109,28 @@ func cleanJPEG(b []byte) ([]byte, error) {
 		i += 2 + n
 	}
 	if orientation > 1 {
-		exif := []byte("Exif\x00\x00MM\x00\x2a\x00\x00\x00\x08\x00\x01\x01\x12\x00\x03\x00\x00\x00\x01\x00\x00\x00\x00\x00\x00\x00\x00")
-		binary.BigEndian.PutUint16(exif[24:], orientation)
-		out = append(out, 0xFF, 0xE1, 0, byte(len(exif)+2))
-		out = append(out, exif...)
+		out = append(out, turned(orientation)...)
 	}
 	return append(out, kept...), nil
+}
+
+// turned is the piece of a JPEG that says which way up it is.
+func turned(orientation uint16) []byte {
+	exif := []byte("Exif\x00\x00MM\x00\x2a\x00\x00\x00\x08\x00\x01\x01\x12\x00\x03\x00\x00\x00\x01\x00\x00\x00\x00\x00\x00\x00\x00")
+	binary.BigEndian.PutUint16(exif[24:], orientation)
+	return append([]byte{0xFF, 0xE1, 0, byte(len(exif) + 2)}, exif...)
+}
+
+// orientationOf reads it back from a JPEG that cleanJPEG has written.
+func orientationOf(b []byte) uint16 {
+	if len(b) > 6 && b[2] == 0xFF && b[3] == 0xE1 {
+		if end := 4 + int(binary.BigEndian.Uint16(b[4:])); end <= len(b) {
+			if o := exifOrientation(b[6:end]); o != 0 {
+				return o
+			}
+		}
+	}
+	return 1
 }
 
 // exifOrientation reads tag 0x0112 from an APP1 Exif segment; 0 if absent.
@@ -217,14 +233,23 @@ func (s Store) Save(ctx context.Context, data []byte) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if _, err := s.Pool.Exec(ctx, `INSERT INTO media (workspace_id, name, content_type, data) VALUES ($1,$2,$3,$4)
-		ON CONFLICT (workspace_id, name) DO NOTHING`, s.WorkspaceID, name, contentType, data); err != nil {
-		return "", err
-	}
-	return Prefix + name, nil
+	width, height, copies := shape(data)
+	return Prefix + name, pgx.BeginFunc(ctx, s.Pool, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `INSERT INTO media (workspace_id, name, content_type, data, width, height) VALUES ($1,$2,$3,$4,NULLIF($5,0),NULLIF($6,0))
+			ON CONFLICT (workspace_id, name) DO UPDATE SET width=EXCLUDED.width, height=EXCLUDED.height`, s.WorkspaceID, name, contentType, data, width, height); err != nil {
+			return err
+		}
+		for _, c := range copies {
+			if _, err := tx.Exec(ctx, `INSERT INTO media_sizes (workspace_id, name, width, content_type, data) VALUES ($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING`,
+				s.WorkspaceID, name, c.width, c.kind, c.data); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
 }
 
-// ServeHTTP serves /media/{name}. A name is the hash of its bytes, so it can be
+// ServeHTTP serves /media/{name}, and with ?w= a smaller copy. A name is the hash of its bytes, so it can be
 // cached for good.
 func (s Store) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	name := r.PathValue("name")
@@ -234,8 +259,15 @@ func (s Store) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	var data []byte
 	var contentType string
-	err := s.Pool.QueryRow(r.Context(), `SELECT content_type, data FROM media WHERE workspace_id=$1 AND name=$2`,
-		s.WorkspaceID, name).Scan(&contentType, &data)
+	err := pgx.ErrNoRows
+	if w := wanted(r.URL.Query().Get("w")); w > 0 {
+		err = s.Pool.QueryRow(r.Context(), `SELECT content_type, data FROM media_sizes WHERE workspace_id=$1 AND name=$2 AND width=$3`,
+			s.WorkspaceID, name, w).Scan(&contentType, &data)
+	}
+	if errors.Is(err, pgx.ErrNoRows) { // no such copy: the original does as well
+		err = s.Pool.QueryRow(r.Context(), `SELECT content_type, data FROM media WHERE workspace_id=$1 AND name=$2`,
+			s.WorkspaceID, name).Scan(&contentType, &data)
+	}
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
 		http.NotFound(w, r)

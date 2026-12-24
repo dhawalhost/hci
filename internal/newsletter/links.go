@@ -29,7 +29,7 @@ func (s *Sender) counted(ctx context.Context, ws, post, body string) (string, er
 		if strings.HasPrefix(to, "/") && !strings.HasPrefix(to, "//") {
 			to = base + to // an email has no site to be relative to
 		}
-		if u, err := url.Parse(to); err == nil && strings.HasPrefix(to, base+"/") && !strings.HasPrefix(to, base+"/media/") {
+		if u, err := url.Parse(to); err == nil && strings.HasPrefix(to, base+"/") && !strings.HasPrefix(to, base+"/media/") && !strings.HasPrefix(to, base+"/files/") {
 			q := u.Query()
 			q.Set("ref", "newsletter")
 			u.RawQuery = q.Encode()

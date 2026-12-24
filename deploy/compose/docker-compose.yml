@@ -54,6 +54,12 @@ services:
       HCI_BLOG_ABOUT: ${HCI_BLOG_ABOUT:-}
       # Email sign-up is offered once a mail server is set for the worker.
       HCI_BLOG_NEWSLETTER: ${HCI_SMTP_HOST:+1}
+      # A bucket for files, if you have one; else they are kept in the database.
+      HCI_FILES_ENDPOINT: ${HCI_FILES_ENDPOINT:-}
+      HCI_FILES_BUCKET: ${HCI_FILES_BUCKET:-}
+      HCI_FILES_REGION: ${HCI_FILES_REGION:-}
+      HCI_FILES_KEY_ID: ${HCI_FILES_KEY_ID:-}
+      HCI_FILES_SECRET_KEY: ${HCI_FILES_SECRET_KEY:-}
 
   api:
     <<: *app
@@ -83,6 +89,12 @@ services:
       HCI_ADMIN_SESSION_KEY: ${HCI_ADMIN_SESSION_KEY:-}
       HCI_SECRETS_KEY: ${HCI_SECRETS_KEY:-}
       HCI_BLOG_NEWSLETTER: ${HCI_SMTP_HOST:+1}
+      # A bucket for files, if you have one; else they are kept in the database.
+      HCI_FILES_ENDPOINT: ${HCI_FILES_ENDPOINT:-}
+      HCI_FILES_BUCKET: ${HCI_FILES_BUCKET:-}
+      HCI_FILES_REGION: ${HCI_FILES_REGION:-}
+      HCI_FILES_KEY_ID: ${HCI_FILES_KEY_ID:-}
+      HCI_FILES_SECRET_KEY: ${HCI_FILES_SECRET_KEY:-}
       HCI_BLOG_BASE_URL: ${HCI_BLOG_BASE_URL:-https://blog.dhawalhost.com}
       HCI_BLOG_TITLE: ${HCI_BLOG_TITLE:-Dhawal Host}
 

@@ -41,9 +41,12 @@ func WithDevTo(r publishing.Registry, baseURL string, sec secrets.Resolver) publ
 // reached over public HTTPS only, and never at a private address.
 func WithSites(r publishing.Registry, sec secrets.Resolver) publishing.Registry {
 	h := plugins.NewClient(plugins.WithTimeout(30 * time.Second))
-	r[wordpress.Kind] = wordpress.New(h, sec)
-	r[ghost.Kind] = ghost.New(h, sec)
-	r[hashnode.Kind] = hashnode.New(h, sec)
+	wp, gh, hn := wordpress.New(h, sec), ghost.New(h, sec), hashnode.New(h, sec)
+	if own, ok := r[ownedblog.Kind].(*ownedblog.Adapter); ok {
+		base := strings.TrimRight(own.BaseURL, "/")
+		wp.MediaBase, gh.MediaBase, hn.MediaBase = base, base, base
+	}
+	r[wordpress.Kind], r[ghost.Kind], r[hashnode.Kind] = wp, gh, hn
 	return r
 }
 

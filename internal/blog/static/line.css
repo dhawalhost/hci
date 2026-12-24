@@ -153,6 +153,7 @@
 .theme-line .prose pre .chroma, .theme-line .prose .chroma { --code-kw: light-dark(#8a2a08, #ff9d78); --code-fn: light-dark(#2a4a70, #a9c9ee); --code-str: light-dark(#2f5a34, #b5d69a); --code-num: light-dark(#7a4a00, #f3c47c); --code-com: light-dark(#6b5448, #b39c8f); }
 .theme-line .prose code { border-radius: 5px; }
 .theme-line .prose pre code { border-radius: 0; }
+.theme-line .prose .media video { border-radius: 12px; }
 .theme-line .prose :is(.toggle, a.bookmark, form.signup) { border-color: var(--strand); border-radius: 12px; }
 .theme-line .prose .callout, .theme-line .subscribe { border-radius: 12px; }
 .theme-line .prose .callout { font-size: 1.0625rem; }

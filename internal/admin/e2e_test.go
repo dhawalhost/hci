@@ -31,6 +31,7 @@ import (
 	"github.com/dhawalhost/hci/internal/app"
 	"github.com/dhawalhost/hci/internal/blog"
 	"github.com/dhawalhost/hci/internal/content"
+	"github.com/dhawalhost/hci/internal/files"
 	"github.com/dhawalhost/hci/internal/identity"
 	"github.com/dhawalhost/hci/internal/media"
 	"github.com/dhawalhost/hci/internal/persistence/postgres"
@@ -107,11 +108,11 @@ func TestE2EServer(t *testing.T) {
 		t.Cleanup(func() { _ = srv.Close() })
 	}
 	idp := newProvider(t)
-	pictures := media.Store{Pool: db.Runtime.Pool, WorkspaceID: ws}
+	pictures, uploads := media.Store{Pool: db.Runtime.Pool, WorkspaceID: ws}, files.Store{Pool: db.Runtime.Pool, WorkspaceID: ws}
 	editor, err := admin.NewHandler(ctx, admin.Config{BaseURL: adminURL, Issuer: idp.URL, ClientID: "client", ClientSecret: "secret",
 		AllowedEmails: []string{"owner@example.com"}, SessionKey: strings.Repeat("k", 32), WorkspaceID: wsID},
 		admin.Services{Content: app.NewContentService(db.Runtime, ids, time.Now), Publishing: pubs,
-			Posts: admin.PostList{Pool: db.Runtime.Pool}, Media: &pictures,
+			Posts: admin.PostList{Pool: db.Runtime.Pool}, Media: &pictures, Files: &uploads,
 			Data: admin.Queries{Pool: db.Runtime.Pool}, BlogURL: blogURL, BlogTitle: "Dhawal Host", Newsletter: &newsletter.List{Pool: db.Runtime.Pool}, Plugins: pluginSvc, Wake: timeWake.Kick}, quiet, time.Now)
 	if err != nil {
 		t.Fatal(err)
@@ -248,7 +249,7 @@ func TestE2EServer(t *testing.T) {
 
 	// The blog opens last, so the tests start only when the posts are there.
 	public, err := blog.NewHandler(blog.Site{BaseURL: blogURL, Title: "Dhawal Host", Tagline: "Notes on building and running software.",
-		Author: "Dhawal", About: "I build software and run it. These are the notes I wish I had had.", Media: pictures, Subscriptions: store},
+		Author: "Dhawal", About: "I build software and run it. These are the notes I wish I had had.", Media: pictures, Files: uploads, Subscriptions: store},
 		store, quiet, nil)
 	if err != nil {
 		t.Fatal(err)

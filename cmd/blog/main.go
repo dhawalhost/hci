@@ -14,6 +14,7 @@ import (
 
 	"github.com/dhawalhost/hci/internal/blog"
 	"github.com/dhawalhost/hci/internal/config"
+	"github.com/dhawalhost/hci/internal/files"
 	"github.com/dhawalhost/hci/internal/media"
 	"github.com/dhawalhost/hci/internal/persistence/postgres"
 	"github.com/dhawalhost/hci/internal/platform/logging"
@@ -59,8 +60,13 @@ func run() error {
 	if !config.ReadyChecksDB(os.Getenv) {
 		ping = nil
 	}
+	bucket, err := files.BucketFrom(os.Getenv)
+	if err != nil {
+		return err
+	}
 	handler, err := blog.NewHandler(
 		blog.Site{Subscriptions: subscriptions, OnSubscribe: wake.Notify(os.Getenv("HCI_WORKER_WAKE_URL")), Media: media.Store{Pool: db.Pool, WorkspaceID: cfg.WorkspaceID},
+			Files:   files.Store{Pool: db.Pool, WorkspaceID: cfg.WorkspaceID, Bucket: bucket},
 			BaseURL: cfg.BaseURL, Title: cfg.Title, Tagline: cfg.Tagline, Author: cfg.Author, About: cfg.About},
 		store, log, ping)
 	if err != nil {

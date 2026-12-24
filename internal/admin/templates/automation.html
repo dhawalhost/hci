@@ -3,7 +3,9 @@
   {{if .Label}}<input type="hidden" name="does" value="label"><label class="field">Give the label <select name="label">{{range .All.Labels}}<option value="{{.ID}}"{{if eq .ID $s.Label}} selected{{end}}>{{.Name}}</option>{{end}}</select></label>
   {{else}}<input type="hidden" name="does" value="email"><label class="field">Send an email with the subject <input name="subject" value="{{$s.Subject}}" required maxlength="300"></label>
   <label class="field">Text, in Markdown <textarea name="body" rows="10" required>{{$s.Body}}</textarea></label>
-  <p class="hint">{name} becomes the reader's name, and {name, "there"} says “there” when it is not known. To hand out a file, link to where it is kept.</p>{{end}}{{end}}
+  <p class="hint">{name} becomes the reader's name, and {name, "there"} says “there” when it is not known.</p>
+  {{if .All.Files}}<label class="field">Hand out a file <select name="file"><option value="">None</option>{{range .All.Files}}<option value="{{.ID}}">{{.Name}} ({{.About}})</option>{{end}}</select></label>
+  <p class="hint">Saving adds a download button to the end of the text.</p>{{end}}{{end}}{{end}}
 {{define "body"}}{{$p := .}}<div class="wrap page narrow">{{with .Letters}}{{$l := .}}{{with .Automation}}{{$a := .}}
 <p class="up"><a href="/automations">Automations</a></p>
 <h1 class="heading">{{.Name}}</h1>

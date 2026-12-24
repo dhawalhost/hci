@@ -29,6 +29,8 @@ import (
 //	[Text](/subscribe "signup") nothing           sign-up form; ?label=x gives that label
 //	[Title](url "bookmark: …") a link             link preview
 //	[Title](url "embed")       a link             player from a known site
+//	[Title](url "audio")       a link             player for our own sound; also "video"
+//	[Title](url "file: PDF…")  a link             download, with its type and size
 //	![alt](src "caption")      a picture          picture with a caption
 //	![alt](src#wide)           a picture          picture wider than the text
 //	several pictures together  the pictures       gallery
@@ -52,7 +54,7 @@ type aside struct {
 func (*aside) Kind() ast.NodeKind           { return kindAside }
 func (n *aside) Dump(src []byte, level int) { ast.DumpHelper(n, src, level, nil, nil) }
 
-// linkCard is a button, bookmark or embed made from a link on its own line.
+// linkCard is a button, bookmark, embed or file made from a link on its own line.
 type linkCard struct {
 	ast.BaseBlock
 	kind, href, label, about string
@@ -155,11 +157,11 @@ func cardOf(p *ast.Paragraph, src []byte) *linkCard {
 	}
 	kind, about, _ := strings.Cut(string(l.Title), ":")
 	switch kind {
-	case "button", "embed", "signup":
+	case "button", "embed", "signup", "audio", "video":
 		if about != "" {
 			return nil
 		}
-	case "bookmark":
+	case "bookmark", "file":
 	default:
 		return nil
 	}
@@ -357,6 +359,21 @@ func renderCard(w util.BufWriter, _ []byte, n ast.Node, entering bool) (ast.Walk
 			put(w, "<span>§</span>", c.about)
 		}
 		put(w, "<small>§</small></a>\n", host)
+	case "audio", "video":
+		if !strings.HasPrefix(c.href, "/files/") && !strings.HasPrefix(c.href, "https://") {
+			put(w, "<p><a href=\"§\">§</a></p>\n", href, c.label)
+			break
+		}
+		// Nothing is fetched until the reader presses play, except a video's first moments.
+		put(w, "<figure class=\"media media-§\"><§ controls preload=\"§\" src=\"§\" aria-label=\"§\"></§>", c.kind, c.kind,
+			map[string]string{"audio": "none", "video": "metadata"}[c.kind], href, c.label, c.kind)
+		put(w, "<figcaption><a href=\"§\">§</a></figcaption></figure>\n", href, c.label)
+	case "file":
+		put(w, "<a class=\"bookmark download\" href=\"§\"><strong>§</strong>", href, c.label)
+		if c.about != "" {
+			put(w, "<small>§</small>", c.about)
+		}
+		put(w, "</a>\n")
 	case "embed":
 		src, shape, ok := Player(c.href)
 		if !ok { // not a site we show players from: a link still works
@@ -403,11 +420,20 @@ const (
 	MailEnd   = "<!--/mail-->"
 )
 
-var blogOnlyRe = regexp.MustCompile(`(?s)<iframe [^>]*></iframe>|<form class="signup".*?</form>\n?`)
+var blogOnlyRe = regexp.MustCompile(`(?s)<iframe [^>]*></iframe>|<(?:audio|video) controls [^>]*></(?:audio|video)>|<form class="signup".*?</form>\n?`)
 
 // Portable is a post's HTML for places that show no players and no forms, such
 // as email and feed readers. The link beneath each player stays.
 func Portable(post string) string { return blogOnlyRe.ReplaceAllString(post, "") }
+
+// Whole makes the addresses of uploaded pictures and files in HTML or Markdown
+// complete, for places other than the blog.
+func Whole(text, base string) string {
+	if base = strings.TrimRight(base, "/"); base == "" {
+		return text
+	}
+	return strings.NewReplacer("](/media/", "]("+base+"/media/", "](/files/", "]("+base+"/files/", `="/media/`, `="`+base+`/media/`, `="/files/`, `="`+base+`/files/`).Replace(text)
+}
 
 var signupRe = regexp.MustCompile(`^\[[^\]]*\]\([^)]*"signup"\)$`)
 

@@ -37,6 +37,11 @@ func TestBlocks(t *testing.T) {
 		"bookmark":         {`[A <title>](https://www.a.example/x "bookmark: What it says")`, []string{`class="bookmark"`, "What it says", "<small>a.example</small>", "A &lt;title&gt;"}, []string{"<title>"}},
 		"youtube":          {`[Talk](https://www.youtube.com/watch?v=dQw4w9WgXcQ "embed")`, []string{`src="https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ"`, `embed-video`}, nil},
 		"unknown player":   {`[Talk](https://evil.example/watch "embed")`, []string{`<p><a href="https://evil.example/watch">Talk</a></p>`}, []string{"iframe"}},
+		"sound":            {`[Song <b>](/files/x/a.mp3 "audio")`, []string{`<audio controls preload="none" src="/files/x/a.mp3" aria-label="Song &lt;b&gt;"></audio>`, `<figcaption><a href="/files/x/a.mp3">`}, []string{"<b>"}},
+		"video":            {`[Clip](/files/x/a.mp4 "video")`, []string{`<video controls preload="metadata" src="/files/x/a.mp4"`}, nil},
+		"bad sound":        {`[x](javascript:alert(1) "audio")`, nil, []string{"javascript", "<audio"}},
+		"plain http sound": {`[x](http://a.example/a.mp3 "audio")`, []string{`<p><a href="http://a.example/a.mp3">x</a></p>`}, []string{"<audio"}},
+		"file":             {`[Book](/files/x/a.pdf "file: PDF, 2 MB")`, []string{`<a class="bookmark download" href="/files/x/a.pdf"><strong>Book</strong><small>PDF, 2 MB</small></a>`}, nil},
 		"caption":          {`![A cat](/media/a.png "On a mat")`, []string{`<figure class="picture"><img src="/media/a.png" alt="A cat"><figcaption>On a mat</figcaption>`}, nil},
 		"wide":             {`![A cat](/media/a.png#wide)`, []string{`<figure class="picture wide"><img src="/media/a.png"`}, []string{"#wide"}},
 		"gallery":          {"![a](/media/a.png)\n![b](/media/b.png)", []string{`<figure class="gallery">`, "a.png", "b.png"}, []string{"<p>"}},
@@ -81,5 +86,20 @@ func TestPortableKeepsTheLink(t *testing.T) {
 	got := ownedblog.Portable(rendered(t, `[Talk](https://youtu.be/dQw4w9WgXcQ "embed")`))
 	if strings.Contains(got, "iframe") || !strings.Contains(got, `<a href="https://youtu.be/dQw4w9WgXcQ">Talk</a>`) {
 		t.Error(got)
+	}
+}
+
+func TestWhole(t *testing.T) {
+	doc := "![a](/media/a.png) [b](/files/x/b.pdf) [c](https://c.example/media/c)"
+	want := "![a](https://b.example/media/a.png) [b](https://b.example/files/x/b.pdf) [c](https://c.example/media/c)"
+	if got := ownedblog.Whole(doc, "https://b.example/"); got != want {
+		t.Error(got)
+	}
+	got := ownedblog.Whole(ownedblog.Portable(rendered(t, `[Song](/files/x/a.mp3 "audio")`)), "https://b.example")
+	if strings.Contains(got, "<audio") || !strings.Contains(got, `href="https://b.example/files/x/a.mp3"`) {
+		t.Error(got)
+	}
+	if ownedblog.Whole(doc, "") != doc {
+		t.Error("changed without an address")
 	}
 }

@@ -600,7 +600,7 @@ func (s *server) gift(w http.ResponseWriter, r *http.Request) {
 	}
 	keys := append([]string{content.AccessMembers}, access...)
 	p.HTML = ownedblog.Resolve(lead, keys) + ownedblog.Resolve(rest, keys)
-	v := s.article(p)
+	v := s.article(r.Context(), p)
 	v.Hidden, v.Gift, v.Data, v.Canonical = true, true, nil, ""
 	w.Header().Set("Referrer-Policy", "no-referrer") // the address is a secret
 	s.render(w, r, http.StatusOK, "post", v)

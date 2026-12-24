@@ -42,6 +42,7 @@ type server struct {
 	commentLimit limiter
 	signInLimit  limiter
 	count        counter
+	shapes       shapes
 }
 
 type page struct {
@@ -129,6 +130,7 @@ func NewHandler(site Site, store Store, log *slog.Logger, ping func(context.Cont
 		"seriesPath": func(t string) string { return "/series/" + url.PathEscape(t) },
 		"labels":     labels,
 		"seriesOf":   seriesName,
+		"sized":      sized,
 		"stops":      stops,
 		"arrive":     arrive,
 		"firstStops": firstStops,
@@ -149,6 +151,9 @@ func NewHandler(site Site, store Store, log *slog.Logger, ping func(context.Cont
 	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", s.home)
+	if site.Files != nil {
+		mux.Handle("GET /files/{id}/{name}", site.Files)
+	}
 	if site.Media != nil {
 		mux.Handle("GET /media/{name}", site.Media)
 	}
@@ -238,7 +243,7 @@ func secure(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
 		h.Set("Content-Security-Policy",
-			"default-src 'none'; style-src 'self'; font-src 'self' https://cdn.fontshare.com; img-src 'self' https:; frame-src "+ownedblog.FrameSources+"; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
+			"default-src 'none'; style-src 'self'; font-src 'self' https://cdn.fontshare.com; img-src 'self' https:; media-src 'self' https:; frame-src "+ownedblog.FrameSources+"; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("Referrer-Policy", "strict-origin-when-cross-origin")
 		next.ServeHTTP(w, r)
@@ -406,14 +411,14 @@ func (s *server) showPost(w http.ResponseWriter, r *http.Request, status int, sl
 		return
 	}
 	older, newer := neighbours(p, all)
-	v := s.article(p)
+	v := s.article(r.Context(), p)
 	v.Contents, v.Related, v.Parts, v.Older, v.Newer, v.Talk = contents(p.HTML), related(p, all, 3), inSeries(p, all), older, newer, section
 	v.Shares, v.Gate = shares(p.Title, s.at(p)), gate
 	s.render(w, r, status, "post", v)
 }
 
 // article is the head of a post's or page's document.
-func (s *server) article(p Post) page {
+func (s *server) article(ctx context.Context, p Post) page {
 	first := func(a, b string) string {
 		if a != "" {
 			return a
@@ -423,7 +428,7 @@ func (s *server) article(p Post) page {
 	title := first(p.SearchTitle, p.Title+" · "+s.site.Title)
 	v := page{Title: title, Description: first(p.SearchDescription, p.Description), Canonical: first(p.Original, s.at(p)),
 		Type: "article", Post: p, Image: s.absolute(first(p.SocialImage, p.Cover)),
-		Body: template.HTML(p.HTML)} // #nosec G203 -- produced by ownedblog.Render
+		Body: template.HTML(s.fitted(ctx, p.HTML))} // #nosec G203 -- produced by ownedblog.Render
 	kind := "BlogPosting"
 	if p.Page {
 		v.Type, kind = "website", "WebPage"
@@ -486,7 +491,7 @@ func (s *server) showPage(w http.ResponseWriter, r *http.Request, p Post) {
 		s.fail(w, r, err)
 		return
 	}
-	v := s.article(p)
+	v := s.article(r.Context(), p)
 	v.Gate = gate
 	s.render(w, r, http.StatusOK, "about", v)
 }
@@ -508,7 +513,7 @@ func (s *server) draft(w http.ResponseWriter, r *http.Request) {
 	// The address is a secret: do not hand it to the places the draft links to.
 	w.Header().Set("Referrer-Policy", "no-referrer")
 	s.render(w, r, http.StatusOK, "post", page{Title: p.Title + " · draft", Type: "article", Hidden: true, Post: p,
-		Body: template.HTML(p.HTML)}) // #nosec G203 -- produced by ownedblog.Render
+		Body: template.HTML(s.fitted(r.Context(), p.HTML))}) // #nosec G203 -- produced by ownedblog.Render
 }
 
 // absolute turns an uploaded picture's address into a whole one, for other sites.
@@ -593,7 +598,7 @@ func (s *server) writeFeed(w http.ResponseWriter, title, home, self string, list
 			Published: p.Published.UTC().Format(time.RFC3339), Updated: p.Updated.UTC().Format(time.RFC3339),
 			Summary: p.Description}
 		// Feed readers need whole addresses.
-		e.Content.Type, e.Content.Body = "html", strings.ReplaceAll(ownedblog.Portable(p.HTML), `src="/media/`, `src="`+s.site.BaseURL+`/media/`)
+		e.Content.Type, e.Content.Body = "html", ownedblog.Whole(ownedblog.Portable(p.HTML), s.site.BaseURL)
 		if len(p.Access) > 0 {
 			e.Content.Body += "<p>" + content.RestNote(p.Access) + "</p>\n"
 		}

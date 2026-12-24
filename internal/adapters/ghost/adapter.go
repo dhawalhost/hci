@@ -32,7 +32,9 @@ const Kind = "ghost"
 type Adapter struct {
 	HTTP    cms.Doer
 	Secrets secrets.Resolver
-	Now     func() time.Time
+	// MediaBase is the public address that serves uploaded pictures and files.
+	MediaBase string
+	Now       func() time.Time
 }
 
 // New returns an adapter that reaches sites through h.
@@ -97,12 +99,12 @@ func firstOf(a, b string) string {
 
 type payload struct{ title, html string }
 
-func build(req publishing.PublishRequest) (payload, error) {
+func (a *Adapter) build(req publishing.PublishRequest) (payload, error) {
 	title := cms.Title(req.Title)
 	if title == "" {
 		return payload{}, cms.Terminal("invalid_title", "Ghost needs a title")
 	}
-	h := ownedblog.Render(ownedblog.Elsewhere(req.Document))
+	h := ownedblog.Whole(ownedblog.Render(ownedblog.Elsewhere(req.Document)), a.MediaBase)
 	if cms.Text(h) == "" {
 		return payload{}, cms.Terminal("empty_body", "nothing to publish")
 	}
@@ -111,7 +113,7 @@ func build(req publishing.PublishRequest) (payload, error) {
 
 // Fingerprint implements publishing.Adapter.
 func (a *Adapter) Fingerprint(req publishing.PublishRequest) (string, error) {
-	p, err := build(req)
+	p, err := a.build(req)
 	if err != nil {
 		return "", err
 	}
@@ -173,7 +175,7 @@ func validID(id string) error {
 
 // Create publishes a new post.
 func (a *Adapter) Create(ctx context.Context, req publishing.PublishRequest) (publishing.RemotePublication, error) {
-	p, err := build(req)
+	p, err := a.build(req)
 	if err != nil {
 		return publishing.RemotePublication{}, err
 	}
@@ -195,7 +197,7 @@ func (a *Adapter) Create(ctx context.Context, req publishing.PublishRequest) (pu
 // stale one, so a remote edit is never overwritten unless the owner chose to.
 func (a *Adapter) Update(ctx context.Context, req publishing.PublishRequest) (publishing.RemotePublication, error) {
 	var none publishing.RemotePublication
-	p, err := build(req)
+	p, err := a.build(req)
 	if err != nil {
 		return none, err
 	}

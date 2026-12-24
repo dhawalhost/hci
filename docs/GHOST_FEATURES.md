@@ -41,15 +41,15 @@ phase 4, but takes no payments.
 | "/" menu to add a block | Have | – | – | |
 | Tables, footnotes, task lists | Part | S | 1 | The blog shows them; the rich editor falls back to Markdown |
 | Image captions and wide images | Have | – | – | |
-| WebP, image compression, responsive sizes | Part | M | 1 | WebP works, without its hidden data. No compression or sizes yet |
-| Image crop, resize, filters | No | M | 6 | |
+| WebP, image compression, responsive sizes | Have | – | – | Up to three smaller copies, chosen by the reader's browser. Pictures from before need uploading again |
+| Image crop, resize, filters | Have | – | – | Crop, turn, black and white. The original stays |
 | Callout | Have | – | – | Written as `> [!TIP] Title`, so it stays readable elsewhere |
 | Toggle (open and close) | Have | – | – | Works without scripts |
 | Button | Have | – | – | |
 | Bookmark (link preview) | Have | – | – | Title and summary, no picture |
 | Gallery, up to 9 images | Have | – | – | |
 | Embeds: YouTube, Spotify and others | Have | – | – | YouTube, Vimeo, Spotify, SoundCloud and CodePen |
-| Audio, video and file | No | M | 6 | Needs file storage outside the database |
+| Audio, video and file | Have | – | – | 25 MB each in the database, 95 MB with a bucket |
 | GIF search | No | S | 6 | Needs an outside service key |
 | Unsplash photos | No | S | 6 | Needs an outside service key |
 | Product card | No | S | 6 | |
@@ -140,7 +140,7 @@ form for places that cannot show it.
 | Sign-up spam protection | Have | – | – | Limits, confirmation, a hidden field and blocked domains |
 | Welcome email | Have | – | – | |
 | Automations: trigger, wait, send | Have | – | – | Starts with a sign-up or label; steps wait, email or label. No branches |
-| Lead magnets (a file for signing up) | Part | S | 3 | An automation can link to a file kept elsewhere; HCI stores only pictures |
+| Lead magnets (a file for signing up) | Have | – | – | Choose a file in a step of an automation |
 | Automation figures | Have | – | – | Started, finished, sent, clicked |
 
 ## 6. Members and money
@@ -221,7 +221,7 @@ not counted. If Cloudflare is ever told to cache whole pages, those views would 
 | Slack notice | Have | – | – | The bundled chat notice |
 | Zapier and n8n | No | M | 6 | Possible once there are more events |
 | JavaScript client | No | S | 6 | |
-| Storage, cache and login adapters | Part | M | 6 | |
+| Storage, cache and login adapters | Part | M | 6 | Files: database or any S3-compatible bucket |
 | Home Assistant | No | – | Skip | |
 
 ## What HCI has and these Ghost pages do not mention
@@ -244,10 +244,11 @@ Do not lose these while catching up. Every feature above should work with them.
 | **5. Money** | Tips first, then paid tiers, offers and gifts | Phase 4, and a payment provider |
 | **6. Team, social web, developers** | Roles, ActivityPub, custom themes, wider API, media | Mostly independent; pull forward what you need |
 
-Phase 1 is built. Left over from it: tables and footnotes in the rich editor, picture sizes,
+Phase 1 is built. Left over from it: tables and footnotes in the rich editor,
 and deleting a post for good, which needs a decision because versions never change.
-Phase 3 is built. Left over from it: files for lead magnets, which come with file storage in phase 6.
+Phase 3 is built.
 Phase 4 is built. Left over from it: everything about paying, which is phase 5. A label does the work of a tier until then.
+Phase 6 is being built in slices. The first, files and media, is done. GIF search and Unsplash wait for outside keys.
 
 ## Decisions needed before some phases
 

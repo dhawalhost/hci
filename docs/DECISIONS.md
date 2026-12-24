@@ -507,3 +507,20 @@ Items marked **[review]** need an owner ruling; they are not blocking.
 159. **Pushing a release tag deploys it.** The tag used to stop at an image, and a person then edited the chart. CI now
      makes that commit itself once the tests, race checks, image and GitHub release have succeeded, so the chart in Git
      still says what runs. The tag is therefore the decision to deploy, migrations included.
+
+## Files and media (2026-12-25)
+
+160. **Files live in the database unless the owner sets up a bucket.** It needs no setup and one backup covers all. They
+     are stored in 1 MB pieces, so neither upload nor playback holds a whole file in memory. Limits of 25 MB a file and
+     250 MB together keep the database small; a bucket allows 95 MB, just under Cloudflare's limit of 100 MB.
+161. **The blog passes bucket files through itself** instead of linking to the bucket, so the bucket stays private and
+     addresses do not change if storage does. Requests are signed by about 100 lines of our own code, not a new library.
+162. **A file's address is its only key.** It is random and marked `noindex`, but anyone who has it can open the file,
+     also one from a members-only post. The Files page and the guide say so.
+163. **Only sound and video open in the browser.** Everything else is a download with `nosniff` and an empty content
+     policy, so an uploaded HTML or SVG file never runs as a page of the blog.
+164. **Smaller copies of a picture are made once, on upload**, one picture at a time and only up to 24 megapixels, because
+     the editor has 256 MB of memory. GIFs keep only their original, since a copy would not move. Cropping happens in the
+     browser and saves a new picture; the old one stays for earlier versions of the post.
+165. **WordPress, Ghost and Hashnode now get whole addresses for uploaded pictures and files.** They got `/media/…`
+     before, which is broken anywhere but on the blog. Only DEV.to had this right.

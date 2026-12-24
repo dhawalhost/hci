@@ -26,9 +26,11 @@ const DefaultEndpoint = "https://gql.hashnode.com"
 
 // Adapter implements publishing.Adapter.
 type Adapter struct {
-	HTTP     cms.Doer
-	Secrets  secrets.Resolver
-	Endpoint string
+	HTTP    cms.Doer
+	Secrets secrets.Resolver
+	// MediaBase is the public address that serves uploaded pictures and files.
+	MediaBase string
+	Endpoint  string
 }
 
 // New returns an adapter that reaches Hashnode through h.
@@ -63,7 +65,7 @@ func (p post) remote() publishing.RemotePublication {
 
 type payload struct{ title, markdown string }
 
-func build(req publishing.PublishRequest) (payload, error) {
+func (a *Adapter) build(req publishing.PublishRequest) (payload, error) {
 	title := cms.Title(req.Title)
 	if title == "" {
 		return payload{}, cms.Terminal("invalid_title", "Hashnode needs a title")
@@ -71,7 +73,7 @@ func build(req publishing.PublishRequest) (payload, error) {
 	if len([]rune(title)) > 250 {
 		return payload{}, cms.Terminal("invalid_title", "Hashnode titles are limited to 250 characters")
 	}
-	md := strings.TrimSpace(ownedblog.Markdown(ownedblog.Elsewhere(req.Document)))
+	md := strings.TrimSpace(ownedblog.Whole(ownedblog.Markdown(ownedblog.Elsewhere(req.Document)), a.MediaBase))
 	if cms.Text(md) == "" {
 		return payload{}, cms.Terminal("empty_body", "nothing to publish")
 	}
@@ -80,7 +82,7 @@ func build(req publishing.PublishRequest) (payload, error) {
 
 // Fingerprint implements publishing.Adapter.
 func (a *Adapter) Fingerprint(req publishing.PublishRequest) (string, error) {
-	p, err := build(req)
+	p, err := a.build(req)
 	if err != nil {
 		return "", err
 	}
@@ -170,7 +172,7 @@ func validID(id string) error {
 
 // Create publishes a new post.
 func (a *Adapter) Create(ctx context.Context, req publishing.PublishRequest) (publishing.RemotePublication, error) {
-	p, err := build(req)
+	p, err := a.build(req)
 	if err != nil {
 		return publishing.RemotePublication{}, err
 	}
@@ -197,7 +199,7 @@ func (a *Adapter) Create(ctx context.Context, req publishing.PublishRequest) (pu
 // Update replaces the post. The version check is read-then-write.
 func (a *Adapter) Update(ctx context.Context, req publishing.PublishRequest) (publishing.RemotePublication, error) {
 	var none publishing.RemotePublication
-	p, err := build(req)
+	p, err := a.build(req)
 	if err != nil {
 		return none, err
 	}

@@ -114,7 +114,7 @@ func (a *Adapter) build(req publishing.PublishRequest) (payload, error) {
 	if strings.HasPrefix(cover, "https://") {
 		p.cover = cover
 	}
-	p.body = strings.ReplaceAll(p.body, "](/media/", "]("+a.MediaBase+"/media/")
+	p.body = ownedblog.Whole(p.body, a.MediaBase)
 	return p, nil
 }
 

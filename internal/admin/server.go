@@ -21,6 +21,7 @@ import (
 	"github.com/dhawalhost/hci/internal/adapters/ownedblog"
 	"github.com/dhawalhost/hci/internal/blog"
 	"github.com/dhawalhost/hci/internal/content"
+	"github.com/dhawalhost/hci/internal/files"
 	"github.com/dhawalhost/hci/internal/identity"
 	"github.com/dhawalhost/hci/internal/media"
 	"github.com/dhawalhost/hci/internal/newsletter"
@@ -30,7 +31,7 @@ import (
 )
 
 //go:embed templates/*.html static/admin.css static/editor.js
-var files embed.FS
+var bundled embed.FS
 
 // maxForm bounds a request: the largest Markdown body plus form fields, once encoded.
 const maxForm = 7 << 20
@@ -85,6 +86,7 @@ type Services struct {
 	Publishing *publishing.Service
 	Posts      Lister
 	Media      *media.Store // uploaded pictures
+	Files      *files.Store // sound, video and downloads
 	Ping       func(context.Context) error
 
 	Keys  *secrets.Store // nil: no HCI_SECRETS_KEY, so keys cannot be entered here
@@ -173,14 +175,14 @@ func NewHandler(ctx context.Context, c Config, svc Services, log *slog.Logger, c
 			}
 			return string(st)
 		}, "date": func(t time.Time) string { return t.UTC().Format("2 Jan 2006 15:04") + " UTC" }}
-	for _, name := range []string{"signin", "home", "editor", "message", "connections", "activity", "conflicts", "conflict", "sources", "source", "approvals", "approval", "subscribers", "plugins", "plugin", "appearance", "comments", "snippets", "transfer", "readers", "person", "newsletters", "newsletter", "automations", "automation", "email", "accounts"} {
-		t, err := template.New("layout.html").Funcs(funcs).ParseFS(files, "templates/layout.html", "templates/"+name+".html")
+	for _, name := range []string{"signin", "home", "editor", "message", "connections", "activity", "conflicts", "conflict", "sources", "source", "approvals", "approval", "subscribers", "plugins", "plugin", "appearance", "comments", "snippets", "files", "transfer", "readers", "person", "newsletters", "newsletter", "automations", "automation", "email", "accounts"} {
+		t, err := template.New("layout.html").Funcs(funcs).ParseFS(bundled, "templates/layout.html", "templates/"+name+".html")
 		if err != nil {
 			return nil, err
 		}
 		s.tmpl[name] = t
 	}
-	css, err := files.ReadFile("static/admin.css")
+	css, err := bundled.ReadFile("static/admin.css")
 	if err != nil {
 		return nil, err
 	}
@@ -202,7 +204,7 @@ func NewHandler(ctx context.Context, c Config, svc Services, log *slog.Logger, c
 		w.Header().Set("Content-Type", "text/css; charset=utf-8")
 		_, _ = w.Write(css)
 	})
-	script, err := files.ReadFile("static/editor.js")
+	script, err := bundled.ReadFile("static/editor.js")
 	if err != nil {
 		return nil, err
 	}
@@ -216,6 +218,9 @@ func NewHandler(ctx context.Context, c Config, svc Services, log *slog.Logger, c
 		mux.HandleFunc("GET /media/{name}", s.signedIn(func(w http.ResponseWriter, r *http.Request, _ session) {
 			svc.Media.ServeHTTP(w, r)
 		}))
+	}
+	if svc.Files != nil {
+		s.fileRoutes(mux)
 	}
 	mux.HandleFunc("POST /unfurl", s.signedIn(s.unfurl))
 	mux.HandleFunc("GET /login", a.start)
@@ -288,7 +293,7 @@ func (s *server) secure(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
 		h.Set("Content-Security-Policy",
-			"default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'self'; font-src 'self' https://cdn.fontshare.com; img-src 'self' https:; frame-src 'self' "+ownedblog.FrameSources+"; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
+			"default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'self'; font-src 'self' https://cdn.fontshare.com; img-src 'self' https: blob:; media-src 'self' https:; frame-src 'self' "+ownedblog.FrameSources+"; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("Referrer-Policy", "same-origin")
 		h.Set("Cache-Control", "no-store")
@@ -302,21 +307,14 @@ func (s *server) secure(next http.Handler) http.Handler {
 type handler func(http.ResponseWriter, *http.Request, session)
 
 // upload stores one picture. It answers the editor's script, so errors are JSON.
-// The CSRF token travels in a header, which another site cannot set.
 func (s *server) upload(w http.ResponseWriter, r *http.Request) {
 	answer := func(status int, key, value string) {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(status)
 		_ = json.NewEncoder(w).Encode(map[string]string{key: value})
 	}
-	sess, ok := s.auth.session(r)
-	if !ok {
-		answer(http.StatusUnauthorized, "error", "You are signed out. Sign in again in another tab.")
-		return
-	}
-	if o := r.Header.Get("Origin"); (o != "" && o != s.base.Scheme+"://"+s.base.Host) ||
-		subtle.ConstantTimeCompare([]byte(r.Header.Get("X-CSRF-Token")), []byte(sess.CSRF)) != 1 {
-		answer(http.StatusForbidden, "error", "Reload the page and try again.")
+	if status, problem := s.fromScript(r); problem != "" {
+		answer(status, "error", problem)
 		return
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, media.MaxBytes+64<<10)
@@ -422,12 +420,14 @@ type page struct {
 	Accounts    *accountsPage
 	Plugins     *pluginsPage
 	Snippets    *snippetsPage
+	Files       *filesPage
 	Transfer    *transferPage
 	Open        string // the bundled plugin whose form was just submitted
 	Plugin      *pluginPage
 
 	CanShare   bool // drafts can be shown on the blog by a private link
 	HasPlugins bool // the menu shows Plugins
+	HasFiles   bool
 
 	Waiting, Asking, Clashing, Commented int // menu marks
 	BlogURL, Blog                        string
@@ -446,7 +446,7 @@ func (s *server) render(w http.ResponseWriter, status int, name string, p page) 
 			p.Blog = "Editor"
 		}
 		s.badges(&p)
-		p.HasPlugins = s.svc.Plugins != nil
+		p.HasPlugins, p.HasFiles = s.svc.Plugins != nil, s.svc.Files != nil
 	}
 	p.CanShare = s.svc.Data.Pool != nil && s.svc.BlogURL != ""
 	var b strings.Builder

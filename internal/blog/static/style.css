@@ -197,6 +197,8 @@ figure.cover img { display: block; width: 100%; max-height: 34rem; object-fit: c
 @media (min-width: 72rem) { article .layout > .prose .wide { width: 62rem; margin-left: calc((100% - 62rem) / 2); } }
 .prose .embed iframe { display: block; width: 100%; border: 0; border-radius: 8px; background: var(--panel); }
 .prose .embed-video iframe { aspect-ratio: 16 / 9; }
+.prose .media :is(audio, video) { display: block; width: 100%; }
+.prose .media video { max-height: 80vh; border-radius: 8px; background: #000; }
 .prose .embed-audio iframe { height: 10rem; }
 .prose .embed-code iframe { height: 26rem; }
 

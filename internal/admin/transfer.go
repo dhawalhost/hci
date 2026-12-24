@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"slices"
@@ -22,6 +23,7 @@ import (
 	"github.com/dhawalhost/hci/internal/adapters/ownedblog"
 	"github.com/dhawalhost/hci/internal/blog"
 	"github.com/dhawalhost/hci/internal/content"
+	"github.com/dhawalhost/hci/internal/files"
 	"github.com/dhawalhost/hci/internal/identity"
 	"github.com/dhawalhost/hci/internal/importer"
 	"github.com/dhawalhost/hci/internal/newsletter"
@@ -295,6 +297,17 @@ func (s *server) writeExport(ctx context.Context, z *zip.Writer, posts []exporte
 	if people.Flush(); people.Error() != nil {
 		return people.Error()
 	}
+	if s.svc.Files != nil {
+		list, err := s.svc.Files.List(ctx)
+		if err != nil {
+			return err
+		}
+		for _, f := range list {
+			if err := s.putFile(ctx, z, f); err != nil {
+				return err
+			}
+		}
+	}
 	if err := s.table(ctx, z, "comments.csv", []string{"id", "answers", "post", "name", "comment", "reply", "approved", "written"},
 		`SELECT c.id::text, COALESCE(c.answers_id::text,''), p.slug, c.name, c.body, c.reply, c.approved::text, c.created_at::text FROM comments c
 		 JOIN owned_blog_posts p ON p.workspace_id=c.workspace_id AND p.id=c.post_id WHERE c.workspace_id=$1 AND NOT c.gone ORDER BY c.id`); err != nil {
@@ -339,6 +352,18 @@ func put(z *zip.Writer, name string, data []byte) error {
 		return err
 	}
 	_, err = w.Write(data)
+	return err
+}
+
+// putFile copies one uploaded file, a piece at a time.
+func (s *server) putFile(ctx context.Context, z *zip.Writer, f files.File) error {
+	in := s.svc.Files.Open(ctx, f)
+	defer in.Close()
+	out, err := z.Create("files/" + f.ID + "/" + f.Name)
+	if err != nil {
+		return err
+	}
+	_, err = io.Copy(out, in)
 	return err
 }
 

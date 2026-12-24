@@ -90,6 +90,12 @@ mail:
   enabled: true
   secret: hci-smtp
 
+# Where sound, video and downloads are kept. Empty: in the database, up to 25 MB
+# each and 250 MB together. For larger ones name a secret with HCI_FILES_ENDPOINT,
+# HCI_FILES_BUCKET, HCI_FILES_KEY_ID and HCI_FILES_SECRET_KEY, see deploy/README.md.
+files:
+  secret: ""
+
 # The editor. Needs sign-in set up and a secret, see deploy/README.md.
 admin:
   enabled: true
