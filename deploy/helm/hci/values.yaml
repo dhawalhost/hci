@@ -4,6 +4,9 @@ image:
   pullPolicy: IfNotPresent
   pullSecret: "ghcr"            # needed while the package is private
 
+# Old ReplicaSets kept for each program, besides the running one. They have no pods.
+revisionHistoryLimit: 1
+
 # false: use a hosted PostgreSQL, set up with scripts/setup-database.sh.
 # true: run it in the cluster with the CloudNativePG operator, installed first.
 postgres:

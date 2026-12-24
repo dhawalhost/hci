@@ -6,6 +6,7 @@ metadata:
   labels: {{- include "hci.labels" . | nindent 4 }}
 spec:
   replicas: 1
+  revisionHistoryLimit: {{ .Values.revisionHistoryLimit }}
   selector:
     matchLabels: {{- include "hci.selector" (dict "root" . "component" "admin") | nindent 6 }}
   template:
