@@ -1,0 +1,37 @@
+{{define "body"}}{{$p := .}}<div class="wrap page{{with .PostMail}}{{if not .Mail.Issue}} sidebyside{{else}} narrow{{end}}{{end}}">{{with .PostMail}}{{$m := .}}
+<div><p class="up"><a href="/posts/{{.ID}}">{{.Title}}</a></p>
+{{if .Mail.Issue}}{{with .Mail.Issue}}<h1 class="heading">Emailed</h1>
+<p class="lede">“{{.Subject}}” went to {{if .Audience}}{{.Audience}}{{else}}everybody{{end}}{{with .Newsletter}} who gets {{.}}{{end}} on {{date .Created}}{{if not .OnBlog}}, only by email{{end}}.</p>
+<p class="figure"><strong>{{num .Sent}}</strong> sent<span>{{.Waiting}} waiting, {{.Failed}} not delivered</span></p>
+{{if or .More .Less}}<p>{{.More}} asked for more like this, {{.Less}} for less.</p>{{end}}{{end}}
+<h2 class="big">Links</h2>
+{{if .Links}}<p class="hint">A wrong link can still be fixed: emails already sent lead to the new address.</p>
+<ul class="cards">{{range .Links}}<li><form class="inline" method="post" action="/posts/{{$m.ID}}/email/link">{{template "csrf" $p}}<input type="hidden" name="code" value="{{.Code}}">
+  <input type="url" name="url" value="{{.URL}}" aria-label="Address of the link" required maxlength="2000"> <span class="when">{{.Clicks}} click{{if ne .Clicks 1}}s{{end}}</span> <button class="pill">Change</button></form></li>{{end}}</ul>
+{{else}}<p class="empty">{{if .Mail.Issue.Waiting}}They show once the email is on its way.{{else}}No links that are counted.{{end}}</p>{{end}}
+{{else}}<h1 class="heading">Email this post</h1>
+{{with .Plan}}{{if .Problem}}<p class="problem">This did not go as planned. {{.Problem}}</p>
+<form method="post" action="/posts/{{$m.ID}}/unschedule">{{template "csrf" $p}}<p><button class="pill">Dismiss</button></p></form>
+{{else}}<div id="later"><p class="notice">Set to go out on <time class="localtime" datetime="{{local .At}}">{{date .At}}</time>{{if .Places}} to {{range $i, $n := .Places}}{{if $i}}, {{end}}{{$n}}{{end}}{{if .Email}}, and by email{{end}}{{else}}, only by email{{end}}.</p>
+<form method="post" action="/posts/{{$m.ID}}/unschedule">{{template "csrf" $p}}<p><button class="pill danger">Do not send it</button></p></form></div>{{end}}{{end}}
+<form method="post" action="/posts/{{.ID}}/email">{{template "csrf" $p}}<input type="hidden" name="base" value="{{.Base}}"><input type="hidden" name="zone" id="zone" value="">
+  <label class="field">Subject <input name="subject" value="{{.Chosen.Subject}}" placeholder="{{.Title}}" maxlength="300"></label>
+  {{template "mailchoice" .Mail}}
+  <p class="actions"><button class="pill" name="do" value="look" formnovalidate>Update the preview</button> <button class="pill" name="do" value="test" formnovalidate>Send a test to me</button></p>
+  <p class="hint">Reaches {{num .Reach}} confirmed reader{{if ne .Reach 1}}s{{end}}. {{.Size}} KB.</p>
+  {{if .Long}}<p class="problem">Gmail cuts emails off at about 102 KB. Readers will see the start and a link to the rest.</p>{{end}}
+  {{if .Behind}}<p class="problem">Your blog has an older version, and that is what is emailed. Publish the changes first to send them.</p>{{end}}
+  {{if or (not .Plan) .Plan.Problem}}{{if .Reach}}<div class="panel">
+  {{if .Mail.Post}}<p>The post is on your blog. The email links to it.</p>
+  {{else}}<fieldset><legend>Where</legend>{{if .Blog}}<label class="check"><input type="radio" name="how" value="both" checked> Publish it on the blog and email it</label>{{end}}
+  <label class="check"><input type="radio" name="how" value="only"{{if not .Blog}} checked{{end}}> Only by email. The blog does not show it</label></fieldset>{{end}}
+  <label class="check"><input type="checkbox" name="sure" value="1"> I checked the preview. An email cannot be taken back</label>
+  <p><button class="pill hot" name="do" value="send">Send to {{num .Reach}} now</button></p>
+  <label class="field">Or later, day and time <span id="zonename">(UTC)</span> <input type="datetime-local" name="at"></label>
+  <p><button class="pill" name="do" value="later">Send at that time</button></p></div>
+  {{else}}<p class="empty">Nobody would get it. {{if .Mail.Active}}Choose another group.{{else}}Nobody has confirmed a subscription yet.{{end}}</p>{{end}}{{end}}
+</form>{{end}}</div>
+{{if not .Mail.Issue}}<div class="look"><h2>On a computer</h2><iframe src="{{.View}}" title="The email on a computer" sandbox></iframe>
+<h2>On a phone</h2><iframe class="phone" src="{{.View}}" title="The email on a phone" sandbox></iframe></div>{{end}}
+{{end}}</div>
+<script src="/editor.js"></script>{{end}}

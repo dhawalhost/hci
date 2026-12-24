@@ -147,6 +147,10 @@ func NewHandler(site Site, store Store, log *slog.Logger, ping func(context.Cont
 		mux.HandleFunc("POST /confirm", s.confirm)
 		mux.HandleFunc("GET /unsubscribe", s.unsubscribePage)
 		mux.HandleFunc("POST /unsubscribe", s.unsubscribe)
+		mux.HandleFunc("GET /email", s.choices)
+		mux.HandleFunc("POST /email", s.choose)
+		mux.HandleFunc("GET /feedback", s.feedbackPage)
+		mux.HandleFunc("POST /feedback", s.feedback)
 	}
 	mux.HandleFunc("GET /feed.xml", s.feed)
 	mux.HandleFunc("GET /sitemap.xml", s.sitemap)

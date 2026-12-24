@@ -237,8 +237,13 @@ func describe(r row, cols []column, ci int) *pickedCell {
 			p.Note = "This post was emailed to your subscribers. An email cannot be taken back."
 			return p
 		}
-		p.Note = "Email goes out from the post's page, once the post is live on your blog."
-		p.Link, p.LinkText = post, "Go to the post"
+		if r.Page {
+			p.Note = "This is a page. Only posts go out by email."
+			p.Link, p.LinkText = post, "Go to the page"
+			return p
+		}
+		p.Note = "Choose who gets it and see how it will look before you send it."
+		p.Link, p.LinkText = post+"/email", "Prepare the email"
 		return p
 	}
 	// Anywhere but the blog, a DEV article starts, and stays, a draft until the

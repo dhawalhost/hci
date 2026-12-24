@@ -23,6 +23,9 @@ import (
 // unsubscribe button.
 type Message struct {
 	To, Subject, Text, HTML, Unsubscribe string
+	// FromName and ReplyTo, if set, replace the server's own. The address it is
+	// sent from never changes: that is the one the mail provider has checked.
+	FromName, ReplyTo string
 }
 
 // Mailer delivers one message.
@@ -113,12 +116,19 @@ func (s SMTP) Send(ctx context.Context, m Message) error {
 func oneLine(s string) string { return strings.Join(strings.Fields(s), " ") }
 
 func (s SMTP) compose(m Message) ([]byte, error) {
-	if strings.ContainsAny(m.To+m.Unsubscribe, "\r\n") {
+	if strings.ContainsAny(m.To+m.Unsubscribe+m.ReplyTo, "\r\n") {
 		return nil, errors.New("newsletter: invalid address")
 	}
 	var b bytes.Buffer
 	header := func(k, v string) { fmt.Fprintf(&b, "%s: %s\r\n", k, v) }
-	header("From", s.From.String())
+	from := s.From
+	if m.FromName != "" {
+		from.Name = oneLine(m.FromName)
+	}
+	header("From", from.String())
+	if m.ReplyTo != "" {
+		header("Reply-To", (&mail.Address{Address: m.ReplyTo}).String())
+	}
 	header("To", m.To)
 	header("Subject", mime.QEncoding.Encode("utf-8", oneLine(m.Subject)))
 	header("Date", time.Now().UTC().Format(time.RFC1123Z))

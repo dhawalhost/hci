@@ -73,9 +73,11 @@ test('sign up, confirm, get a post by email, unsubscribe', async ({ page, reques
 
   await signIn(page);
   await page.getByRole('link', { name: 'Leases, not locks' }).click();
-  await page.getByLabel('Email cannot be taken back').check();
-  await page.getByRole('button', { name: /^Email \d+ subscriber/ }).click();
-  await expect(page.getByRole('status').filter({ hasText: 'Email queued' })).toBeVisible();
+  await page.getByRole('link', { name: 'Prepare the email' }).click();
+  await expect(page.frameLocator('iframe[title="The email on a computer"]').getByRole('heading', { name: 'Leases, not locks' })).toBeVisible();
+  await page.getByLabel('I checked the preview').check();
+  await page.getByRole('button', { name: /^Send to \d+ now/ }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Queued for 2' })).toBeVisible();
 
   await expect.poll(async () => (await inbox(request, reader)).length, { timeout: 10000 }).toBe(2);
   const [, post] = await inbox(request, reader);
@@ -83,6 +85,36 @@ test('sign up, confirm, get a post by email, unsubscribe', async ({ page, reques
   await page.goto(post.Unsubscribe);
   await page.getByRole('button', { name: 'Unsubscribe' }).click();
   await expect(page.getByRole('heading', { name: 'You are unsubscribed' })).toBeVisible();
+});
+
+test('a welcome email goes to who subscribes next, and they choose what they get', async ({ page, request }) => {
+  const reader = 'welcomed@example.com';
+  await signIn(page);
+  await page.goto(editor + '/automations');
+  await page.getByRole('button', { name: 'Add a welcome email' }).click();
+  await page.getByRole('button', { name: 'Turn it on' }).click();
+  await expect(page.getByRole('status')).toContainText('On.');
+
+  await page.goto('/subscribe');
+  await page.getByLabel('Your email').fill(reader);
+  await page.getByLabel('Short links').check();
+  await page.getByRole('button', { name: 'Subscribe' }).click();
+  await expect.poll(async () => (await inbox(request, reader)).length, { timeout: 10000 }).toBe(1);
+  const [confirm] = await inbox(request, reader);
+  await page.goto(confirm.Text.match(/http\S+/)[0]);
+  await page.getByRole('button', { name: 'Confirm' }).click();
+
+  await expect.poll(async () => (await inbox(request, reader)).length, { timeout: 10000 }).toBe(2);
+  const [, welcome] = await inbox(request, reader);
+  expect(welcome.Subject).toBe('Welcome to Dhawal Host');
+  await page.goto(welcome.Text.match(/http\S+\/email\?\S+/)[0]);
+  await expect(page.getByLabel('Short links')).toBeChecked();
+  await page.getByLabel('Short links').uncheck();
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('heading', { name: 'Saved' })).toBeVisible();
+  await page.goto(editor + '/automations');
+  await page.getByRole('link', { name: 'Welcome email' }).click();
+  await page.getByRole('button', { name: 'Turn it off' }).click();
 });
 
 test('the owner changes how the blog looks', async ({ page }) => {

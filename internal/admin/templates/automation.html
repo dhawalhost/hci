@@ -1,0 +1,26 @@
+{{define "stepform"}}{{$s := .Step}}{{template "csrf" .Page}}<input type="hidden" name="step" value="{{$s.ID}}">
+  <p class="wait">Wait <input type="number" name="days" min="0" max="365" value="{{$s.Wait.Days}}" aria-label="Days"> days and <input type="number" name="hours" min="0" max="23" value="{{$s.Wait.Hours}}" aria-label="Hours"> hours, then</p>
+  {{if .Label}}<input type="hidden" name="does" value="label"><label class="field">Give the label <select name="label">{{range .All.Labels}}<option value="{{.ID}}"{{if eq .ID $s.Label}} selected{{end}}>{{.Name}}</option>{{end}}</select></label>
+  {{else}}<input type="hidden" name="does" value="email"><label class="field">Send an email with the subject <input name="subject" value="{{$s.Subject}}" required maxlength="300"></label>
+  <label class="field">Text, in Markdown <textarea name="body" rows="10" required>{{$s.Body}}</textarea></label>
+  <p class="hint">{name} becomes the reader's name, and {name, "there"} says “there” when it is not known. To hand out a file, link to where it is kept.</p>{{end}}{{end}}
+{{define "body"}}{{$p := .}}<div class="wrap page narrow">{{with .Letters}}{{$l := .}}{{with .Automation}}{{$a := .}}
+<p class="up"><a href="/automations">Automations</a></p>
+<h1 class="heading">{{.Name}}</h1>
+<form method="post" action="/automations/{{.ID}}/switch">{{template "csrf" $p}}<p class="actions"><strong>{{if .Since}}On{{else}}Off{{end}}</strong>
+  <button class="pill{{if not .Since}} hot{{end}}" name="do" value="{{if .Since}}off{{else}}on{{end}}"{{if not .Steps}} disabled{{end}}>{{if .Since}}Turn it off{{else}}Turn it on{{end}}</button>
+  <span class="when">{{if .Started}}{{.Started}} started, {{.Going}} on the way, {{.Done}} finished, {{.Left}} unsubscribed{{else}}Nobody has started yet{{end}}</span></p></form>
+<h2 id="steps">Steps</h2>
+{{range $i, $s := .Steps}}<details class="step"{{if eq (len $a.Steps) 1}} open{{end}}><summary>{{if eq .Does "label"}}Give the label {{$l.LabelName .Label}}{{else}}{{.Subject}}{{end}}
+  <span class="when">{{with .Wait}}{{if .Days}}{{.Days}} day{{if ne .Days 1}}s{{end}} {{end}}{{if .Hours}}{{.Hours}} hour{{if ne .Hours 1}}s{{end}} {{end}}{{if or .Days .Hours}}later{{else}}at once{{end}}{{end}}{{if eq .Does "email"}}. {{.Sent}} sent{{if .Failed}}, {{.Failed}} not delivered{{end}}, {{.Clickers}} clicked{{end}}</span></summary>
+  <form method="post" action="/automations/{{$a.ID}}/steps">{{template "stepform" (dict "Step" $s "All" $l "Page" $p "Label" (eq .Does "label"))}}
+  <p class="actions"><button class="pill hot" name="do" value="save">Save</button>{{if eq .Does "email"}} <button class="pill" name="do" value="test">Save and send me a test</button>{{end}} <button class="pill danger" name="do" value="delete" formnovalidate>Delete the step</button></p></form>
+  {{if eq .Does "email"}}<iframe class="mailview" src="/automations/{{$a.ID}}/steps/{{.ID}}/view" title="How “{{.Subject}}” looks" sandbox loading="lazy"></iframe>{{end}}
+</details>{{else}}<p class="empty">No steps yet.</p>{{end}}
+<details class="panel"><summary>Add an email</summary><form method="post" action="/automations/{{.ID}}/steps">{{template "stepform" (dict "Step" $l.NewStep "All" $l "Page" $p "Label" false)}}<p><button class="pill">Add it</button></p></form></details>
+{{if $l.Labels}}<details class="panel"><summary>Add a label step</summary><form method="post" action="/automations/{{.ID}}/steps">{{template "stepform" (dict "Step" $l.NewStep "All" $l "Page" $p "Label" true)}}<p><button class="pill">Add it</button></p></form></details>{{end}}
+<details class="panel"><summary>Name and start</summary><form method="post" action="/automations/{{.ID}}">{{template "csrf" $p}}
+  <label class="field">Name, only for you <input name="name" value="{{.Name}}" required maxlength="80"></label>{{template "starts" (dict "One" . "All" $l)}}
+  <p><button class="pill">Save</button></p></form></details>
+<details class="panel"><summary>Delete this automation</summary><form method="post" action="/automations/{{.ID}}/remove">{{template "csrf" $p}}<label class="check"><input type="checkbox" name="sure" value="1" required> Nobody gets the rest of it, and its figures are gone</label><p><button class="pill danger">Delete it</button></p></form></details>
+{{end}}{{end}}</div>{{end}}

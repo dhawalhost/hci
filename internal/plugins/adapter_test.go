@@ -172,7 +172,10 @@ func TestUnreachablePluginIsRetryableAndAnAnswerWithoutAHashIsRefused(t *testing
 		t.Fatalf("%v", err)
 	}
 	d.srv.Close()
-	_, err = ad.Get(context.Background(), d.target(), "x")
+	// A new client: the old one may try its open connection before it notices the
+	// server is gone, and then it rightly cannot tell whether the request landed.
+	d.dir.HTTP = plugins.NewClient(plugins.WithAllowPrivate(), plugins.WithAllowHTTP())
+	_, err = d.adapter(t).Get(context.Background(), d.target(), "x")
 	if !errors.As(err, &ae) || ae.Class != publishing.ClassRetryable || ae.Code != "unreachable" {
 		t.Fatalf("a refused connection sent nothing, so it is retryable: %v", err)
 	}

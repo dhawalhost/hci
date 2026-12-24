@@ -29,27 +29,41 @@ type Item struct {
 	Actor                      string
 	Problem                    string
 	Attempts                   int
+	// Mail says how it is emailed. With Email set and no Destinations, it goes out
+	// only by email.
+	Mail newsletter.Plan
 }
 
 // Book is the list of what is waiting.
 type Book struct{ Pool *pgxpool.Pool }
 
-const columns = `workspace_id, asset_id, revision_id, destinations, draft, email, publish_at, actor_id, problem, attempts`
+const columns = `workspace_id, asset_id, revision_id, destinations, draft, email, publish_at, actor_id, problem, attempts, mail`
 
 func scan(row pgx.Row) (Item, error) {
 	var i Item
-	err := row.Scan(&i.Workspace, &i.Asset, &i.Revision, &i.Destinations, &i.Draft, &i.Email, &i.At, &i.Actor, &i.Problem, &i.Attempts)
+	var mail []byte
+	err := row.Scan(&i.Workspace, &i.Asset, &i.Revision, &i.Destinations, &i.Draft, &i.Email, &i.At, &i.Actor, &i.Problem, &i.Attempts, &mail)
+	if err == nil {
+		err = json.Unmarshal(mail, &i.Mail)
+	}
 	return i, err
 }
 
 // Put sets when a post goes out, replacing an earlier time for the same post.
 func (b Book) Put(ctx context.Context, i Item) error {
-	_, err := b.Pool.Exec(ctx, `INSERT INTO scheduled_posts (workspace_id, asset_id, revision_id, destinations, draft, email, publish_at, actor_id)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+	mail, err := json.Marshal(i.Mail)
+	if err != nil {
+		return err
+	}
+	if i.Destinations == nil {
+		i.Destinations = []string{}
+	}
+	_, err = b.Pool.Exec(ctx, `INSERT INTO scheduled_posts (workspace_id, asset_id, revision_id, destinations, draft, email, publish_at, actor_id, mail)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
 		ON CONFLICT (workspace_id, asset_id) DO UPDATE SET revision_id=EXCLUDED.revision_id, destinations=EXCLUDED.destinations,
-			draft=EXCLUDED.draft, email=EXCLUDED.email, publish_at=EXCLUDED.publish_at, actor_id=EXCLUDED.actor_id, problem='', attempts=0,
+			draft=EXCLUDED.draft, email=EXCLUDED.email, publish_at=EXCLUDED.publish_at, actor_id=EXCLUDED.actor_id, mail=EXCLUDED.mail, problem='', attempts=0,
 			claimed_until=NULL`,
-		i.Workspace, i.Asset, i.Revision, i.Destinations, i.Draft, i.Email, i.At.UTC(), i.Actor)
+		i.Workspace, i.Asset, i.Revision, i.Destinations, i.Draft, i.Email, i.At.UTC(), i.Actor, mail)
 	return err
 }
 
@@ -62,7 +76,7 @@ func (b Book) Follow(ctx context.Context, ws, asset, revision string) error {
 // Sent takes places out of a plan because the post was just sent there or taken
 // down by hand. A plan with nothing left is forgotten.
 func (b Book) Sent(ctx context.Context, ws, asset string, places []string, blog bool) error {
-	if _, err := b.Pool.Exec(ctx, `DELETE FROM scheduled_posts WHERE workspace_id=$1 AND asset_id=$2 AND destinations <@ $3::text[]`,
+	if _, err := b.Pool.Exec(ctx, `DELETE FROM scheduled_posts WHERE workspace_id=$1 AND asset_id=$2 AND destinations <@ $3::text[] AND cardinality(destinations) > 0`,
 		ws, asset, places); err != nil {
 		return err
 	}
@@ -205,6 +219,21 @@ func (r *Runner) publish(ctx context.Context, i Item) error {
 	if err != nil {
 		return err
 	}
+	if len(i.Destinations) == 0 {
+		// Only an email. If the post is on the blog, readers get what it says there.
+		pubs, err := r.Publishing.ListPublications(ctx, ws, asset)
+		if err != nil {
+			return err
+		}
+		for _, p := range pubs {
+			for _, d := range all {
+				if d.Kind == ownedblog.Kind && p.DestinationID == d.ID && p.Status == publishing.StatusPublished {
+					return r.email(ctx, i, p.RemoteContentID)
+				}
+			}
+		}
+		return r.email(ctx, i, "")
+	}
 	wanted := map[string]bool{}
 	for _, d := range i.Destinations {
 		wanted[d] = true
@@ -245,14 +274,35 @@ func (r *Runner) publish(ctx context.Context, i Item) error {
 	for _, p := range pubs {
 		for _, d := range blogs {
 			if p.DestinationID == d.ID && p.Status == publishing.StatusPublished {
-				_, err := r.Newsletter.Queue(ctx, i.Workspace, p.RemoteContentID, i.Actor)
-				if err != nil && !errors.Is(err, newsletter.ErrAlreadySent) && !errors.Is(err, newsletter.ErrNoSubscribers) {
+				if err := r.email(ctx, i, p.RemoteContentID); err != nil {
 					return err
 				}
 			}
 		}
 	}
 	return nil
+}
+
+// email queues the post for its readers. post is its id on the blog, or empty
+// when it goes out only by email.
+func (r *Runner) email(ctx context.Context, i Item, post string) error {
+	if r.Newsletter == nil {
+		return refusal("Email is not set up on the server.")
+	}
+	_, err := r.Newsletter.Queue(ctx, i.Workspace, newsletter.Mailing{Plan: i.Mail, Post: post, Asset: i.Asset, Revision: i.Revision, By: i.Actor})
+	switch {
+	case errors.Is(err, newsletter.ErrAlreadySent):
+		return nil // a retry after it went through
+	case errors.Is(err, newsletter.ErrNoSubscribers) && post != "" && i.Mail == (newsletter.Plan{}):
+		return nil // the post is out; there is nobody to tell
+	case errors.Is(err, newsletter.ErrNoSubscribers):
+		return refusal("It was not emailed: nobody in that group is subscribed.")
+	case errors.Is(err, newsletter.ErrGone):
+		return refusal("It was not emailed: the newsletter or group no longer exists.")
+	case errors.Is(err, newsletter.ErrNotPublished):
+		return refusal("It was not emailed: the post is gone.")
+	}
+	return err
 }
 
 // enqueue asks for one delivery. It returns a zero id if that place already has this version.

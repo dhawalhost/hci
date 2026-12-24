@@ -17,8 +17,8 @@ func (s PostList) Entries(ctx context.Context, ws identity.ID) ([]Entry, error) 
 	rows, err := s.Pool.Query(ctx, `
 		SELECT a.id, COALESCE(NULLIF(r.document->'metadata'->>'title',''), a.title), COALESCE(a.slug,''), COALESCE(r.sequence,0), COALESCE(r.document->'metadata'->>'cover',''), a.updated_at,
 		       d.kind, p.status, p.delivered_revision_id IS DISTINCT FROM a.head_revision_id AND p.remote_content_id IS NOT NULL,
-		       EXISTS (SELECT 1 FROM newsletter_issues i JOIN publications m ON m.workspace_id=i.workspace_id AND m.remote_content_id=i.post_id
-		               WHERE m.workspace_id=a.workspace_id AND m.asset_id=a.id)
+		       EXISTS (SELECT 1 FROM newsletter_issues i WHERE i.workspace_id=a.workspace_id AND (i.asset_id=a.id
+		               OR i.post_id IN (SELECT m.remote_content_id FROM publications m WHERE m.workspace_id=a.workspace_id AND m.asset_id=a.id)))
 		       , COALESCE((SELECT d2.sequence FROM content_revisions d2 WHERE d2.asset_id=a.id AND d2.id=p.delivered_revision_id),0),
 		       COALESCE(a.head_revision_id::text,''), COALESCE(d.id::text,''), COALESCE(p.remote_url,''), COALESCE(p.draft AND p.remote_content_id IS NOT NULL, false)
 		       , COALESCE(r.document->'metadata'->>'kind','')='page', sp.publish_at, COALESCE(sp.destinations,'{}'), COALESCE(sp.email,false)

@@ -19,6 +19,12 @@ async function settle(page) {
     await Promise.all([...document.images].map((i) => i.decode().catch(() => {})));
     await document.fonts.ready;
   });
+  // Browsers do not draw a frame that is off the screen, so make the screen as tall as the page.
+  if (await page.locator('iframe:visible').count()) {
+    const height = await page.evaluate(() => document.documentElement.scrollHeight);
+    await page.setViewportSize({ width: page.viewportSize().width, height });
+    for (const frame of await page.locator('iframe:visible').all()) await frame.contentFrame().getByText('unsubscribe').waitFor();
+  }
 }
 
 async function noSidewaysScroll(page) {

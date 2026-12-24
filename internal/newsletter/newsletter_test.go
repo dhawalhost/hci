@@ -129,7 +129,7 @@ func TestSignUpConfirmSendUnsubscribe(t *testing.T) {
 	token := regexp.MustCompile(`token=([A-Z0-9]+)`).FindStringSubmatch(mailbox.got[0].Text)[1]
 
 	// Unconfirmed addresses get no posts.
-	if _, err := list.Queue(ctx, ws, post, "owner"); !errors.Is(err, newsletter.ErrNoSubscribers) {
+	if _, err := list.Queue(ctx, ws, newsletter.Mailing{Post: post, By: "owner"}); !errors.Is(err, newsletter.ErrNoSubscribers) {
 		t.Fatalf("queue without confirmed: %v", err)
 	}
 	// Opening the link changes nothing; pressing the button does.
@@ -143,10 +143,10 @@ func TestSignUpConfirmSendUnsubscribe(t *testing.T) {
 	if code, _ := do("POST", "/confirm", url.Values{"token": {"nope"}}); code != 404 {
 		t.Fatalf("unknown token: %d", code)
 	}
-	if n, err := list.Queue(ctx, ws, post, "owner"); err != nil || n != 1 {
+	if n, err := list.Queue(ctx, ws, newsletter.Mailing{Post: post, By: "owner"}); err != nil || n != 1 {
 		t.Fatalf("queue: %d %v", n, err)
 	}
-	if _, err := list.Queue(ctx, ws, post, "owner"); !errors.Is(err, newsletter.ErrAlreadySent) {
+	if _, err := list.Queue(ctx, ws, newsletter.Mailing{Post: post, By: "owner"}); !errors.Is(err, newsletter.ErrAlreadySent) {
 		t.Fatalf("second send: %v", err)
 	}
 	run()
@@ -158,7 +158,7 @@ func TestSignUpConfirmSendUnsubscribe(t *testing.T) {
 	if m.Subject != "Héllo" || !strings.Contains(m.HTML, `src="https://blog.test/media/a.png"`) || !strings.Contains(m.Unsubscribe, token) {
 		t.Fatalf("post mail: %+v", m)
 	}
-	if i, found, err := list.Issue(ctx, ws, post); err != nil || !found || i.Sent != 1 {
+	if i, found, err := list.Issue(ctx, ws, post, ""); err != nil || !found || i.Sent != 1 {
 		t.Fatalf("issue: %+v %v %v", i, found, err)
 	}
 	// The mail program's own button posts to the address with the token in it.

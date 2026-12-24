@@ -452,3 +452,21 @@ Items marked **[review]** need an owner ruling; they are not blocking.
      It leads only to an address stored from the owner's own post. Opens are not counted, because mail programs load
      pictures by themselves.
 137. **A sign-up keeps the page and the site that brought it**, taken from the same day's visits.
+138. **Emailing keeps a snapshot.** The subject, title and text are stored when an email is queued, so a later edit does
+     not change what half the list gets. A post goes out by email once, to one newsletter or a group of its readers. A
+     post on the blog is emailed as it is there; one that is only an email never appears on the blog.
+139. **Everybody who signs up gets the main newsletter unless they choose otherwise.** The unsubscribe button of an email
+     leaves that newsletter; leaving the last one unsubscribes the address. A link in each email opens a page to choose.
+     The owner can take somebody out of a newsletter but not put one person in. A new newsletter may start with
+     everybody who gets the main one, if the owner ticks it.
+140. **A form can give a label only if the owner allowed that label**, because anybody can post anything to a public
+     form. For the same reason a form never changes somebody already subscribed.
+141. **An import needs the owner's word that these people agreed, and where.** That is stored with each person. An
+     import sends nothing, starts no automation, and never brings back who unsubscribed.
+142. **An automation starts only for what happens after it is turned on.** Each step is marked before it is sent, so a
+     crash loses an email rather than sending it twice. Unsubscribing stops the rest. The welcome email is made off.
+143. **Alerts to the owner carry no subscriber's address**, and come at most every ten minutes. Test emails go only to
+     the signed-in owner. Both are sent by the worker, because only it holds the mail account.
+144. **Previews of emails are pages of their own**, in a sandboxed frame with their own policy, because emails need styles
+     written into them and the editor allows none.
+145. **A reader's name is refused if it looks like a web address**, so a sign-up cannot be used to send somebody a link.

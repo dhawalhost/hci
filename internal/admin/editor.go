@@ -419,7 +419,7 @@ func (s *server) load(ctx context.Context, assetID, rev identity.ID) (content.As
 		for i := range e.Targets {
 			e.Targets[i].Offer = !e.Targets[i].Copy || e.Targets[i].Exists
 		}
-	} else if e.Mail, err = s.mail(ctx, e.Targets); err != nil {
+	} else if e.Mail, err = s.mail(ctx, e.Targets, assetID); err != nil {
 		return asset, head, e, err
 	}
 	return asset, head, e, s.later(ctx, e, assetID)
@@ -488,8 +488,6 @@ func (s *server) editPost(w http.ResponseWriter, r *http.Request, sess session) 
 	switch q := r.URL.Query(); {
 	case q.Get("saved") != "":
 		msg = "Saved. Not public until you publish."
-	case q.Get("emailed") != "":
-		msg = "Email queued. It goes out in the next few minutes."
 	case q.Get("queued") != "":
 		msg = "Sent for publishing. It usually takes a few seconds."
 	case q.Get("planned") != "":

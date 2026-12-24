@@ -143,7 +143,7 @@ func (s PostgresStore) Markdown(ctx context.Context, slug string) (string, error
 	if err := json.Unmarshal(raw, &doc); err != nil {
 		return "", err
 	}
-	return ownedblog.Markdown(doc), nil
+	return ownedblog.Markdown(ownedblog.Elsewhere(doc)), nil
 }
 
 // SiteKey reads a value the owner published for third parties to check (see

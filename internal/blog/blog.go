@@ -64,8 +64,8 @@ type Site struct {
 }
 
 // taken are first words of addresses the blog itself uses.
-var taken = []string{"api", "archive", "comments", "confirm", "covers", "favicon", "feed", "fonts", "healthz", "indexnow", "media",
-	"l", "posts", "preview", "readyz", "robots", "search", "series", "sitemap", "subscribe", "topics", "unsubscribe"}
+var taken = []string{"api", "archive", "comments", "confirm", "covers", "email", "favicon", "feed", "fonts", "healthz", "indexnow", "media",
+	"feedback", "l", "posts", "preview", "readyz", "robots", "search", "series", "sitemap", "subscribe", "topics", "unsubscribe"}
 
 // Taken says a page cannot live at this address, because the blog's own is there.
 func Taken(slug string) bool { return slices.Contains(taken, slug) }

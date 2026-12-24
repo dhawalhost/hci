@@ -48,8 +48,8 @@
     <p class="hint"><a href="/connections">Connect another place</a></p>
     <p class="hint"><a href="/sources?post={{.ID}}">Sources of this post</a></p></div>
     {{if .Targets}}<div class="margin" id="later"><h2>Publish later</h2>
-    {{with .Plan}}{{if .Problem}}<p class="problem">It did not go out. {{.Problem}}</p>
-    {{else}}<p>Version {{.Version}} goes out on <time class="localtime" datetime="{{local .At}}">{{date .At}}</time> to {{range $i, $n := .Places}}{{if $i}}, {{end}}{{$n}}{{end}}{{if .Email}}, and by email{{end}}.</p>
+    {{with .Plan}}{{if .Problem}}<p class="problem">This did not go as planned. {{.Problem}}</p>
+    {{else}}<p>Version {{.Version}} goes out {{if .Places}}{{else}}by email {{end}}on <time class="localtime" datetime="{{local .At}}">{{date .At}}</time>{{if .Places}} to {{end}}{{range $i, $n := .Places}}{{if $i}}, {{end}}{{$n}}{{end}}{{if and .Email .Places}}, and by email{{end}}.</p>
     {{if .Stale}}<p class="problem">There is a newer version. Set the time again to send that one.</p>{{end}}{{end}}
     <form method="post" action="{{$p.Editor.Action}}/unschedule"><input type="hidden" name="csrf" value="{{$p.CSRF}}"><p><button class="pill danger">{{if .Problem}}Dismiss{{else}}Do not send it{{end}}</button></p></form>{{end}}
     <details{{if .Plan}}{{if .Plan.Problem}} open{{end}}{{end}}><summary>{{if .Plan}}Change the time{{else}}Choose a time{{end}}</summary>
@@ -58,7 +58,7 @@
       <label class="field">Day and time <span id="zonename">(UTC)</span> <input type="datetime-local" name="at" required></label>
       {{range .Targets}}<label class="check"><input type="checkbox" name="destination" value="{{.ID}}"{{if .Offer}} checked{{end}}> {{.Name}}</label>
       {{if and .Devto (or (not .Exists) .Draft)}}<label class="check"><input type="checkbox" name="draft" value="1" checked> Keep as draft on DEV.to</label>{{end}}{{end}}
-      {{with .Mail}}{{if and .Active (not .Issue)}}<label class="check"><input type="checkbox" name="email" value="1"> Also email {{.Active}} subscriber{{if gt .Active 1}}s{{end}}. That cannot be taken back</label>{{end}}{{end}}
+      {{with .Mail}}{{if and .Active (not .Issue)}}<label class="check"><input type="checkbox" name="email" value="1"> Also email {{.Active}} subscriber{{if gt .Active 1}}s{{end}}. That cannot be taken back</label>{{if .Choice}}{{template "mailchoice" .}}{{end}}{{end}}{{end}}
       <p><button class="pill">Set the time</button></p>
     </form></details></div>{{end}}
     {{if $p.CanShare}}<div class="margin"><h2>Private link</h2>
@@ -69,13 +69,11 @@
     {{if not .DraftURL}}<form method="post" action="{{.Action}}/share"><input type="hidden" name="csrf" value="{{$p.CSRF}}"><p><button class="pill">{{if .Shared}}Make a new link{{else}}Make a link{{end}}</button></p></form>{{end}}</div>{{end}}
     {{with .Mail}}<div class="margin"><h2>Email</h2>
     {{if .Issue}}<p class="hint">Emailed: {{.Issue.Sent}} sent, {{.Issue.Waiting}} waiting, {{.Issue.Failed}} not delivered.</p>
-    {{else if not .Post}}<p class="hint">Publish to your blog first. Then you can email it.</p>
+    <p><a href="{{$p.Editor.Action}}/email">How it did</a></p>
     {{else if not .Active}}<p class="hint">Nobody has confirmed a subscription yet.</p>
-    {{else}}<form method="post" action="{{$p.Editor.Action}}/email">
-      <input type="hidden" name="csrf" value="{{$p.CSRF}}">
-      <label class="check"><input type="checkbox" name="sure" value="1" required> Email cannot be taken back</label>
-      <p><button class="pill">Email {{.Active}} subscriber{{if gt .Active 1}}s{{end}}</button></p>
-    </form>{{end}}</div>{{end}}
+    <p><a href="{{$p.Editor.Action}}/email">See how it would look</a></p>
+    {{else}}<p class="hint">{{.Active}} subscriber{{if gt .Active 1}}s{{end}}. Nothing is sent until you say so on the next page.</p>
+    <p><a class="pill" href="{{$p.Editor.Action}}/email">Prepare the email</a></p>{{end}}</div>{{end}}
     <div class="margin"><h2>History</h2>
     <ol class="history">{{range .History}}<li><a href="{{$p.Editor.Action}}?rev={{.ID}}">Version {{.Sequence}}</a> <span>{{date .CreatedAt}}</span></li>{{end}}</ol></div>
     {{else}}<div class="margin"><p class="hint">Save the post first. Then you can publish it.</p></div>{{end}}

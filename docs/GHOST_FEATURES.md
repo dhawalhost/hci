@@ -1,6 +1,6 @@
 # Ghost, feature by feature, against HCI
 
-Read on 24 December 2026, for Ghost 6.x. The owner approved every phase except 5 (money), which waits. Phases 1 and 2
+Read on 24 December 2026, for Ghost 6.x. The owner approved every phase except 5 (money), which waits. Phases 1 to 3
 are built; the HCI column includes them.
 
 ## How Ghost works
@@ -36,7 +36,7 @@ Reader accounts are therefore the base for about a third of this list.
 | Images by upload, drag or paste, with alt text | Have | – | – | JPEG, PNG and GIF up to 5 MB |
 | Dividers, quotes, code blocks | Have | – | – | |
 | Version history with restore | Have | – | – | HCI goes further: branches and merge |
-| Post preview | Part | S | 1 | Missing: phone, email and "as a member" views |
+| Post preview | Part | S | 1 | Missing: "as a member" view, and a phone view of the page itself |
 | Private preview link to share a draft | Have | – | – | Works for 14 days; can be stopped |
 | "/" menu to add a block | Have | – | – | |
 | Tables, footnotes, task lists | Part | S | 1 | The blog shows them; the rich editor falls back to Markdown |
@@ -55,9 +55,9 @@ Reader accounts are therefore the base for about a third of this list.
 | Product card | No | S | 6 | |
 | Header card for landing pages | No | S | 6 | |
 | HTML card | No | M | Skip | |
-| Sign-up form inside a post | No | S | 3 | |
+| Sign-up form inside a post | Have | – | – | Can give a label |
 | Call to action, aimed at a group of readers | No | M | 4 | |
-| Email-only block, with the reader's name | No | S | 3 | |
+| Email-only block, with the reader's name | Have | – | – | Left out of the blog, feeds and copies |
 | Public preview line in a paid post | No | S | 4 | |
 | Show or hide any block by reader type | No | M | 4 | |
 | Snippets (saved blocks) | Have | – | – | |
@@ -123,25 +123,25 @@ form for places that cannot show it.
 | --- | --- | --- | --- | --- |
 | Send a post by email, unsubscribe link | Have | – | – | |
 | Subscribers confirm their address | Have | – | – | |
-| Test email to yourself, email preview | No | S | 3 | |
-| Email without publishing, or publish and email together | No | S | 3 | |
-| Schedule an email | Have | – | – | Together with the post |
-| Newsletter design: header, colours, fonts, footer | No | M | 3 | |
-| Sender name and reply-to in the editor | No | S | 3 | Set on the server today |
-| Several newsletters | No | M | 3 | |
-| Labels on subscribers | No | S | 3 | |
-| Segments and saved views | No | M | 3 | |
+| Test email to yourself, email preview | Have | – | – | Computer and phone; at most 30 tests an hour |
+| Email without publishing, or publish and email together | Have | – | – | |
+| Schedule an email | Have | – | – | With the post, or alone |
+| Newsletter design: header, colours, fonts, footer | Have | – | – | Three typefaces; a colour too pale to read is refused |
+| Sender name and reply-to in the editor | Have | – | – | Per newsletter. The sending address is still set on the server |
+| Several newsletters | Have | – | – | Readers choose; leaving one keeps the others |
+| Labels on subscribers | Have | – | – | |
+| Segments and saved views | Have | – | – | Called groups |
 | Open and click figures | Part | M | 2 | Clicks per link. Opens are left out on purpose: mail apps preload images |
-| "More like this / less like this" feedback | No | S | 3 | |
-| Warning when an email will be cut short | No | S | 3 | |
-| Fix links after sending | No | S | 3 | Comes with click counting |
-| Import and export subscribers | No | S | 3 | Ask for proof of consent on import |
-| Sign-up form to put on other sites | No | S | 3 | |
-| Sign-up spam protection | Part | S | 3 | Limits and confirmation exist |
-| Welcome email | No | S | 3 | |
-| Automations: trigger, wait, send | No | L | 3 | |
-| Lead magnets (a file for signing up) | No | S | 3 | An automation plus a file |
-| Automation figures | No | M | 3 | |
+| "More like this / less like this" feedback | Have | – | – | One answer per reader; the last counts |
+| Warning when an email will be cut short | Have | – | – | At 102 KB, about where Gmail cuts |
+| Fix links after sending | Have | – | – | |
+| Import and export subscribers | Have | – | – | CSV, with where they agreed. Who unsubscribed stays out |
+| Sign-up form to put on other sites | Have | – | – | Plain HTML, no script |
+| Sign-up spam protection | Have | – | – | Limits, confirmation, a hidden field and blocked domains |
+| Welcome email | Have | – | – | |
+| Automations: trigger, wait, send | Have | – | – | Starts with a sign-up or label; steps wait, email or label. No branches |
+| Lead magnets (a file for signing up) | Part | S | 3 | An automation can link to a file kept elsewhere; HCI stores only pictures |
+| Automation figures | Have | – | – | Started, finished, sent, clicked |
 
 ## 6. Members and money
 
@@ -150,7 +150,7 @@ form for places that cannot show it.
 | Reader accounts, login by email link or code | No | L | 4 | The base for the rest of this table |
 | Sign-up and account window (Portal) | No | M | 4 | As normal pages, since the blog runs no scripts |
 | Custom fields on members | No | M | 4 | |
-| Member list, search, filters, activity | Part | M | 4 | A plain subscriber list exists |
+| Member list, search, filters, activity | Part | M | 4 | Subscribers: search, filters, labels and one page each |
 | See the site as a member | No | S | 4 | |
 | Link that opens one paid post for anyone | No | S | 4 | |
 | Paid tiers, monthly and yearly | No | L | 5 | |
@@ -172,7 +172,7 @@ form for places that cannot show it.
 | Reader replies, likes, pins, sorting | No | M | 4 | |
 | Report, edit or delete own comment | No | S | 4 | Needs reader accounts |
 | Comments for members or paid members only | No | S | 4 | |
-| Email on a new comment or reply | Part | S | 3 | The editor lists comments waiting; no email |
+| Email on a new comment or reply | Part | S | 3 | The owner gets one, at most every ten minutes. Readers get none until phase 4 |
 | Comment figures | Have | – | – | Per post, for the days chosen |
 | Recommend other sites | No | S | 6 | |
 | Ghost Explore directory | No | – | Skip | |
@@ -244,8 +244,9 @@ Do not lose these while catching up. Every feature above should work with them.
 | **5. Money** | Tips first, then paid tiers, offers and gifts | Phase 4, and a payment provider |
 | **6. Team, social web, developers** | Roles, ActivityPub, custom themes, wider API, media | Mostly independent; pull forward what you need |
 
-Phase 1 is built. Left over from it: phone and email previews, tables and footnotes in the rich editor, picture sizes,
+Phase 1 is built. Left over from it: tables and footnotes in the rich editor, picture sizes,
 and deleting a post for good, which needs a decision because versions never change.
+Phase 3 is built. Left over from it: files for lead magnets, which come with file storage in phase 6.
 
 ## Decisions needed before some phases
 

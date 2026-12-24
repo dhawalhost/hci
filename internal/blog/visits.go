@@ -230,6 +230,9 @@ func (s *server) joined(r *http.Request, email string) {
 	if who == nil || err != nil || u.Path == "" {
 		return
 	}
+	if own, _ := url.Parse(s.site.BaseURL); own == nil || u.Host != own.Host && u.Host != r.Host {
+		return // a form on another site: its path is not a page here
+	}
 	if err := store.Joined(r.Context(), email, cut(u.Path, 300), who); err != nil {
 		s.log.WarnContext(r.Context(), "sign-up not credited", "err", err)
 	}

@@ -1,0 +1,24 @@
+{{define "body"}}{{$p := .}}<div class="wrap page sidebyside">{{with .Letters}}{{$l := .}}{{with .One}}{{$d := .Design}}
+<div><p class="up"><a href="/newsletters">Newsletters</a></p>
+<h1 class="heading">{{.Name}}</h1>
+<form method="post" action="/newsletters/{{.ID}}" enctype="multipart/form-data">{{template "csrf" $p}}
+  <label class="field">Name <input name="name" value="{{.Name}}" required maxlength="80"></label>
+  <label class="field">What readers get, in one line <input name="about" value="{{.About}}" maxlength="300"></label>
+  {{if not .Main}}<label class="check"><input type="checkbox" name="offered" value="1"{{if .Offered}} checked{{end}}> New readers can choose it</label>{{end}}
+  <label class="field">Sender's name <input name="from_name" value="{{.FromName}}" maxlength="80" placeholder="{{$p.Blog}}"></label>
+  <label class="field">Replies go to <input type="email" name="reply_to" value="{{.ReplyTo}}" maxlength="254" placeholder="The address it is sent from"></label>
+  <h2>Design</h2>
+  <label class="field">Typeface <select name="font">{{range $l.Fonts}}<option value="{{.Key}}"{{if eq .Key $d.Font}} selected{{end}}>{{.Name}}</option>{{end}}</select></label>
+  <label class="check"><input type="checkbox" name="own_accent" value="1"{{if $d.Accent}} checked{{end}}> Use my own colour for links and buttons</label>
+  <label class="field">Colour <input type="color" name="accent" value="{{if $d.Accent}}{{$d.Accent}}{{else}}#1a4f8b{{end}}"></label>
+  <div class="pick">{{with $d.Header}}<img src="{{.}}" alt="">{{end}}<label class="field">Picture at the top <input type="file" name="header" accept="image/jpeg,image/png,image/gif,image/webp"></label>{{if $d.Header}}<label class="check"><input type="checkbox" name="header_remove" value="1"> Remove</label>{{end}}</div>
+  <label class="check"><input type="checkbox" name="show_name" value="1"{{if not $d.HideName}} checked{{end}}> Show the blog's name</label>
+  <label class="check"><input type="checkbox" name="cover" value="1"{{if $d.Cover}} checked{{end}}> Show the post's cover</label>
+  <label class="check"><input type="checkbox" name="feedback" value="1"{{if not $d.NoFeedback}} checked{{end}}> Ask “More like this?” at the end</label>
+  <label class="field">Text at the bottom <textarea name="footer" rows="3" maxlength="1000">{{$d.Footer}}</textarea></label>
+  <p><button class="pill hot">Save</button></p>
+</form>
+{{if not .Main}}<details class="panel"><summary>Delete this newsletter</summary><form method="post" action="/newsletters/{{.ID}}/remove">{{template "csrf" $p}}
+  <label class="check"><input type="checkbox" name="sure" value="1" required> Readers who get only this one will be unsubscribed</label><p><button class="pill danger">Delete it</button></p></form></details>{{end}}</div>
+<div class="look"><h2>Preview</h2><iframe src="/newsletters/{{.ID}}/preview" title="How an email looks" sandbox></iframe></div>
+{{end}}{{end}}</div>{{end}}

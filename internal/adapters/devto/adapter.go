@@ -25,6 +25,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/dhawalhost/hci/internal/adapters/ownedblog"
 	"github.com/dhawalhost/hci/internal/publishing"
 	"github.com/dhawalhost/hci/internal/secrets"
 )
@@ -90,7 +91,7 @@ func build(req publishing.PublishRequest) (payload, error) {
 	if utf8.RuneCountInString(title) > maxTitle {
 		return payload{}, terminal("invalid_title", "DEV titles are limited to 128 characters")
 	}
-	body := renderMarkdown(req.Document, title)
+	body := renderMarkdown(ownedblog.Elsewhere(req.Document), title)
 	if strings.TrimSpace(body) == "" {
 		return payload{}, terminal("empty_body", "nothing to publish")
 	}

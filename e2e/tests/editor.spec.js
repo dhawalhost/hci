@@ -11,8 +11,10 @@ test('the sign-in page looks right', async ({ page }) => {
 // Fixed text keeps the screenshots the same from one run to the next.
 async function freezeClock(page) {
   await page.evaluate(() => {
-    const fixed = { '.when, .history span': '1 Mar 2026 09:00 UTC', '.board .when': '1 March' };
+    const fixed = { '.when:not(.step *, .actions *, .inline *), .history span': '1 Mar 2026 09:00 UTC', '.board .when': '1 March' };
     for (const [selector, text] of Object.entries(fixed)) document.querySelectorAll(selector).forEach((e) => { e.textContent = text; });
+    document.querySelectorAll('dd').forEach((e) => { e.textContent = e.textContent.replace(/\d+ \w+ \d{4} \d\d:\d\d UTC/, '1 Mar 2026 09:00 UTC'); });
+    document.querySelectorAll('input[type=datetime-local]').forEach((e) => { e.value = '2026-03-01T09:00'; });
   });
 }
 
@@ -27,6 +29,24 @@ const screens = {
   },
   readers: (page) => page.goto(editor + '/readers?from=2026-02-01&to=2026-03-02'),
   subscribers: (page) => page.goto(editor + '/subscribers'),
+  subscriber: async (page) => {
+    await page.goto(editor + '/subscribers');
+    await page.getByRole('link', { name: 'first.reader@example.com' }).click();
+  },
+  newsletters: (page) => page.goto(editor + '/newsletters'),
+  newsletter: async (page) => {
+    await page.goto(editor + '/newsletters');
+    await page.getByRole('link', { name: 'Short links' }).click();
+  },
+  automations: (page) => page.goto(editor + '/automations'),
+  automation: async (page) => {
+    await page.goto(editor + '/automations');
+    await page.getByRole('link', { name: 'After the talk' }).click();
+  },
+  email: async (page) => {
+    await page.getByRole('link', { name: 'Leases, not locks' }).click();
+    await page.getByRole('link', { name: 'Prepare the email' }).click();
+  },
   connections: (page) => page.goto(editor + '/connections'),
 };
 
@@ -67,7 +87,7 @@ test('picking a square on the board says how that copy stands', async ({ page })
   const panel = page.locator('#panel');
   await expect(panel.getByText('This copy matches your latest saved version.')).toBeVisible();
   await row.getByRole('link', { name: 'Email: Not sent' }).click();
-  await expect(panel.getByRole('link', { name: 'Go to the post' })).toBeVisible();
+  await expect(panel.getByRole('link', { name: 'Prepare the email' })).toBeVisible();
   await noSidewaysScroll(page);
   expect(problems).toEqual([]);
 });

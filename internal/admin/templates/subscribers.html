@@ -1,10 +1,49 @@
-{{define "body"}}{{$p := .}}<div class="wrap page narrow">
+{{define "body"}}{{$p := .}}<div class="wrap page people">
 <h1 class="heading">Subscribers</h1>
-{{with .Subscribers}}
+{{with .Subscribers}}{{$s := .}}{{template "mailnav" $p}}
 <p class="lede">{{.Active}} confirmed. Only confirmed addresses get email.</p>
-{{if .Items}}<ul class="cards">{{range .Items}}<li class="subscriber">
-  <span>{{.Email}} <span class="state s-{{.Status}}">{{.Status}}</span> <span class="when">{{date .Created}}</span></span>
-  <form method="post" action="/subscribers/{{.ID}}/remove"><input type="hidden" name="csrf" value="{{$p.CSRF}}"><button class="pill danger">Delete</button></form>
-</li>{{end}}</ul>{{else}}<p class="empty">Nobody has signed up yet. The form is on your blog.</p>{{end}}
+{{if .Groups}}<p class="chips">Saved groups: {{range .Groups}}<a class="pill" href="{{.URL}}"{{if .Current}} aria-current="true"{{end}}>{{.Name}}</a> {{end}}</p>{{end}}
+<form class="sift" method="get" action="/subscribers">{{with .Filter}}{{$f := .}}
+  <label>Find <input type="search" name="q" value="{{.Q}}" maxlength="100"></label>
+  <label>Status <select name="status"><option value="">Any</option><option value="active"{{if eq .Status "active"}} selected{{end}}>Confirmed</option><option value="pending"{{if eq .Status "pending"}} selected{{end}}>Not confirmed</option><option value="unsubscribed"{{if eq .Status "unsubscribed"}} selected{{end}}>Unsubscribed</option></select></label>
+  {{if $s.Labels}}<label>With label <select name="label"><option value="">Any</option>{{range $s.Labels}}<option value="{{.ID}}"{{if eq .ID $f.Label}} selected{{end}}>{{.Name}}</option>{{end}}</select></label>
+  <label>Without label <select name="without"><option value="">None</option>{{range $s.Labels}}<option value="{{.ID}}"{{if eq .ID $f.Without}} selected{{end}}>{{.Name}}</option>{{end}}</select></label>{{end}}
+  {{if gt (len $s.Letters) 1}}<label>Newsletter <select name="newsletter"><option value="">Any</option>{{range $s.Letters}}<option value="{{.ID}}"{{if eq .ID $f.Newsletter}} selected{{end}}>{{.Name}}</option>{{end}}</select></label>{{end}}
+  <label>Came from <input name="source" value="{{.Source}}" maxlength="100" placeholder="google"></label>
+  <label>Signed up from <input type="date" name="from" value="{{.From}}"></label>
+  <label>to <input type="date" name="to" value="{{.To}}"></label>{{end}}
+  <p class="actions"><button class="pill hot">Show</button>{{if .Filtered}} <a href="/subscribers">Show everybody</a>{{end}}</p>
+</form>
+{{if .Items}}<p class="found">{{num .Found}} {{if .Filtered}}found{{else}}in all{{end}}. <a href="/subscribers.csv{{if .Query}}?{{.Query}}{{end}}">Download as CSV</a></p>
+<ul class="cards">{{range .Items}}<li class="subscriber">
+  <span><a href="/subscribers/{{.ID}}">{{.Email}}</a>{{with .Name}} {{.}}{{end}} <span class="state s-{{.Status}}">{{if eq .Status "active"}}confirmed{{else if eq .Status "pending"}}not confirmed{{else}}{{.Status}}{{end}}</span></span>
+  <span class="when">{{range .Labels}}<em>{{.}}</em> {{end}}{{if .Imported}}imported {{end}}{{date .Created}}</span>
+</li>{{end}}</ul>
+{{with .More}}<p><a class="pill" href="{{.}}">Older</a></p>{{end}}
+{{else if .Filtered}}<p class="empty">Nobody matches.</p>{{else}}<p class="empty">Nobody has signed up yet. The form is on your blog.</p>{{end}}
+
+{{if and .Items .Labels}}<details class="panel"><summary>Label {{if .Filtered}}these{{else}}all{{end}} {{num .Found}}</summary>
+<form method="post" action="/subscribers/mark">{{template "csrf" $p}}<input type="hidden" name="filter" value="{{.Query}}">
+  <label class="field">Label <select name="give">{{range .Labels}}<option value="{{.ID}}">{{.Name}}</option>{{end}}</select></label>
+  <p class="actions"><button class="pill" name="do" value="give">Give it</button> <button class="pill" name="do" value="take">Take it away</button></p></form></details>{{end}}
+{{if .Filtered}}<details class="panel"><summary>Save this as a group</summary>
+<p class="hint">You can send an email to a group. Who is in it is worked out each time.</p>
+<form method="post" action="/subscribers/groups">{{template "csrf" $p}}<input type="hidden" name="filter" value="{{.Query}}">
+  <label class="field">Name <input name="name" required maxlength="60"></label><p><button class="pill">Save the group</button></p></form>
+{{range .Groups}}{{if .Current}}<form method="post" action="/subscribers/groups">{{template "csrf" $p}}<input type="hidden" name="id" value="{{.ID}}"><button class="pill danger" name="do" value="delete">Delete the group “{{.Name}}”</button></form>{{end}}{{end}}</details>{{end}}
+<details class="panel"><summary>Labels</summary>
+<p class="hint">Only you see them. Use them to group people, or to start an automation.</p>
+{{range .Labels}}<form class="inline" method="post" action="/subscribers/labels">{{template "csrf" $p}}<input type="hidden" name="id" value="{{.ID}}">
+  <input name="name" value="{{.Name}}" aria-label="Name of the label {{.Name}}" required maxlength="60"> <label class="check"><input type="checkbox" name="by_form" value="1"{{if .ByForm}} checked{{end}}> A sign-up form may give it</label>
+  <span class="when">{{.Count}}</span> <button class="pill" name="do" value="save">Save</button> <button class="pill danger" name="do" value="delete">Delete</button></form>{{end}}
+<form class="inline" method="post" action="/subscribers/labels">{{template "csrf" $p}}<input name="name" aria-label="Name of a new label" placeholder="New label" required maxlength="60"> <label class="check"><input type="checkbox" name="by_form" value="1"> A sign-up form may give it</label> <button class="pill" name="do" value="save">Add</button></form></details>
+<details class="panel"><summary>Import from a file</summary>
+<p class="hint">A CSV file whose first row names the columns. One must be “email”; “name”, “status” and “labels” are read too. Exports from Ghost, Substack and Mailchimp work. Whoever unsubscribed here stays out.</p>
+<form method="post" action="/subscribers/import" enctype="multipart/form-data">{{template "csrf" $p}}
+  <label class="field">File, up to 2 MB <input type="file" name="file" accept=".csv,text/csv" required></label>
+  <label class="field">Where did they agree to get your emails? <input name="consent" required minlength="5" maxlength="300" placeholder="They signed up on my old blog"></label>
+  {{range .Labels}}<label class="check"><input type="checkbox" name="label" value="{{.ID}}"> Label them {{.Name}}</label>{{end}}
+  <label class="check"><input type="checkbox" name="agreed" value="1" required> Everybody in this file agreed to get emails from me</label>
+  <p><button class="pill">Import</button></p></form></details>
 {{else}}<p class="lede">Email sign-up is off. Set <code>HCI_SMTP_HOST</code> and <code>HCI_MAIL_FROM</code>, then restart. Readers can follow the feed meanwhile.</p>{{end}}
 </div>{{end}}

@@ -149,12 +149,12 @@ func (q Queries) Mailings(ctx context.Context, ws identity.ID, s Span, path stri
 	if path != "" && !one {
 		return nil, nil
 	}
-	rows, err := q.Pool.Query(ctx, `SELECT p.id, p.slug, p.title, i.created_at,
+	rows, err := q.Pool.Query(ctx, `SELECT i.post_id, COALESCE(p.slug,''), COALESCE(p.title, i.title, ''), i.created_at,
 			(SELECT count(*) FROM newsletter_deliveries d WHERE d.workspace_id=i.workspace_id AND d.post_id=i.post_id AND d.state='sent'),
 			(SELECT count(*) FROM newsletter_deliveries d WHERE d.workspace_id=i.workspace_id AND d.post_id=i.post_id AND d.state='failed'),
 			(SELECT count(DISTINCT (c.day, c.visitor)) FROM newsletter_links l JOIN newsletter_clicks c ON c.workspace_id=l.workspace_id AND c.code=l.code
 				WHERE l.workspace_id=i.workspace_id AND l.post_id=i.post_id)
-		FROM newsletter_issues i JOIN owned_blog_posts p ON p.workspace_id=i.workspace_id AND p.id=i.post_id
+		FROM newsletter_issues i LEFT JOIN owned_blog_posts p ON i.on_blog AND p.workspace_id=i.workspace_id AND p.id=i.post_id
 		WHERE i.workspace_id=$1 AND (p.slug=$4 OR $4='' AND (i.created_at AT TIME ZONE 'UTC')::date BETWEEN $2 AND $3)
 		ORDER BY i.created_at DESC LIMIT 20`, ws.String(), s.From, s.To, slug)
 	var ids []string

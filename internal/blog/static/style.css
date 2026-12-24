@@ -205,3 +205,12 @@ figure.cover img { display: block; width: 100%; max-height: 34rem; object-fit: c
 header.site .name img { display: block; max-width: 12rem; height: 2.25rem; object-fit: contain; object-position: left; }
 .share { margin-bottom: 1rem; }
 .topiccover img { display: block; width: 100%; max-height: 20rem; object-fit: cover; border-radius: 8px; }
+.prose form.signup { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0 0 1.5rem; padding: 1.25rem; border: 1px solid var(--line); border-radius: 8px; }
+.prose form.signup input[type=email] { flex: 1 1 14rem; min-width: 0; padding: .65rem 1rem; border: 1px solid var(--line); border-radius: 99px; background: var(--bg); color: var(--ink); font: 1rem var(--sans); }
+.choices { display: grid; gap: 1rem; max-width: 28rem; }
+.choices label:not(.choice) { color: var(--ink); font-weight: 600; }
+.choices input:not([type=checkbox], [type=hidden]) { display: block; width: 100%; margin-top: .3rem; padding: .65rem 1rem; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); font: 1rem var(--sans); }
+.choices .choice { display: flex; gap: .6rem; align-items: baseline; color: var(--ink); }
+.choices .choice small { display: block; color: var(--soft); }
+.choices .visually-hidden { position: absolute; }
+.choices button { justify-self: start; }

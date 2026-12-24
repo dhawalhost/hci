@@ -1,0 +1,24 @@
+{{define "body"}}{{$p := .}}<div class="wrap page narrow">
+<h1 class="heading">Newsletters</h1>{{template "mailnav" .}}
+{{with .Letters}}<p class="lede">Everybody who signs up gets the first one. Readers choose the others.</p>
+<ul class="log">{{range .Items}}<li><a class="title" href="/newsletters/{{.ID}}">{{.Name}}</a>
+  <p>{{.Members}} reader{{if ne .Members 1}}s{{end}}{{if not .Offered}}, not offered to new readers{{end}}{{with .About}}. {{.}}{{end}}</p>
+  <div class="actions"><a href="/newsletters/{{.ID}}">Edit</a></div></li>{{end}}</ul>
+<details class="panel"><summary>Add a newsletter</summary><form method="post" action="/newsletters">{{template "csrf" $p}}
+  <label class="field">Name <input name="name" required maxlength="80"></label>
+  <label class="field">What readers get, in one line <input name="about" maxlength="300"></label>
+  <label class="check"><input type="checkbox" name="everybody" value="1"> Start with everybody who gets the first one. They can leave it with one click</label>
+  <p><button class="pill">Add it</button></p></form></details>
+<details class="panel" open><summary>Sign-ups and alerts</summary><form method="post" action="/newsletters/settings">{{template "csrf" $p}}{{with .Settings}}
+  <label class="check"><input type="checkbox" name="ask_name" value="1"{{if .AskName}} checked{{end}}> Ask for a name on the subscribe page. Readers can leave it empty</label>
+  <label class="field">Refuse sign-ups from these domains, one a line <textarea name="blocked" rows="3" placeholder="example.com">{{.BlockedDomains}}</textarea></label>
+  <label class="field">Email me at <input type="email" name="alert_to" value="{{.AlertTo}}" maxlength="254"></label>
+  <label class="check"><input type="checkbox" name="comments" value="1"{{if .Comments}} checked{{end}}> when somebody comments</label>
+  <label class="check"><input type="checkbox" name="sign_ups" value="1"{{if .SignUps}} checked{{end}}> when somebody subscribes</label>
+  <p class="hint">At most one email every ten minutes, with everything new in it.</p>
+  <p><button class="pill">Save</button></p>{{end}}</form></details>
+<details class="panel"><summary>A form for another site</summary>
+  <p class="hint">Paste this into any page. To label who signs up there, allow the label under People, Labels, and add <code>&lt;input type="hidden" name="label" value="your label"&gt;</code> inside the form.</p>
+  <pre class="secret">{{.Embed}}</pre>
+  <p class="hint">In a post, type / and choose “Sign-up form”.</p></details>
+{{end}}</div>{{end}}

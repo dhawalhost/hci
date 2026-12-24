@@ -159,6 +159,9 @@ func (s *server) setTime(w http.ResponseWriter, r *http.Request, sess session) {
 		refuse("Choose where to publish.")
 		return
 	}
+	if item.Email {
+		item.Mail = planOf(r.PostForm)
+	}
 	if item.Email && !onBlog {
 		refuse("An email links to the post on your blog, so tick the blog too.")
 		return

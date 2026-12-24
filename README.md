@@ -160,8 +160,8 @@ Browser tests of the blog and editor, including screenshots: see [e2e/README.md]
 
 Set `HCI_SMTP_HOST`, `HCI_SMTP_PORT` (587, or 465), `HCI_SMTP_USERNAME`, `HCI_SMTP_PASSWORD` and `HCI_MAIL_FROM` for the
 worker (in Compose: `deploy/compose/.env`; in Helm: `mail.enabled` and a secret), then restart. The blog then offers
-sign-up, the editor lists subscribers, and a published post has an "Email subscribers" button. Your provider will ask you
-to verify the sending domain (SPF and DKIM records); without that, mail lands in spam.
+sign-up, the editor lists subscribers, and each post has a page to preview, test and send it by email. Your provider will
+ask you to verify the sending domain (SPF and DKIM records); without that, mail lands in spam.
 
 ## Migrations
 

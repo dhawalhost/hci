@@ -39,6 +39,21 @@ func Render(doc content.CanonicalDocument) string {
 	return out.String()
 }
 
+// RenderMail is Render for an email: it has the parts meant only for that, each
+// between MailStart and MailEnd.
+func RenderMail(doc content.CanonicalDocument) string { return renderMail(toMarkdown(doc)) }
+
+// RenderMailMarkdown is RenderMail for standalone Markdown.
+func RenderMailMarkdown(src string) string { return renderMail(src) }
+
+func renderMail(src string) string {
+	var out bytes.Buffer
+	if err := mailMarkdown.Convert([]byte(src), &out); err != nil {
+		return "<pre>" + html.EscapeString(src) + "</pre>\n"
+	}
+	return Portable(out.String())
+}
+
 // RenderMarkdown applies the same safety rules to standalone Markdown.
 func RenderMarkdown(src string) string {
 	var out bytes.Buffer
@@ -48,36 +63,40 @@ func RenderMarkdown(src string) string {
 	return out.String()
 }
 
-var markdown = goldmark.New(
-	// The default parsers minus HTML blocks and inline raw HTML.
-	goldmark.WithParser(parser.NewParser(
-		parser.WithBlockParsers(
-			util.Prioritized(parser.NewSetextHeadingParser(), 100),
-			util.Prioritized(parser.NewThematicBreakParser(), 200),
-			util.Prioritized(parser.NewListParser(), 300),
-			util.Prioritized(parser.NewListItemParser(), 400),
-			util.Prioritized(parser.NewCodeBlockParser(), 500),
-			util.Prioritized(parser.NewATXHeadingParser(), 600),
-			util.Prioritized(parser.NewFencedCodeBlockParser(), 700),
-			util.Prioritized(parser.NewBlockquoteParser(), 800),
-			util.Prioritized(parser.NewParagraphParser(), 1000),
+var markdown, mailMarkdown = newMarkdown(false), newMarkdown(true)
+
+func newMarkdown(mail bool) goldmark.Markdown {
+	return goldmark.New(
+		// The default parsers minus HTML blocks and inline raw HTML.
+		goldmark.WithParser(parser.NewParser(
+			parser.WithBlockParsers(
+				util.Prioritized(parser.NewSetextHeadingParser(), 100),
+				util.Prioritized(parser.NewThematicBreakParser(), 200),
+				util.Prioritized(parser.NewListParser(), 300),
+				util.Prioritized(parser.NewListItemParser(), 400),
+				util.Prioritized(parser.NewCodeBlockParser(), 500),
+				util.Prioritized(parser.NewATXHeadingParser(), 600),
+				util.Prioritized(parser.NewFencedCodeBlockParser(), 700),
+				util.Prioritized(parser.NewBlockquoteParser(), 800),
+				util.Prioritized(parser.NewParagraphParser(), 1000),
+			),
+			parser.WithInlineParsers(
+				util.Prioritized(parser.NewCodeSpanParser(), 100),
+				util.Prioritized(parser.NewLinkParser(), 200),
+				util.Prioritized(parser.NewAutoLinkParser(), 300),
+				util.Prioritized(parser.NewEmphasisParser(), 500),
+			),
+			parser.WithParagraphTransformers(parser.DefaultParagraphTransformers()...),
+			parser.WithASTTransformers(util.Prioritized(safeURLs{}, 1000), util.Prioritized(blocks{}, 1100)),
+			parser.WithAutoHeadingID(),
+		)),
+		goldmark.WithExtensions(
+			extension.NewTable(extension.WithTableCellAlignMethod(extension.TableCellAlignAttribute)),
+			extension.Strikethrough, extension.TaskList, extension.Linkify, extension.Footnote,
 		),
-		parser.WithInlineParsers(
-			util.Prioritized(parser.NewCodeSpanParser(), 100),
-			util.Prioritized(parser.NewLinkParser(), 200),
-			util.Prioritized(parser.NewAutoLinkParser(), 300),
-			util.Prioritized(parser.NewEmphasisParser(), 500),
-		),
-		parser.WithParagraphTransformers(parser.DefaultParagraphTransformers()...),
-		parser.WithASTTransformers(util.Prioritized(safeURLs{}, 1000), util.Prioritized(blocks{}, 1100)),
-		parser.WithAutoHeadingID(),
-	)),
-	goldmark.WithExtensions(
-		extension.NewTable(extension.WithTableCellAlignMethod(extension.TableCellAlignAttribute)),
-		extension.Strikethrough, extension.TaskList, extension.Linkify, extension.Footnote,
-	),
-	goldmark.WithRendererOptions(renderer.WithNodeRenderers(util.Prioritized(codeRenderer{}, 100), util.Prioritized(blockRenderer{}, 100))),
-)
+		goldmark.WithRendererOptions(renderer.WithNodeRenderers(util.Prioritized(codeRenderer{}, 100), util.Prioritized(blockRenderer{mail}, 100))),
+	)
+}
 
 // toMarkdown rebuilds Markdown from the blocks, so that constructs spanning
 // blocks (reference links, footnotes) resolve.

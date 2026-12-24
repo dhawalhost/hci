@@ -14,6 +14,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -164,6 +165,7 @@ func NewHandler(ctx context.Context, c Config, svc Services, log *slog.Logger, c
 			}
 			return kind
 		},
+		"has":   func(ids []int64, id int64) bool { return slices.Contains(ids, id) },
 		"local": func(t time.Time) string { return t.UTC().Format(time.RFC3339) },
 		"words": func(v any) string { return strings.ReplaceAll(fmt.Sprint(v), "_", " ") }, "label": func(st publishing.PublicationStatus) string {
 			if l := labels[st]; l != "" {
@@ -171,7 +173,7 @@ func NewHandler(ctx context.Context, c Config, svc Services, log *slog.Logger, c
 			}
 			return string(st)
 		}, "date": func(t time.Time) string { return t.UTC().Format("2 Jan 2006 15:04") + " UTC" }}
-	for _, name := range []string{"signin", "home", "editor", "message", "connections", "activity", "conflicts", "conflict", "sources", "source", "approvals", "approval", "subscribers", "plugins", "plugin", "appearance", "comments", "snippets", "transfer", "readers"} {
+	for _, name := range []string{"signin", "home", "editor", "message", "connections", "activity", "conflicts", "conflict", "sources", "source", "approvals", "approval", "subscribers", "plugins", "plugin", "appearance", "comments", "snippets", "transfer", "readers", "person", "newsletters", "newsletter", "automations", "automation", "email"} {
 		t, err := template.New("layout.html").Funcs(funcs).ParseFS(files, "templates/layout.html", "templates/"+name+".html")
 		if err != nil {
 			return nil, err
@@ -228,7 +230,6 @@ func NewHandler(ctx context.Context, c Config, svc Services, log *slog.Logger, c
 	mux.HandleFunc("POST /posts/{id}", s.signedIn(s.savePost))
 	mux.HandleFunc("POST /posts/{id}/publish", s.signedIn(s.publish))
 	mux.HandleFunc("POST /posts/{id}/takedown", s.signedIn(s.takedown))
-	mux.HandleFunc("POST /posts/{id}/email", s.signedIn(s.emailPost))
 	mux.HandleFunc("GET /subscribers", s.signedIn(s.subscribers))
 	mux.HandleFunc("POST /subscribers/{id}/remove", s.signedIn(s.removeSubscriber))
 	mux.HandleFunc("GET /approvals", s.signedIn(s.approvals))
@@ -240,6 +241,9 @@ func NewHandler(ctx context.Context, c Config, svc Services, log *slog.Logger, c
 	mux.HandleFunc("POST /connections/{id}/forget", s.signedIn(s.forgetKey))
 	if svc.Plugins != nil {
 		s.pluginRoutes(mux)
+	}
+	if svc.Data.Pool != nil && svc.Newsletter != nil {
+		s.mailRoutes(mux)
 	}
 	if svc.Data.Pool != nil {
 		mux.HandleFunc("GET /comments", s.signedIn(s.comments))
@@ -283,7 +287,7 @@ func (s *server) secure(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
 		h.Set("Content-Security-Policy",
-			"default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' https:; frame-src "+ownedblog.FrameSources+"; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
+			"default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' https:; frame-src 'self' "+ownedblog.FrameSources+"; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("Referrer-Policy", "same-origin")
 		h.Set("Cache-Control", "no-store")
@@ -408,6 +412,9 @@ type page struct {
 	Approvals   []approvalRow
 	Approval    *approvalPage
 	Subscribers *subscribersPage
+	Letters     *newslettersPage
+	PostMail    *postMail
+	Part        string // which page of the section
 	Home        *homePage
 	Appearance  *appearancePage
 	Comments    *commentsPage

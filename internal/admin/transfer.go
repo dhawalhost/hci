@@ -277,8 +277,8 @@ func (s *server) writeExport(ctx context.Context, z *zip.Writer, posts []exporte
 			return err
 		}
 	}
-	if err := s.table(ctx, z, "subscribers.csv", []string{"email", "status", "signed_up", "confirmed"},
-		`SELECT email, status, created_at::text, COALESCE(confirmed_at::text,'') FROM newsletter_subscribers WHERE workspace_id=$1 ORDER BY id`); err != nil {
+	if err := s.table(ctx, z, "subscribers.csv", []string{"email", "name", "status", "labels", "signed_up", "confirmed", "consent"},
+		`SELECT s.email, s.name, s.status, COALESCE((SELECT string_agg(b.name, ', ' ORDER BY lower(b.name)) FROM newsletter_labelled x JOIN newsletter_labels b ON b.id=x.label_id WHERE x.subscriber_id=s.id),''), s.created_at::text, COALESCE(s.confirmed_at::text,''), s.consent FROM newsletter_subscribers s WHERE s.workspace_id=$1 ORDER BY s.id`); err != nil {
 		return err
 	}
 	if err := s.table(ctx, z, "comments.csv", []string{"post", "name", "comment", "reply", "approved", "written"},

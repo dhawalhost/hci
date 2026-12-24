@@ -1,0 +1,13 @@
+{{define "body"}}{{$p := .}}<div class="wrap page narrow">
+<h1 class="heading">Automations</h1>{{template "mailnav" .}}
+{{with .Letters}}<p class="lede">Emails that go out by themselves after somebody signs up or gets a label.</p>
+{{if .Automations}}{{$l := .}}<ul class="log">{{range .Automations}}<li><a class="title" href="/automations/{{.ID}}">{{.Name}}</a>
+  <p>{{if .Since}}On{{else}}Off{{end}}. {{len .Steps}} step{{if ne (len .Steps) 1}}s{{end}}. {{if eq .Starts "label"}}Starts with the label {{$l.LabelName .Label}}{{else}}Starts when somebody subscribes{{with $l.LetterName .Newsletter}} to {{.}}{{end}}{{end}}. {{.Started}} started.</p>
+  <div class="actions"><a href="/automations/{{.ID}}">Edit</a></div></li>{{end}}</ul>
+{{else}}<p class="empty">None yet. A welcome email is a good first one.</p>{{end}}
+<form method="post" action="/automations">{{template "csrf" $p}}<p><button class="pill hot" name="do" value="welcome">Add a welcome email</button></p></form>
+<details class="panel"><summary>Start from nothing</summary><form method="post" action="/automations">{{template "csrf" $p}}
+  <label class="field">Name, only for you <input name="name" required maxlength="80"></label>
+  {{template "starts" (dict "One" .Blank "All" .)}}
+  <p><button class="pill">Add it</button></p></form></details>
+{{end}}</div>{{end}}

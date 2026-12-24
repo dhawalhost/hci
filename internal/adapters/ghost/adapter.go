@@ -102,7 +102,7 @@ func build(req publishing.PublishRequest) (payload, error) {
 	if title == "" {
 		return payload{}, cms.Terminal("invalid_title", "Ghost needs a title")
 	}
-	h := ownedblog.Render(req.Document)
+	h := ownedblog.Render(ownedblog.Elsewhere(req.Document))
 	if cms.Text(h) == "" {
 		return payload{}, cms.Terminal("empty_body", "nothing to publish")
 	}

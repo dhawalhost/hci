@@ -216,9 +216,19 @@ func TestE2EServer(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, err := db.Owner.Exec(ctx, `INSERT INTO newsletter_subscribers (workspace_id, email, status, token, confirm_due, confirmed_at)
-		VALUES ($1,'first.reader@example.com','active','seeded',false,now())`, ws); err != nil {
-		t.Fatal(err)
+	for _, sql := range []string{
+		`INSERT INTO newsletter_subscribers (workspace_id, email, name, status, token, confirm_due, confirmed_at)
+			VALUES ($1,'first.reader@example.com','Asha','active','seeded',false,now())`,
+		`INSERT INTO newsletters (workspace_id, name, about, design) VALUES ($1,'Short links','Five things worth reading, on Fridays','{"font":"sans","accent":"#1d5c43"}')`,
+		`INSERT INTO newsletter_labels (workspace_id, name, by_form) VALUES ($1,'Came to the talk',true)`,
+		`INSERT INTO newsletter_labelled (label_id, subscriber_id) SELECT b.id, s.id FROM newsletter_labels b, newsletter_subscribers s WHERE b.workspace_id=$1`,
+		`INSERT INTO newsletter_automations (workspace_id, name, starts, label_id) SELECT $1, 'After the talk', 'label', id FROM newsletter_labels`,
+		`INSERT INTO newsletter_steps (id, automation_id, position, wait_hours, does, subject, body)
+			SELECT '01J0000000000000000000ST01', id, 1, 0, 'email', 'The slides from the talk', 'Hi {name, "there"},' || chr(10) || chr(10) || 'Here are [the slides](https://example.com/slides.pdf).' FROM newsletter_automations WHERE workspace_id=$1`,
+	} {
+		if _, err := db.Owner.Exec(ctx, sql, ws); err != nil {
+			t.Fatal(err)
+		}
 	}
 	// The public blog runs as its own database role, as in production.
 	cfg, err := pgxpool.ParseConfig(db.URL)

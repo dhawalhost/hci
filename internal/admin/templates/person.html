@@ -1,0 +1,23 @@
+{{define "body"}}{{$p := .}}<div class="wrap page narrow">{{with .Subscribers}}{{$s := .}}{{with .Person}}{{$who := .}}
+<p class="up"><a href="/subscribers">Subscribers</a></p>
+<h1 class="heading long">{{.Email}}</h1>
+<p><span class="state s-{{.Status}}">{{if eq .Status "active"}}confirmed{{else if eq .Status "pending"}}has not confirmed{{else}}{{.Status}}{{end}}</span></p>
+<dl>
+  <dt>{{if .Imported}}Imported{{else}}Signed up{{end}}</dt><dd>{{date .Created}}</dd>
+  {{if not .Imported}}{{with .Confirmed}}<dt>Confirmed</dt><dd>{{date .}}</dd>{{end}}{{end}}
+  {{with .Left}}<dt>Left</dt><dd>{{date .}}</dd>{{end}}
+  {{with .Consent}}<dt>Agreed</dt><dd>{{.}}</dd>{{end}}
+  {{with .Path}}<dt>Signed up on</dt><dd>{{.}}</dd>{{end}}
+  {{with .Source}}<dt>Came from</dt><dd>{{.}}</dd>{{end}}
+  <dt>Emails</dt><dd>{{.Emails}} posts{{if .Automations}}, {{.Automations}} from automations{{end}}</dd>
+  {{if or .More .Less}}<dt>Feedback</dt><dd>{{.More}} more like this, {{.Less}} less like this</dd>{{end}}
+</dl>
+<form class="panel" method="post" action="/subscribers/{{.ID}}">{{template "csrf" $p}}
+  <label class="field">Name <input name="name" value="{{.Name}}" maxlength="80" autocomplete="off"></label>
+  {{if $s.Labels}}<fieldset><legend>Labels</legend>{{range $s.Labels}}<label class="check"><input type="checkbox" name="label" value="{{.ID}}"{{if has $who.LabelIDs .ID}} checked{{end}}> {{.Name}}</label>{{end}}</fieldset>{{end}}
+  {{if $s.Letters}}<fieldset><legend>Gets</legend>{{range $s.Letters}}<label class="check"><input type="checkbox" name="letter" value="{{.ID}}" checked> {{.Name}}</label>{{end}}
+  <p class="hint">You can take somebody out of a newsletter. Only they can sign up for one.</p></fieldset>{{end}}
+  <p><button class="pill hot">Save</button></p>
+</form>
+<form class="panel" method="post" action="/subscribers/{{.ID}}/remove">{{template "csrf" $p}}<p class="hint">Deletes the address and everything known about it. If they unsubscribed, that is forgotten too.</p><button class="pill danger">Delete this subscriber</button></form>
+{{end}}{{end}}</div>{{end}}

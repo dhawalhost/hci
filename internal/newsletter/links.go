@@ -12,7 +12,7 @@ import (
 
 var anchor = regexp.MustCompile(`(<a [^>]*?href=")([^"]*)(")`)
 
-// counted sends the links in a post's email through the blog, which counts how
+// counted sends the links in an email (issue: a post's or an automation step's id) through the blog, which counts how
 // many people followed each. A link is the same for every subscriber, so it does
 // not say who clicked. When the owner has turned counting off, links go straight
 // to where they lead.

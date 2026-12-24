@@ -342,3 +342,47 @@ a.cell.picked { border: 2px solid var(--ink); }
 .readers .hint { max-width: 42rem; margin: 1rem 0; color: var(--soft); font-size: .925rem; }
 .mails ul { margin: .5rem 0; padding: 0; list-style: none; color: var(--soft); font-size: .85rem; }
 .mails summary { cursor: pointer; color: var(--soft); font-size: .85rem; }
+
+/* Subscribers, newsletters and automations. */
+.parts { display: flex; flex-wrap: wrap; gap: 1.25rem; margin: 0 0 1.25rem; font-size: .95rem; }
+.parts a { color: var(--soft); text-decoration: none; }
+.parts a:hover, .parts a[aria-current] { color: var(--ink); }
+.parts a[aria-current] { font-weight: 600; }
+.sift { display: flex; flex-wrap: wrap; gap: .75rem 1rem; align-items: end; margin: 0 0 1.5rem; font-size: .85rem; }
+.sift label { flex: 1 1 9rem; color: var(--soft); }
+.sift .actions { flex-basis: 100%; margin: 0; }
+.sift :is(input, select), .inline > input:not([type=hidden]), .check select, .wait input { padding: .45rem .6rem; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--ink); font: 400 .925rem/1.4 var(--sans); }
+.sift :is(input, select) { display: block; width: 100%; margin-top: .25rem; }
+.chips .pill[aria-current] { border-color: var(--ink); }
+.found { margin: 0; color: var(--soft); font-size: .9rem; }
+.subscriber em { padding: .1rem .45rem; border-radius: 4px; background: var(--panel); font-style: normal; }
+.admin .people details.panel, .admin .page > details.panel { margin-top: 0; padding: .9rem 0; border-top: 1px solid var(--line); }
+.admin .page > ul + details.panel, .admin .page > p + details.panel, .admin .page > form + details.panel { margin-top: 2rem; }
+.panel > summary { font-weight: 600; }
+.panel[open] > summary { margin-bottom: .75rem; }
+:where(.panel, .page) .hint { color: var(--soft); font-size: .9rem; }
+.panel legend, .page legend { padding: 0; margin-bottom: .4rem; font-weight: 600; font-size: .9rem; }
+.page fieldset { margin: 0 0 1rem; padding: 0; border: 0; }
+.page form > .check, .page fieldset .check { display: block; margin-bottom: .6rem; }
+.inline { display: flex; flex-wrap: wrap; gap: .5rem .75rem; align-items: center; margin-bottom: .6rem; }
+.inline > input:not([type=hidden]) { flex: 1 1 12rem; min-width: 0; }
+.admin .page .inline .check { margin: 0; font-size: .9rem; }
+.up { margin: 2rem 0 0; font-size: .9rem; }
+.admin .page .up + .heading { margin-top: .5rem; }
+.heading.long { overflow-wrap: anywhere; }
+.page pre.secret { overflow: auto; white-space: pre-wrap; font: .875rem/1.6 var(--mono); }
+.step { padding: .9rem 0; border-top: 1px solid var(--line); }
+.step > summary { cursor: pointer; font: 600 1.05rem/1.4 var(--serif); }
+.step > summary .when { display: block; font-family: var(--sans); }
+.step[open] > summary { margin-bottom: 1rem; }
+.wait input { width: 4.5rem; }
+.admin .page .field textarea { padding: .6rem .75rem; font: 400 .95rem/1.6 var(--sans); }
+.big { margin: 2rem 0 .5rem; font-size: 1.35rem; }
+.look h2 { margin: 0 0 .5rem; font-size: 1rem; }
+.look iframe, .mailview { display: block; width: 100%; height: 38rem; margin: 0 0 1.5rem; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+.mailview { height: 26rem; margin-top: 1rem; }
+.look iframe.phone { width: min(100%, 23.5rem); }
+@media (min-width: 62rem) {
+  .admin .wrap.page.sidebyside { display: grid; grid-template-columns: minmax(0, 24rem) minmax(0, 1fr); gap: 3rem; max-width: 76rem; }
+  .sidebyside .look { padding-top: 3.25rem; }
+}

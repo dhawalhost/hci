@@ -312,7 +312,7 @@ func TestPublishLater(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, page, _ = d.me.do("GET", at, nil, "")
-	has(t, "problem", page, "It did not go out.", "no longer connected")
+	has(t, "problem", page, "This did not go as planned.", "no longer connected")
 	_, home, _ = d.me.do("GET", "/", nil, "")
 	has(t, "todo", home, "did not go out at its time")
 
@@ -499,7 +499,7 @@ func TestImportAndExport(t *testing.T) {
 	}
 	has(t, "own post", files["posts/hello.md"], "title: Mine", "slug: hello", "Here first.")
 	has(t, "page", files["posts/me.md"], "type: page", "2021-05-06T07:08:09Z")
-	has(t, "subscribers", files["subscribers.csv"], "email,status", "'=cmd@example.com")
+	has(t, "subscribers", files["subscribers.csv"], "email,name,status", "'=cmd@example.com")
 	has(t, "redirects", files["redirects.txt"], "/hello /posts/hello-2")
 	if files["site.json"] == "" || files["comments.csv"] == "" {
 		t.Errorf("missing files: %d", len(files))

@@ -71,7 +71,7 @@ func build(req publishing.PublishRequest) (payload, error) {
 	if len([]rune(title)) > 250 {
 		return payload{}, cms.Terminal("invalid_title", "Hashnode titles are limited to 250 characters")
 	}
-	md := strings.TrimSpace(ownedblog.Markdown(req.Document))
+	md := strings.TrimSpace(ownedblog.Markdown(ownedblog.Elsewhere(req.Document)))
 	if cms.Text(md) == "" {
 		return payload{}, cms.Terminal("empty_body", "nothing to publish")
 	}

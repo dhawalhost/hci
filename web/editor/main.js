@@ -115,8 +115,8 @@ const FlatLists = Extension.create({
 // "> [!TIP] Title" is a callout, [Go](address "button") a button. This draws them
 // as blocks while they are written.
 const markerText = /^\[!([A-Za-z]+)\]/;
-const callouts = ["note", "tip", "important", "warning", "caution", "toggle"];
-const cards = { button: "Button", bookmark: "Link preview", embed: "Player" };
+const callouts = ["note", "tip", "important", "warning", "caution", "toggle", "email"];
+const cards = { button: "Button", bookmark: "Link preview", embed: "Player", signup: "Sign-up form" };
 
 const Blocks = Extension.create({
   name: "blocks",
@@ -323,6 +323,8 @@ function slashMenu(editor, mount, insertPictures) {
     ["Tip", "A callout for good advice", aside("TIP", "What helps.")],
     ["Warning", "A callout for a risk", aside("WARNING", "What can go wrong.")],
     ["Toggle", "Opens and closes", aside("TOGGLE", "Hidden until it is opened.")],
+    ["Only in emails", "The blog leaves it out; {name} is the reader's name", () => put('> [!EMAIL]\n>\n> Hi {name, "there"},')],
+    ["Sign-up form", "Readers leave their email address", () => put('[Subscribe](/subscribe "signup")')],
     ["Button", "A link that stands out", () => {
       const url = askAddress("Where does the button go?");
       const text = url && window.prompt("Words on the button");

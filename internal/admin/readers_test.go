@@ -110,7 +110,7 @@ func TestReaders(t *testing.T) {
 	}
 
 	// The email's links lead through the blog, and only to where the post says.
-	if code, page, _ := d.post(at+"/email", "sure", "1"); code != 200 {
+	if code, page, _ := d.post(at+"/email", "do", "send", "sure", "1", "base", base); code != 200 {
 		t.Fatalf("email: %d %s", code, page)
 	}
 	box := &outbox{}
@@ -123,7 +123,7 @@ func TestReaders(t *testing.T) {
 	}
 	mail := box.sent[0]
 	links := regexp.MustCompile(regexp.QuoteMeta(d.site)+`(/l/[a-z2-7]{16})"`).FindAllStringSubmatch(mail.HTML, -1)
-	if len(links) != 2 || !strings.Contains(mail.HTML, `href="mailto:x@example.com"`) || strings.Contains(mail.Unsubscribe, "/l/") || !strings.Contains(mail.HTML, "/unsubscribe?token=") {
+	if len(links) != 2 || !strings.Contains(mail.HTML, `href="mailto:x@example.com"`) || strings.Contains(mail.Unsubscribe, "/l/") || !strings.Contains(mail.HTML, "/unsubscribe?letter=") {
 		t.Fatalf("links: %v in %s", links, mail.HTML)
 	}
 	for i, want := range []string{"https://example.com/a?b=1&c=2", d.site + "/archive?ref=newsletter"} {
@@ -207,7 +207,8 @@ func TestReaders(t *testing.T) {
 	if _, err := tx.Exec(ctx, `SET LOCAL ROLE hci_blog`); err != nil {
 		t.Fatal(err)
 	}
-	for _, table := range []string{"visits", "visit_days", "newsletter_links", "newsletter_clicks"} {
+	for _, table := range []string{"visits", "visit_days", "newsletter_links", "newsletter_clicks", "newsletter_subscribers", "newsletter_members",
+		"newsletter_labelled", "newsletter_issues", "newsletter_settings", "newsletter_tests", "newsletter_steps", "newsletter_feedback"} {
 		if _, err := tx.Exec(ctx, `SAVEPOINT s`); err != nil {
 			t.Fatal(err)
 		}

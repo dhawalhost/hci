@@ -11,6 +11,8 @@ import (
 	"github.com/yuin/goldmark/renderer"
 	"github.com/yuin/goldmark/text"
 	"github.com/yuin/goldmark/util"
+
+	"github.com/dhawalhost/hci/internal/content"
 )
 
 // The blocks a writer can add beyond plain Markdown. Each is written so that a
@@ -18,7 +20,9 @@ import (
 //
 //	> [!NOTE] Title            a quote            callout (note, tip, important, warning, caution)
 //	> [!TOGGLE] Question       a quote            opens and closes
+//	> [!EMAIL]                 nothing            only in the emailed copy; {name} is the reader's
 //	[Text](url "button")       a link             button
+//	[Text](/subscribe "signup") nothing           sign-up form; ?label=x gives that label
 //	[Title](url "bookmark: …") a link             link preview
 //	[Title](url "embed")       a link             player from a known site
 //	![alt](src "caption")      a picture          picture with a caption
@@ -113,7 +117,7 @@ func asideOf(q *ast.Blockquote, src []byte) *aside {
 		return nil
 	}
 	a := &aside{kind: strings.ToLower(m[1]), title: m[2]}
-	if a.kind != "toggle" && calloutNames[a.kind] == "" {
+	if a.kind != "toggle" && a.kind != "email" && calloutNames[a.kind] == "" {
 		return nil
 	}
 	// The marker's line is the title: drop it from the text.
@@ -139,7 +143,7 @@ func cardOf(p *ast.Paragraph, src []byte) *linkCard {
 	}
 	kind, about, _ := strings.Cut(string(l.Title), ":")
 	switch kind {
-	case "button", "embed":
+	case "button", "embed", "signup":
 		if about != "" {
 			return nil
 		}
@@ -245,10 +249,24 @@ func Player(address string) (src, shape string, ok bool) {
 	return "", "", false
 }
 
-type blockRenderer struct{}
+// blockRenderer writes the blocks for the blog, or for an email.
+type blockRenderer struct{ mail bool }
 
-func (blockRenderer) RegisterFuncs(reg renderer.NodeRendererFuncRegisterer) {
-	reg.Register(kindAside, renderAside)
+func (b blockRenderer) RegisterFuncs(reg renderer.NodeRendererFuncRegisterer) {
+	reg.Register(kindAside, func(w util.BufWriter, src []byte, n ast.Node, entering bool) (ast.WalkStatus, error) {
+		if n.(*aside).kind != "email" {
+			return renderAside(w, src, n, entering)
+		}
+		switch {
+		case !b.mail:
+			return ast.WalkSkipChildren, nil
+		case entering:
+			put(w, MailStart+"\n")
+		default:
+			put(w, MailEnd+"\n")
+		}
+		return ast.WalkContinue, nil
+	})
 	reg.Register(kindCard, renderCard)
 	reg.Register(kindFigure, renderFigure)
 }
@@ -300,6 +318,13 @@ func renderCard(w util.BufWriter, _ []byte, n ast.Node, entering bool) (ast.Walk
 	switch c.kind {
 	case "button":
 		put(w, "<p class=\"action\"><a class=\"button\" href=\"§\">§</a></p>\n", href, c.label)
+	case "signup":
+		put(w, "<form class=\"signup\" method=\"post\" action=\"/subscribe\"><input type=\"email\" name=\"email\" placeholder=\"Your email\" aria-label=\"Your email\" required maxlength=\"254\" autocomplete=\"email\">")
+		put(w, "<p class=\"visually-hidden\" aria-hidden=\"true\"><label>Leave this empty <input name=\"website\" tabindex=\"-1\" autocomplete=\"off\"></label></p>")
+		if u, err := url.Parse(c.href); err == nil && u.Query().Get("label") != "" {
+			put(w, "<input type=\"hidden\" name=\"label\" value=\"§\">", u.Query().Get("label"))
+		}
+		put(w, "<button>§</button></form>\n", c.label)
 	case "bookmark":
 		put(w, "<a class=\"bookmark\" href=\"§\"><strong>§</strong>", href, c.label)
 		if c.about != "" {
@@ -345,8 +370,32 @@ func renderFigure(w util.BufWriter, _ []byte, n ast.Node, entering bool) (ast.Wa
 	return ast.WalkSkipChildren, nil
 }
 
-var iframeRe = regexp.MustCompile(`<iframe [^>]*></iframe>`)
+// MailStart and MailEnd surround text that only the emailed copy has. Writers
+// cannot type them: raw HTML is always escaped.
+const (
+	MailStart = "<!--mail-->"
+	MailEnd   = "<!--/mail-->"
+)
 
-// Portable is a post's HTML for places that show no players, such as email and
-// feed readers. The link beneath each player stays.
-func Portable(post string) string { return iframeRe.ReplaceAllString(post, "") }
+var blogOnlyRe = regexp.MustCompile(`(?s)<iframe [^>]*></iframe>|<form class="signup".*?</form>\n?`)
+
+// Portable is a post's HTML for places that show no players and no forms, such
+// as email and feed readers. The link beneath each player stays.
+func Portable(post string) string { return blogOnlyRe.ReplaceAllString(post, "") }
+
+var signupRe = regexp.MustCompile(`^\[[^\]]*\]\([^)]*"signup"\)$`)
+
+// Elsewhere is a document without what only the blog or its emails can use. It
+// is what copies on other sites, and readers of the plain Markdown, get.
+func Elsewhere(doc content.CanonicalDocument) content.CanonicalDocument {
+	kept := make([]content.Block, 0, len(doc.Blocks))
+	for _, b := range doc.Blocks {
+		text := strings.TrimSpace(b.Text)
+		if b.Type == "blockquote" && strings.HasPrefix(strings.ToUpper(text), "[!EMAIL]") || b.Type == "paragraph" && signupRe.MatchString(text) {
+			continue
+		}
+		kept = append(kept, b)
+	}
+	doc.Blocks = kept
+	return doc
+}
