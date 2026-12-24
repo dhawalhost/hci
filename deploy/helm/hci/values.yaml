@@ -58,9 +58,17 @@ blog:
   destinationId: "01MA2G8A05Z4P4MN63AV9NYBTN"
   host: blog.dhawalhost.com
   title: "Dhawal Host"
-  tagline: ""
-  author: ""
-  about: ""
+  tagline: "Notes from the part you don't see"
+  author: "Dhawal Dyavanpalli"
+  # Markdown. A page named "about" published from the editor replaces it.
+  about: |-
+    I'm Dhawal, a senior backend engineer in Pune, India. I've worked in Go since 2019, on classrooms that keep teaching when the internet drops, sign-in for millions of people, and services for AI models.
+
+    This is where I write down what I learn. Expect posts about Go, PostgreSQL, keeping systems reliable, and using AI in real software.
+
+    I also make [nqjson](https://nqjson.dhawalhost.com), an open source JSON library for Go.
+
+    You can see my work at [dhawalhost.com](https://dhawalhost.com).
   replicas: 2
 
 # The worker looks for due work on a timer. A long timer lets a database that
