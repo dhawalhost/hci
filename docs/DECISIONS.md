@@ -501,3 +501,6 @@ Items marked **[review]** need an owner ruling; they are not blocking.
 157. **Motion is CSS only**, so the blog still sends no scripts. The line draws as the reader scrolls, and a title carries
      over from the list to the post, in browsers that can; elsewhere, and for readers who ask for less motion, the
      drawing is simply there.
+158. **The editor wears the Line look whatever theme the blog uses.** Its colours are set once on `.admin`, so every
+     page follows them. On the board each post is a line with a stop for each place, orange where it is live; shapes
+     still say the same thing without colour. The editor's `font-src` allows `cdn.fontshare.com` too, as in 156.

@@ -36,7 +36,7 @@
     {{if .Link}}<a class="pill" href="{{.Link}}">{{.LinkText}}</a>{{end}}
   </div>
 {{else}}
-  <p>Pick a square to see that copy.</p>
+  <p>Pick a circle to see that copy.</p>
 {{end}}
 </aside>
 </div>{{else}}<p class="empty">{{if $.Query}}Nothing matches that search.{{else if eq $.Show "needs"}}Nothing needs you.{{else}}No posts here yet. Start with Write.{{end}}</p>{{end}}{{end}}
