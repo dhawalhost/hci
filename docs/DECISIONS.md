@@ -440,3 +440,15 @@ Items marked **[review]** need an owner ruling; they are not blocking.
 131. **Imports arrive as drafts with a source identity**, so reading the same file twice adds nothing twice. Files are
      limited to 32 MB because they are read in memory. Pictures keep their old addresses for now.
 132. **Two new libraries from the Go project**: `x/net/html` to read imported pages and `x/image/webp` to check WebP.
+133. **Readers are counted on the server, when a page is served.** The blog still has no scripts and no counting
+     cookies, and the referring site is known, which a counting picture could not see. Robots that name themselves and
+     pages fetched in advance are left out; robots that pretend to be browsers are not.
+134. **A visitor is a keyed hash of address and browser, and the key lasts one day.** It is random and destroyed when
+     the next day's first page is served, so a reader cannot be recognised on another day. Figures therefore count a
+     person once a day. The hash is stored; the address and browser name are not. The owner can stop the counting.
+135. **The blog's role may add figures but not read them**, through functions, at most 50,000 rows a day. Figures older
+     than two years are deleted.
+136. **Email links go through `/l/<code>`.** The code is the same for every subscriber, so it does not say who clicked.
+     It leads only to an address stored from the owner's own post. Opens are not counted, because mail programs load
+     pictures by themselves.
+137. **A sign-up keeps the page and the site that brought it**, taken from the same day's visits.

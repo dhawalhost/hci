@@ -33,8 +33,8 @@ publishes everywhere, and can see what happened in each place, with their own bl
 | --- | --- | --- |
 | Writing | Editor, Markdown, covers, topics, full version history, merge, blocks, snippets, scheduling, pages | Command palette, tables in the rich editor |
 | Blog | Posts, topics, series, search, RSS, sitemap, code highlighting, four themes, branding, menu, redirects, comments, Markdown view | Custom themes |
-| Audience | Signup, confirm, send a post by email | Segments, open and click figures, automations, import of subscribers |
-| Analytics | None | All of it |
+| Audience | Signup, confirm, send a post by email | Segments, automations, import of subscribers |
+| Analytics | Visitors, sources, countries, growth, email clicks, sign-up credit | Figures from other places |
 | Money | None | All of it |
 | Distribution | Blog, DEV.to, WordPress, Ghost, Hashnode; plugins | Per-place variants, social posts, ActivityPub |
 | Developer | Git sources, MCP, approvals, webhooks | CLI for authors, public API docs |

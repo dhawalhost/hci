@@ -46,8 +46,9 @@ type target struct {
 	Draft     bool // held there, but not public
 	Busy      bool
 	LastError string
-	Post      string // the live post on the owned blog, for emailing it
-	Offer     bool   // ticked to begin with
+	Post      string       // the live post on the owned blog, for emailing it
+	Offer     bool         // ticked to begin with
+	Readers   template.URL // its figures, if it is on the owned blog
 }
 
 type editorPage struct {
@@ -452,6 +453,7 @@ func (s *server) targets(ctx context.Context, assetID, head identity.ID) ([]targ
 			t.Busy = p.Status == publishing.StatusPublishing
 			if d.Kind == ownedblog.Kind && p.Status == publishing.StatusPublished {
 				t.Post = p.RemoteContentID
+				t.Readers = s.readersOf(t.URL)
 			}
 		}
 		if !strings.HasPrefix(t.URL, "https://") && !strings.HasPrefix(t.URL, "http://") {

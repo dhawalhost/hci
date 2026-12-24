@@ -201,6 +201,21 @@ func TestE2EServer(t *testing.T) {
 	go func() { defer close(sent); sender.Run(ctx, 100*time.Millisecond) }()
 	defer func() { stop(); <-sent }()
 	serve(os.Getenv("HCI_E2E_MAIL_ADDR"), box)
+	// Fixed days in the past, so the Readers page looks the same on every run.
+	for _, sql := range []string{
+		`INSERT INTO visit_days (workspace_id, day) SELECT $1, d::date FROM generate_series('2026-02-01'::date, '2026-03-02', interval '1 day') d`,
+		`INSERT INTO visits (workspace_id, day, visitor, path, source, country, device, views, first_at, last_at)
+		 SELECT $1, d::date, decode(md5(n::text), 'hex'),
+			(ARRAY['/posts/small-services','/','/posts/leases-not-locks','/topics/go'])[1 + n % 4],
+			(ARRAY['google','','Hacker News','newsletter','dev.to'])[1 + (n/2) % 5],
+			(ARRAY['IN','US','DE','IN',''])[1 + (n/3) % 5], (ARRAY['computer','phone','computer','tablet'])[1 + (n/5) % 4], 1 + n % 3, d, d
+		 FROM generate_series('2026-02-01'::date, '2026-03-02', interval '1 day') WITH ORDINALITY g(d, i),
+			generate_series(1, (6 + i + 9 * abs(sin(i::float8)) + CASE WHEN i = 19 THEN 40 ELSE 0 END)::int) n`,
+	} {
+		if _, err := db.Owner.Exec(ctx, sql, ws); err != nil {
+			t.Fatal(err)
+		}
+	}
 	if _, err := db.Owner.Exec(ctx, `INSERT INTO newsletter_subscribers (workspace_id, email, status, token, confirm_due, confirmed_at)
 		VALUES ($1,'first.reader@example.com','active','seeded',false,now())`, ws); err != nil {
 		t.Fatal(err)

@@ -137,7 +137,7 @@ func NewHandler(ctx context.Context, c Config, svc Services, log *slog.Logger, c
 				m[fmt.Sprint(kv[i])] = kv[i+1]
 			}
 			return m
-		}, "day": func(v any) string {
+		}, "num": thousands, "day": func(v any) string {
 			t, _ := v.(time.Time)
 			if p, ok := v.(*time.Time); ok {
 				t = *p
@@ -171,7 +171,7 @@ func NewHandler(ctx context.Context, c Config, svc Services, log *slog.Logger, c
 			}
 			return string(st)
 		}, "date": func(t time.Time) string { return t.UTC().Format("2 Jan 2006 15:04") + " UTC" }}
-	for _, name := range []string{"signin", "home", "editor", "message", "connections", "activity", "conflicts", "conflict", "sources", "source", "approvals", "approval", "subscribers", "plugins", "plugin", "appearance", "comments", "snippets", "transfer"} {
+	for _, name := range []string{"signin", "home", "editor", "message", "connections", "activity", "conflicts", "conflict", "sources", "source", "approvals", "approval", "subscribers", "plugins", "plugin", "appearance", "comments", "snippets", "transfer", "readers"} {
 		t, err := template.New("layout.html").Funcs(funcs).ParseFS(files, "templates/layout.html", "templates/"+name+".html")
 		if err != nil {
 			return nil, err
@@ -252,6 +252,8 @@ func NewHandler(ctx context.Context, c Config, svc Services, log *slog.Logger, c
 		mux.HandleFunc("POST /posts/{id}/unschedule", s.signedIn(s.cancelTime))
 		mux.HandleFunc("POST /posts/{id}/share", s.signedIn(s.shareDraft))
 		mux.HandleFunc("POST /posts/{id}/unshare", s.signedIn(s.unshareDraft))
+		mux.HandleFunc("GET /readers", s.signedIn(s.readers))
+		mux.HandleFunc("POST /readers/counting", s.signedIn(s.setCounting))
 		mux.HandleFunc("GET /snippets", s.signedIn(s.snippets))
 		mux.HandleFunc("GET /snippets.json", s.signedIn(s.snippetList))
 		mux.HandleFunc("POST /snippets", s.signedIn(s.saveSnippet))
@@ -384,6 +386,7 @@ func (s *server) callback(w http.ResponseWriter, r *http.Request) {
 }
 
 type page struct {
+	Readers *readersPage
 	Title   string
 	Email   string
 	CSRF    string

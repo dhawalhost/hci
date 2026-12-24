@@ -38,6 +38,7 @@ type server struct {
 	about        template.HTML
 	limit        limiter
 	commentLimit limiter
+	count        counter
 }
 
 type page struct {
@@ -87,7 +88,7 @@ func NewHandler(site Site, store Store, log *slog.Logger, ping func(context.Cont
 		return nil, err
 	}
 	css = append(css, themed...)
-	s := &server{site: site, store: store, log: log, css: css, pages: map[string]*template.Template{},
+	s := &server{count: counter{busy: make(chan struct{}, visitWriters)}, site: site, store: store, log: log, css: css, pages: map[string]*template.Template{},
 		about: template.HTML(ownedblog.RenderMarkdown(site.About))} // #nosec G203 -- renderer escapes raw HTML
 	sum := sha256.Sum256(css)
 	s.cssVersion = hex.EncodeToString(sum[:6])
@@ -130,6 +131,7 @@ func NewHandler(site Site, store Store, log *slog.Logger, ping func(context.Cont
 	mux.HandleFunc("GET /topics/{topic}/feed.xml", s.topicFeed)
 	mux.HandleFunc("GET /preview/{token}", s.draft)
 	mux.HandleFunc("GET /{page}", s.page)
+	mux.HandleFunc("GET /l/{code}", s.follow)
 	mux.HandleFunc("GET /site.css", s.siteStyle)
 	mux.HandleFunc("GET /covers/{name}", s.cover)
 	mux.HandleFunc("GET /about", s.aboutPage)
@@ -230,6 +232,9 @@ func (s *server) render(w http.ResponseWriter, r *http.Request, status int, name
 	}
 	w.WriteHeader(status)
 	_, _ = w.Write(buf.Bytes())
+	if status == http.StatusOK && !p.Hidden && !p.Preview && name != "subscribe" {
+		s.seen(r)
+	}
 }
 
 func (s *server) fail(w http.ResponseWriter, r *http.Request, err error) {

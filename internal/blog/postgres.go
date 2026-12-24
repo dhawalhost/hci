@@ -156,3 +156,27 @@ func (s PostgresStore) SiteKey(ctx context.Context, name string) (string, bool, 
 	}
 	return v, err == nil, err
 }
+
+// VisitKey, Visit, Click and Joined need only their functions (migration 000025).
+func (s PostgresStore) VisitKey(ctx context.Context) (key []byte, err error) {
+	err = s.Pool.QueryRow(ctx, `SELECT blog_visit_key($1)`, s.WorkspaceID).Scan(&key)
+	return key, err
+}
+
+func (s PostgresStore) Visit(ctx context.Context, v Visit) error {
+	_, err := s.Pool.Exec(ctx, `SELECT blog_visit($1,$2,$3,$4,$5,$6)`, s.WorkspaceID, v.Who, v.Path, v.Source, v.Country, v.Device)
+	return err
+}
+
+func (s PostgresStore) Click(ctx context.Context, code string, who []byte) (string, error) {
+	var to *string
+	if err := s.Pool.QueryRow(ctx, `SELECT blog_click($1,$2,$3)`, s.WorkspaceID, code, who).Scan(&to); err != nil || to == nil {
+		return "", err
+	}
+	return *to, nil
+}
+
+func (s PostgresStore) Joined(ctx context.Context, email, path string, who []byte) error {
+	_, err := s.Pool.Exec(ctx, `SELECT blog_joined($1,$2,$3,$4)`, s.WorkspaceID, email, path, who)
+	return err
+}

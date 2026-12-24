@@ -87,9 +87,10 @@ func newDesk(t *testing.T) *desk {
 		t.Fatal(err)
 	}
 	t.Cleanup(reader.Close)
+	store := blog.PostgresStore{Pool: reader, WorkspaceID: ws}
 	pictures := media.Store{Pool: db.Runtime.Pool, WorkspaceID: ws}
-	if blogHandler, err = blog.NewHandler(blog.Site{BaseURL: public.URL, Title: "Blog", Author: "Me", Media: pictures},
-		blog.PostgresStore{Pool: reader, WorkspaceID: ws}, quiet, nil); err != nil {
+	if blogHandler, err = blog.NewHandler(blog.Site{Subscriptions: store, BaseURL: public.URL, Title: "Blog", Author: "Me", Media: pictures},
+		store, quiet, nil); err != nil {
 		t.Fatal(err)
 	}
 	idp := newProvider(t)

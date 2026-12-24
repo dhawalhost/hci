@@ -1,0 +1,49 @@
+{{define "plot"}}<svg class="plot" viewBox="0 0 {{.Width}} {{.Height}}" role="img" aria-label="{{.What}} per day; the table below has the figures">
+  {{$c := .}}{{range .Ticks}}<line class="grid" x1="0" x2="{{$c.Width}}" y1="{{.At}}" y2="{{.At}}"/><text class="tick" x="0" y="{{.At}}" dy="-4">{{.Label}}</text>{{end}}
+  <path class="area" d="{{.Area}}"/><path class="line" d="{{.Line}}"/>
+  {{range $i, $m := .Marks}}<text class="tick" x="{{$m.At}}" y="{{$c.Height}}" dy="-6" text-anchor="{{if eq $i 0}}start{{else if eq $i 1}}middle{{else}}end{{end}}">{{$m.Label}}</text>{{end}}
+  {{range .Points}}<g class="day"><rect x="{{.Left}}" y="0" width="{{.Wide}}" height="{{$c.Base}}"/><g><line x1="{{.X}}" x2="{{.X}}" y1="20" y2="{{$c.Base}}"/><circle cx="{{.X}}" cy="{{.Y}}" r="4"/><text x="{{.TextX}}" y="13" text-anchor="{{.Anchor}}"><tspan class="n">{{.Value}}</tspan> {{.When}}</text></g></g>{{end}}
+</svg>{{end}}
+{{define "drawing"}}<div class="plots"><div class="large">{{template "plot" .Large}}</div><div class="small">{{template "plot" .Small}}</div></div>{{end}}
+{{define "shares"}}<section class="share"><h2>{{.Title}}</h2>
+  {{if .Rows}}{{$v := .Views}}<table><thead><tr><th scope="col">{{.First}}</th><th scope="col">{{if .Views}}Visitors{{else}}Count{{end}}</th>{{if .Views}}<th scope="col">Views</th>{{end}}</tr></thead>
+  <tbody>{{range .Rows}}<tr><th scope="row">{{if .URL}}<a href="{{.URL}}">{{.Name}}</a>{{else}}{{.Name}}{{end}}
+    <svg class="bar" viewBox="0 0 100 1" preserveAspectRatio="none" aria-hidden="true"><rect width="{{.Part}}" height="1"/></svg></th><td>{{num .Visitors}}</td>{{if $v}}<td>{{num .Views}}</td>{{end}}</tr>{{end}}</tbody></table>
+  {{else}}<p class="empty">Nothing in these days.</p>{{end}}
+</section>{{end}}
+{{define "body"}}{{$p := .}}<div class="wrap page readers">{{with .Readers}}
+<div class="pagehead"><h1 class="heading">Readers</h1>{{if .On}}<p class="now">{{if .Now}}{{.Now}} reading now{{else}}Nobody is reading right now{{end}}</p>{{end}}</div>
+{{if .Problem}}<p class="problem" role="alert">{{.Problem}}</p>{{end}}
+{{if not .On}}<p class="notice">Counting is off. Older figures stay below. <a href="#counting">Turn it on</a></p>{{end}}
+<div class="span">
+  <nav aria-label="Days">{{range .Ranges}}<a href="{{.URL}}" {{if .On}}aria-current="true"{{end}}>{{.Name}}</a>{{end}}</nav>
+  <form method="get" action="/readers">{{with .Filter}}{{if .Path}}<input type="hidden" name="path" value="{{.Path}}">{{end}}{{if .Source}}<input type="hidden" name="source" value="{{.Source}}">{{end}}{{if .Country}}<input type="hidden" name="country" value="{{.Country}}">{{end}}{{if .Device}}<input type="hidden" name="device" value="{{.Device}}">{{end}}{{end}}
+    <label>From <input type="date" name="from" value="{{.From}}" required></label> <label>to <input type="date" name="to" value="{{.To}}" required></label> <button class="pill">Show</button></form>
+</div>
+{{if .Chips}}<p class="chips">Only: {{range .Chips}}<a class="pill" href="{{.URL}}">{{.Name}} <span aria-hidden="true">×</span><span class="visually-hidden">, remove</span></a> {{end}}</p>{{end}}
+
+<section class="lead"><p class="figure"><strong>{{num .Visitors}}</strong> visitor{{if ne .Visitors 1}}s{{end}}<span>{{num .Views}} page view{{if ne .Views 1}}s{{end}}{{with .Change}}, {{.}}{{end}}</span></p>
+  {{if .Any}}{{template "drawing" .Visits}}
+  <details class="figures"><summary>The figures as a table</summary><div class="scroll"><table><thead><tr><th scope="col">Day</th><th scope="col">Visitors</th><th scope="col">Views</th></tr></thead><tbody>{{range .Days}}<tr><th scope="row">{{day .Day}}</th><td>{{.Visitors}}</td><td>{{.Views}}</td></tr>{{end}}</tbody></table></div></details>
+  {{else}}<p class="empty">No visits in these days{{if .On}} yet. They are counted from the moment a page is opened{{end}}.</p>{{end}}
+</section>
+{{if .Any}}<div class="pairs-of">{{range .Lists}}{{template "shares" .}}{{end}}</div>{{end}}
+
+{{if .JoinedFrom}}<section class="part"><h2 class="big">Subscribers</h2>
+  {{if not .Filter.Path}}<p class="figure"><strong>{{num .Subscribers}}</strong> in all<span>{{.Gained}} joined, {{.Left}} left in these days</span></p>
+  {{if .Grew}}{{template "drawing" .Growth}}{{end}}{{end}}
+  <div class="pairs-of">{{range .JoinedFrom}}{{template "shares" .}}{{end}}</div>
+</section>
+<section class="part"><h2 class="big">Emails</h2>
+  {{if .Mail}}<div class="scroll"><table class="mails"><thead><tr><th scope="col">Post</th><th scope="col">Sent</th><th scope="col">Clicked</th><th scope="col">Rate</th></tr></thead>
+  <tbody>{{range .Mail}}<tr><th scope="row">{{.Title}} <span class="when">{{day .At}}</span>{{if .Links}}<details><summary>Links</summary><ul>{{range .Links}}<li><span>{{.URL}}</span> {{.Clicks}}</li>{{end}}</ul></details>{{end}}</th><td>{{.Sent}}{{if .Failed}} <span class="when">{{.Failed}} failed</span>{{end}}</td><td>{{.Clickers}}</td><td>{{.Rate}}</td></tr>{{end}}</tbody></table></div>
+  <p class="hint">Opens are not counted: mail programs load pictures by themselves, so the number would be wrong.</p>
+  {{else}}<p class="empty">No emails in these days.</p>{{end}}
+</section>{{end}}
+{{if .Comments.Rows}}<section class="part"><h2 class="big">{{.CommentTotal}} comment{{if ne .CommentTotal 1}}s{{end}}</h2>{{template "shares" .Comments}}</section>{{end}}
+
+<section class="part" id="counting"><h2 class="big">How this is counted</h2>
+  <p class="hint">On your own server, without cookies or scripts, and without keeping anybody's address. A person counts once a day, so somebody who reads on three days is three visitors. Robots that say so are left out. Days are in UTC. Figures are kept for two years.</p>
+  <form method="post" action="/readers/counting"><input type="hidden" name="csrf" value="{{$p.CSRF}}">{{if not .On}}<input type="hidden" name="on" value="1">{{end}}<button class="pill">{{if .On}}Stop counting{{else}}Start counting{{end}}</button></form>
+</section>
+{{end}}</div>{{end}}

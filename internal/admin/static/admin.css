@@ -293,3 +293,52 @@ a.cell.picked { border: 2px solid var(--ink); }
 
 /* The panel scrolls, which would cut an outer focus ring. */
 .desk aside :is(input, textarea, summary):focus-visible { outline-offset: -2px; }
+
+/* Readers: one chart that leads, then lists. */
+.readers .big { margin: 0 0 1rem; font-size: 1.35rem; }
+.readers .now { margin: 0; color: var(--soft); font-size: .925rem; }
+.span { display: flex; flex-wrap: wrap; gap: .75rem 2rem; align-items: center; justify-content: space-between; margin-bottom: 1rem; font-size: .9rem; }
+.span nav { display: flex; gap: 1.25rem; }
+.span nav a { color: var(--soft); text-decoration: none; }
+.span nav a:hover, .span nav a[aria-current] { color: var(--ink); }
+.span nav a[aria-current] { font-weight: 600; }
+.span form { display: flex; flex-wrap: wrap; gap: .5rem .75rem; align-items: center; margin: 0; color: var(--soft); }
+.span input { padding: .35rem .5rem; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--ink); font: 400 .875rem var(--sans); }
+.chips { margin: 0 0 1rem; color: var(--soft); font-size: .9rem; }
+.figure { margin: 1.5rem 0 1rem; }
+.figure strong { font: 700 2.75rem/1.1 var(--head, var(--sans)); font-variant-numeric: tabular-nums; }
+.figure span { display: block; color: var(--soft); font-size: .925rem; }
+.plot { display: block; width: 100%; height: auto; overflow: visible; }
+.plots .small { display: none; }
+@media (max-width: 40rem) { .plots .large { display: none; } .plots .small { display: block; } }
+.plot .grid { stroke: var(--line); }
+.plot .tick { fill: var(--soft); font: 400 12px var(--sans); }
+.plot .line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; }
+.plot .area { fill: var(--accent); opacity: .08; }
+.plot .day rect { fill: transparent; }
+.plot .day > g { visibility: hidden; pointer-events: none; }
+.plot .day:hover > g { visibility: visible; }
+.plot .day line { stroke: var(--soft); }
+.plot .day circle { fill: var(--accent); stroke: var(--bg); stroke-width: 2; }
+.plot .day text { fill: var(--soft); font: 400 13px var(--sans); }
+.plot .day .n { fill: var(--ink); font-weight: 600; }
+.figures { margin-top: 1rem; color: var(--soft); font-size: .9rem; }
+.figures summary { cursor: pointer; }
+.figures .scroll { max-height: 20rem; overflow: auto; }
+.pairs-of { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: 2.5rem 3rem; margin-top: 2.5rem; }
+.pairs-of > * { min-width: 0; }
+.readers .share h2 { margin: 0 0 .5rem; font-size: 1.05rem; }
+.readers table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+.readers th, .readers td { padding: .45rem 0; border-bottom: 1px solid var(--line); text-align: right; vertical-align: top; font-weight: 400; font-variant-numeric: tabular-nums; }
+.readers th + th, .readers td { width: 4.5rem; padding-left: .75rem; }
+.readers th:first-child { text-align: left; overflow-wrap: anywhere; }
+.readers thead th { color: var(--soft); font-size: .8rem; }
+.readers tbody a { color: inherit; text-decoration: none; }
+.readers tbody a:hover { text-decoration: underline; }
+.readers .bar { display: block; width: 100%; height: 3px; margin-top: .35rem; }
+.readers .bar rect { fill: var(--accent); opacity: .55; }
+.part { margin-top: 3.5rem; padding-top: 1.75rem; border-top: 1px solid var(--line); }
+.part > .share { max-width: 30rem; }
+.readers .hint { max-width: 42rem; margin: 1rem 0; color: var(--soft); font-size: .925rem; }
+.mails ul { margin: .5rem 0; padding: 0; list-style: none; color: var(--soft); font-size: .85rem; }
+.mails summary { cursor: pointer; color: var(--soft); font-size: .85rem; }

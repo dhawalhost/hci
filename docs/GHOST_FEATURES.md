@@ -1,7 +1,7 @@
 # Ghost, feature by feature, against HCI
 
-Read on 24 December 2026, for Ghost 6.x. The owner approved every phase except 5 (money), which waits. Phase 1 is
-built; the HCI column includes it.
+Read on 24 December 2026, for Ghost 6.x. The owner approved every phase except 5 (money), which waits. Phases 1 and 2
+are built; the HCI column includes them.
 
 ## How Ghost works
 
@@ -131,7 +131,7 @@ form for places that cannot show it.
 | Several newsletters | No | M | 3 | |
 | Labels on subscribers | No | S | 3 | |
 | Segments and saved views | No | M | 3 | |
-| Open and click figures | No | M | 2 | Opens are unreliable: mail apps preload images |
+| Open and click figures | Part | M | 2 | Clicks per link. Opens are left out on purpose: mail apps preload images |
 | "More like this / less like this" feedback | No | S | 3 | |
 | Warning when an email will be cut short | No | S | 3 | |
 | Fix links after sending | No | S | 3 | Comes with click counting |
@@ -173,7 +173,7 @@ form for places that cannot show it.
 | Report, edit or delete own comment | No | S | 4 | Needs reader accounts |
 | Comments for members or paid members only | No | S | 4 | |
 | Email on a new comment or reply | Part | S | 3 | The editor lists comments waiting; no email |
-| Comment figures | No | S | 2 | |
+| Comment figures | Have | – | – | Per post, for the days chosen |
 | Recommend other sites | No | S | 6 | |
 | Ghost Explore directory | No | – | Skip | |
 | Social web: follow, like, reply from Mastodon and others | No | L | 6 | ActivityPub |
@@ -184,20 +184,19 @@ form for places that cannot show it.
 
 | Ghost feature | HCI | Size | Phase | Note |
 | --- | --- | --- | --- | --- |
-| Visitors, views, top posts, sources, without cookies | No | L | 2 | |
-| Filters by date and reader type | No | S | 2 | Reader type waits for phase 4 |
-| Countries | No | S | 2 | Cloudflare can send the country |
-| Live visitor count | No | S | 2 | |
-| Growth of subscribers | No | S | 2 | |
-| Which post brought each sign-up | No | M | 2 | |
-| Newsletter figures | No | M | 2 | |
-| Figures for each post | No | S | 2 | HCI can add each other place's figures |
+| Visitors, views, top posts, sources, without cookies | Have | – | – | Counted on our server; no script |
+| Filters by date and reader type | Part | S | 2 | By date, page, source, country and device. Reader type waits for phase 4 |
+| Countries | Have | – | – | From Cloudflare |
+| Live visitor count | Have | – | – | Last five minutes |
+| Growth of subscribers | Have | – | – | |
+| Which post brought each sign-up | Have | – | – | And which site |
+| Newsletter figures | Have | – | – | Sent, failed, clicked and the rate |
+| Figures for each post | Have | – | – | On our blog; figures from other places are not read yet |
 | Income per month and what drives it | No | M | 5 | |
 | Outside analytics tools | No | S | Skip | |
 
-Pages are cached by browsers for a minute, and possibly by Cloudflare, so counting requests on our server misses some
-visits. A small image or script fetched on each view would count better, but the blog runs no scripts today. This is the first
-decision of phase 2.
+Pages are counted where they are served. Browsers keep a page for a minute, so opening it again within that minute is
+not counted. If Cloudflare is ever told to cache whole pages, those views would be missed too.
 
 ## 9. Team, security and data
 

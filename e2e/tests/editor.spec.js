@@ -25,6 +25,7 @@ const screens = {
     await page.goto(editor + '/approvals');
     await page.getByRole('link', { name: 'Drafted by an assistant' }).click();
   },
+  readers: (page) => page.goto(editor + '/readers?from=2026-02-01&to=2026-03-02'),
   subscribers: (page) => page.goto(editor + '/subscribers'),
   connections: (page) => page.goto(editor + '/connections'),
 };
@@ -69,4 +70,19 @@ test('picking a square on the board says how that copy stands', async ({ page })
   await expect(panel.getByRole('link', { name: 'Go to the post' })).toBeVisible();
   await noSidewaysScroll(page);
   expect(problems).toEqual([]);
+});
+
+test('pointing at a day on the chart shows its figure', async ({ page }) => {
+  await signIn(page);
+  await page.getByRole('link', { name: 'Readers', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Readers', exact: true })).toBeVisible();
+  await page.goto(editor + '/readers?from=2026-02-01&to=2026-03-02');
+  const day = page.locator('.plot:visible').first().locator('.day').nth(18);
+  await expect(day.locator('text')).toBeHidden();
+  await day.locator('rect').hover();
+  await expect(day.locator('text')).toBeVisible();
+  await expect(day.locator('text')).toContainText('19 Feb');
+  await page.getByRole('link', { name: 'Hacker News' }).click();
+  await expect(page.getByText('Only: Hacker News')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Where they came from' })).toHaveCount(0);
 });

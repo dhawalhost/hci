@@ -116,6 +116,7 @@ func (s *server) subscribe(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
+	s.joined(r, email)
 	if s.site.OnSubscribe != nil {
 		s.site.OnSubscribe() // the confirmation email should not wait for the next poll
 	}

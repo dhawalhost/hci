@@ -117,14 +117,23 @@ func (s *Sender) posts(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	bodies := map[string]string{} // by post, with counted links
 	for _, d := range list {
 		state := "sent"
 		if d.Removed || d.Status != "active" {
 			state = "failed" // taken down or unsubscribed since it was queued
 		} else {
-			post := strings.TrimRight(s.BlogBaseURL, "/") + "/posts/" + url.PathEscape(d.Slug)
+			post := strings.TrimRight(s.BlogBaseURL, "/") + "/posts/" + url.PathEscape(d.Slug) + "?ref=newsletter"
 			leave := s.link("/unsubscribe", d.Token)
 			body := strings.ReplaceAll(ownedblog.Portable(d.HTML), `src="/media/`, `src="`+html.EscapeString(strings.TrimRight(s.BlogBaseURL, "/"))+`/media/`)
+			if _, ok := bodies[d.Post]; !ok {
+				if bodies[d.Post], err = s.counted(ctx, d.Workspace, d.Post, body); err != nil {
+					// The email matters more than the figure.
+					s.Log.WarnContext(ctx, "links not counted", "post", d.Post, "err", err.Error())
+					bodies[d.Post] = body
+				}
+			}
+			body = bodies[d.Post]
 			err := s.Mail.Send(ctx, Message{To: d.Email, Subject: d.Title, Unsubscribe: leave,
 				Text: d.Title + "\n\n" + d.Description + "\n\nRead it: " + post + "\n\nUnsubscribe: " + leave + "\n",
 				HTML: `<div style="max-width:40rem;margin:0 auto;font:18px/1.6 Georgia,serif"><h1><a href="` + html.EscapeString(post) + `">` +

@@ -15,6 +15,7 @@
   <a class="name" href="/">{{.Blog}}</a>
   <nav aria-label="Main">
     <a href="/" {{if eq .Section "posts"}}aria-current="page"{{end}}>Posts</a>
+    <a href="/readers" {{if eq .Section "readers"}}aria-current="page"{{end}}>Readers</a>
     <a href="/subscribers" {{if eq .Section "subscribers"}}aria-current="page"{{end}}>Subscribers</a>
     <details class="more">
       <summary>More{{with .Waiting}} <em>{{.}}</em>{{end}}</summary>
