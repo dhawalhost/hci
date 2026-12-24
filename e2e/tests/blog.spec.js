@@ -93,9 +93,23 @@ test('the archive lists every post', async ({ page }) => {
   await noSidewaysScroll(page);
 });
 
+test('the reading panel looks right and closes by itself', async ({ page }) => {
+  await page.goto('/about');
+  const panel = page.locator('#look');
+  await expect(panel).toBeHidden();
+  await page.getByRole('button', { name: 'Colours and text size' }).click();
+  await expect(panel).toBeVisible();
+  await noSidewaysScroll(page);
+  await expect(page).toHaveScreenshot('blog-reading-panel.png');
+  await page.keyboard.press('Escape');
+  await expect(panel).toBeHidden();
+});
+
 test('a reader can choose dark and large', async ({ page }) => {
   await page.goto('/about');
+  await page.getByRole('button', { name: 'Colours and text size' }).click();
   await page.getByRole('button', { name: 'Dark', exact: true }).click();
+  await page.getByRole('button', { name: 'Colours and text size' }).click();
   await page.getByRole('button', { name: 'Large', exact: true }).click();
   await expect(page).toHaveURL(/\/about$/);
   await expect(page.locator('html')).toHaveAttribute('data-mode', 'dark');

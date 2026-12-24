@@ -32,23 +32,25 @@
 {{end}}{{end}}<header class="site">
   <a class="name" href="/">{{if .Look.Logo}}<img src="{{.Look.Logo}}" alt="{{.Site.Title}}">{{else}}{{.Site.Title}}{{end}}</a>
   <nav aria-label="Main">{{if .Look.Menu}}{{range .Look.Menu}}<a href="{{.URL}}"{{if here $.Path .URL}} aria-current="page"{{end}}>{{.Label}}</a>{{end}}{{else}}<a href="/"{{if here .Path "/"}} aria-current="page"{{end}}>Writing</a><a href="/archive"{{if here .Path "/archive"}} aria-current="page"{{end}}>Archive</a><a href="/about"{{if here .Path "/about"}} aria-current="page"{{end}}>About</a><a href="/search"{{if here .Path "/search"}} aria-current="page"{{end}}>Search</a>{{if .Site.Subscriptions}}<a href="/subscribe">Subscribe</a>{{else}}<a href="/feed.xml">Feed</a>{{end}}{{end}}{{if .Accounts}}{{if .Reader}}<a href="/account">Account</a>{{else}}<a href="/sign-in">Sign in</a>{{end}}{{end}}</nav>
+  <button class="lookbutton" type="button" popovertarget="look" aria-label="Colours and text size" title="Colours and text size"><span aria-hidden="true">Aa</span></button>
+  <form class="reading" id="look" popover method="post" action="/appearance">
+    <input type="hidden" name="back" value="{{.Path}}">
+    <fieldset><legend>Colours</legend>
+      <button name="mode" value="auto" aria-pressed="{{eq .Reading.Mode "auto"}}"><span class="mini both" aria-hidden="true"><i></i><i></i></span>Auto</button>
+      <button name="mode" value="light" aria-pressed="{{eq .Reading.Mode "light"}}"><span class="mini light" aria-hidden="true"><i></i></span>Light</button>
+      <button name="mode" value="dark" aria-pressed="{{eq .Reading.Mode "dark"}}"><span class="mini dark" aria-hidden="true"><i></i></span>Dark</button>
+    </fieldset>
+    <fieldset><legend>Text size</legend>
+      <button name="size" value="normal" aria-pressed="{{eq .Reading.Size "normal"}}"><span class="letter" aria-hidden="true">A</span>Normal</button>
+      <button name="size" value="large" aria-pressed="{{eq .Reading.Size "large"}}"><span class="letter big" aria-hidden="true">A</span>Large</button>
+    </fieldset>
+  </form>
 </header>
 <main id="main">
 {{template "main" .}}
 </main>
 <footer class="site">
-  <form class="reading" method="post" action="/appearance">
-    <input type="hidden" name="back" value="{{.Path}}">
-    <span class="group"><span>Colours</span><span class="choice">
-      <button name="mode" value="auto" aria-pressed="{{eq .Reading.Mode "auto"}}">Auto</button>
-      <button name="mode" value="light" aria-pressed="{{eq .Reading.Mode "light"}}">Light</button>
-      <button name="mode" value="dark" aria-pressed="{{eq .Reading.Mode "dark"}}">Dark</button>
-    </span></span>
-    <span class="group"><span>Text</span><span class="choice">
-      <button name="size" value="normal" aria-pressed="{{eq .Reading.Size "normal"}}">Normal</button>
-      <button name="size" value="large" aria-pressed="{{eq .Reading.Size "large"}}">Large</button>
-    </span></span>
-  </form>
+  <p>{{.Site.Title}}</p>
   <p><a href="/feed.xml">Get new posts in your feed reader</a></p>
 </footer>
 </body>

@@ -98,7 +98,7 @@ Under More, Appearance:
 - **Brand:** colour, fonts, logo, icon and cover. A colour too pale to read is refused.
 - **Menu, announcement line (for everybody or some readers), share links, topic pages and redirects.** A redirect works only where no page exists.
 
-Readers get search, an archive, topic and series pages, light and dark colours, a larger text size, RSS for the whole blog
+Readers get search, an archive, topic and series pages, light and dark colours and a larger text size (the Aa button at the top), RSS for the whole blog
 and for each topic, and a Markdown view of each post. Search engines get a sitemap, structured data and social previews;
 AI tools get `llms.txt`. The blog sends no scripts and sets no counting cookies.
 Only a reader who signs in gets a cookie, to stay signed in.
