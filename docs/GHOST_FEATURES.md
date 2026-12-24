@@ -1,7 +1,7 @@
 # Ghost, feature by feature, against HCI
 
 Read on 24 December 2026, for Ghost 6.x. The owner approved every phase except 5 (money), which waits. Phases 1 to 3
-are built; the HCI column includes them.
+are built; the HCI column includes them. How to use what is there: [GUIDE.md](GUIDE.md).
 
 ## How Ghost works
 

@@ -1,12 +1,14 @@
 # HCI roadmap (proposal, December 2026)
 
-Status: proposal. Since it was written, v0.2.0 shipped the sync board, blog themes, series, comments and a Markdown
-view. The full comparison with Ghost, and a build order, is in [GHOST_FEATURES.md](GHOST_FEATURES.md). It widens the scope in [PRODUCT.md](PRODUCT.md), which also asks for
-developer interviews before large work (8 of 18 report the pain, 5 show a reason to change, 3 agree to pay).
+Status, 24 December 2026: this proposal set the position and the ideas below. The build now follows the feature packs in
+[GHOST_FEATURES.md](GHOST_FEATURES.md#build-order): write and publish (v0.3.0), know your readers (v0.4.0) and newsletters
+(v0.5.0) are built; members, then team, social web and developers, are next. Payments wait. It widens the scope in
+[PRODUCT.md](PRODUCT.md), which also asks for developer interviews before large work.
 
 ## Position
 
-Do not rebuild Ghost. Ghost is a good home for one site. HCI should be the place a developer writes once,
+This proposal said "do not rebuild Ghost". The owner has since chosen to match its features, except payments, and to keep
+the sync board as the reason to choose HCI. Ghost is a good home for one site. HCI should be the place a developer writes once,
 publishes everywhere, and can see what happened in each place, with their own blog as the home copy.
 
 **Write once. Live everywhere. Know what drifted.**
@@ -44,7 +46,7 @@ publishes everywhere, and can see what happened in each place, with their own bl
 Why it feels repetitive: nearly every page is a heading, a list and a rule. Nothing shows where a post lives,
 which is the one thing this product knows that others do not.
 
-1. **Sync board as Home.** Posts down, places across. Each cell is live, behind, changed there, failed or not
+1. **Sync board as Home** (built). Posts down, places across. Each cell is live, behind, changed there, failed or not
    sent. Act on a cell or a whole row. This is the signature screen.
 2. **Post page as a route.** One source on the left, its places on the right, with what each copy says.
 3. **Calendar.** Scheduled and published posts and emails; drag to move.
@@ -63,17 +65,19 @@ which is the one thing this product knows that others do not.
 | Public changelog | Readers see what changed in a post and when | S |
 | Echoes | Replies and mentions from DEV, Mastodon, Bluesky and webmentions in one inbox | L |
 | Assistant kit | Over MCP, the connected assistant drafts social posts and variants; you approve | S |
-| Move in | Import from Ghost, WordPress, Medium and Substack exports with redirects | M |
+| Move in | Built: import from Ghost, WordPress, Medium and Substack exports with redirects | M |
 | Rupee memberships | Paid subscriptions by UPI AutoPay and cards through Razorpay. Ghost offers Stripe, which is invite-only in India | L |
 
 ## Order
 
+This was the proposed order, kept for its reasons. "Built" marks what exists.
+
 | Phase | Contents | Why first |
 | --- | --- | --- |
-| 1. See it | New design, sync board, scheduling, command palette | Fixes what feels dull; uses data we already have |
-| 2. Know it | Privacy-friendly analytics, per-place figures where an API gives them, email figures, series | No decision is possible without figures |
+| 1. See it | Built, except the command palette: new design, sync board, scheduling | Fixes what feels dull; uses data we already have |
+| 2. Know it | Built, except per-place figures: private analytics, email figures, series | No decision is possible without figures |
 | 3. Stand out | Drift watch, variants, living code, public changelog | The reason to choose HCI over Ghost |
-| 4. Grow | Import, social posts, ActivityPub, comments or echoes | Audience |
+| 4. Grow | Built: import, comments. To do: social posts, ActivityPub, echoes | Audience |
 | 5. Earn | Memberships with Razorpay, referrals | Only once there are readers to charge |
 
 Left out: a reader community like DEV or Medium, AI writing inside HCI (the connected assistant does that), and a

@@ -1,0 +1,186 @@
+# Using HCI
+
+What you can do in the editor and what readers see on the blog. It describes v0.5.0. To install HCI, see the
+[README](../README.md#install). To compare with Ghost row by row, see [GHOST_FEATURES.md](GHOST_FEATURES.md).
+
+- [Writing](#writing)
+- [Publishing](#publishing)
+- [Versions and conflicts](#versions-and-conflicts)
+- [Your blog](#your-blog)
+- [Newsletters](#newsletters)
+- [Automations](#automations)
+- [Readers and comments](#readers-and-comments)
+- [Import and export](#import-and-export)
+- [Plugins](#plugins)
+- [Assistants](#assistants)
+- [What HCI does not do yet](#what-hci-does-not-do-yet)
+
+## Finding your way
+
+**Posts** is the home page: posts down the side, places across the top, and a cell for each copy that says whether it is
+live, behind, failed or not sent. **Readers** has the figures, **Subscribers** the mailing list. Everything else is under
+**More**.
+
+## Writing
+
+Press **Write**. Type in the rich editor, or switch to Markdown. A post with something the rich editor would change, such
+as a table or HTML, opens as Markdown so nothing is lost.
+
+Type `/` on an empty line to add a block:
+
+| Block | As Markdown | In other places it becomes |
+| --- | --- | --- |
+| Callout (note, tip, important, warning, caution) | `> [!TIP] Title` | a quote |
+| Toggle | `> [!TOGGLE] Question` | a quote |
+| Text only in emails | `> [!EMAIL]` | nothing; the blog leaves it out too |
+| Sign-up form | `[Subscribe](/subscribe "signup")` | nothing |
+| Button | `[Text](https://… "button")` | a link |
+| Link preview | `[Title](https://… "bookmark: about it")` | a link |
+| Player (YouTube, Vimeo, Spotify, SoundCloud, CodePen) | `[Title](https://… "embed")` | a link |
+| Picture with a caption | `![alt](address "caption")` | a picture |
+| Wide picture | `![alt](address#wide)` | a picture |
+| Gallery, up to 9 | several pictures together | the pictures |
+
+The menu also has headings, lists, quotes, code blocks, dividers and your **snippets**: text you use again and again,
+kept under More, Snippets.
+
+- **Pictures:** upload, drag or paste JPEG, PNG, GIF or WebP, up to 5 MB each.
+- **Topics:** separated by commas. Two are special: `featured` puts the post first on the home page, and `series: Name`
+  makes it a part of a series.
+- **Pages:** More, New page. A page lives at `/name` instead of `/posts/name` and stays out of the list of posts.
+- **Date, search and social:** the date readers see, a title and summary for search engines, a picture for shared links,
+  and the address of the original if the post first appeared elsewhere.
+
+In a Markdown file the same settings are frontmatter: `title`, `slug`, `description`, `tags`, `cover`, `date`,
+`type: page`, `search_title`, `search_description`, `social_image` and `canonical_url`.
+
+## Publishing
+
+Tick the places and press **Publish**. HCI sends the last saved version to each, reads it back, and only then calls it
+published. A failed place does not hold up the others; Activity shows why and lets you try again.
+
+| Place | Connect it with | Worth knowing |
+| --- | --- | --- |
+| Your blog | nothing to do | Always there |
+| DEV.to | an API key | Can be sent as a draft first |
+| WordPress | site address and an application password | Tested against a stand-in site only |
+| Ghost | site address and an Admin API key | Tested against a stand-in site only |
+| Hashnode | a token | Needs a Hashnode Pro plan; cannot delete a post from here. Tested against a stand-in site only |
+| A plugin's place | the plugin | See [Plugins](#plugins) |
+
+Add places under More, Connections. Keys are encrypted and never shown again.
+
+- **Publish later:** choose a day and time, in your own time zone, for any set of places and for the email. The plan holds
+  one version. Saving in the editor moves it to the new one; a change by an assistant or a sync does not, and the page
+  says so. HCI tries five times, then tells you on the home page.
+- **Private link:** lets anyone with the link read the last saved version for 14 days, before it is public. You can stop it
+  sooner.
+- **Take down** removes a post from a place. The post and its versions stay in HCI.
+
+## Versions and conflicts
+
+Every save is a version, and no version is ever changed or lost. Open an old one from History and save it to bring it back.
+
+If a post changes in two places at once, for example in the editor and in Git, HCI keeps both and lists a **conflict**.
+Nothing is overwritten until you choose. If a copy was edited on the other site, HCI will not write over it unless you say
+so in Activity.
+
+## Your blog
+
+Under More, Appearance:
+
+- **Theme:** Studio (a lead story over a grid), Journal (a quiet contents page by year), Notebook (dates, topics and series
+  at a glance) or Dispatch (sign-up first). Preview one without choosing it.
+- **Brand:** colour, fonts, logo, icon and cover. A colour too pale to read is refused.
+- **Menu, announcement line, share links, topic pages and redirects.** A redirect works only where no page exists.
+
+Readers get search, an archive, topic and series pages, light and dark colours, a larger text size, RSS for the whole blog
+and for each topic, and a Markdown view of each post. Search engines get a sitemap, structured data and social previews;
+AI tools get `llms.txt`. The blog sends no scripts and sets no counting cookies.
+
+## Newsletters
+
+This needs an email account: see [Email](../README.md#email). Until then the blog offers its feed instead.
+
+**Signing up.** Readers type their address, get one email and confirm. Only confirmed addresses get posts. There is a page
+at `/subscribe`, a form you can put in a post, and plain HTML for another site under Subscribers, Newsletters. You can ask
+for a name and refuse whole email domains.
+
+**Several newsletters.** Everybody who signs up gets the first one unless they choose otherwise. Each newsletter has its
+own name, sender's name, reply address, typeface, colour, picture and closing text. Every email has a link to choose what
+to get and one to unsubscribe. Leaving one newsletter keeps the others; leaving the last unsubscribes the address.
+
+**Emailing a post.** Open the post and press **Prepare the email**:
+
+1. Choose the subject, the newsletter, and everybody or a saved group.
+2. Look at the computer and phone previews, and send a test to yourself.
+3. Send now or at a time. If the post is not on the blog yet, publish it and email it together, or send it only by email.
+
+A post goes out by email once and cannot be called back. If it is on the blog, the version there is what is emailed. A
+wrong link can still be fixed afterwards: emails already sent lead to the new address. `{name}` becomes the reader's name,
+and `{name, "friend"}` says "friend" when there is none.
+
+**People.** Under Subscribers you can search and filter by status, label, newsletter, where they came from and when. Give
+labels to everybody found, or save the filter as a **group** you can email. A group is worked out again each time.
+
+**Importing** takes a CSV with an `email` column, and reads `name`, `status` and `labels` too. You must say where these
+people agreed to get your emails; that is kept with each of them. An import sends nothing and starts no automation, and
+whoever unsubscribed here stays out.
+
+**Alerts.** HCI can email you about new comments and subscribers, at most every ten minutes and without anybody's address.
+
+## Automations
+
+Emails that go out by themselves, under Subscribers, Automations. One starts when somebody confirms a subscription or gets
+a label. Each step can wait some hours or days, then send an email or give a label. **Add a welcome email** makes a first
+one to edit.
+
+An automation is off until you turn it on, and then only reaches people who come after that. Unsubscribing stops the rest.
+The page shows how many started, finished, left and clicked. To hand out a file, link to where it is kept: HCI stores
+pictures only.
+
+## Readers and comments
+
+**Readers** shows visitors, page views, pages, sources, countries, devices, who is reading now, growth of subscribers, which
+page and site brought each sign-up, and clicks in emails. Choose the days and filter by any row.
+
+How it counts: on your own server, when a page is served. A person counts once a day, because the key that recognises them
+is destroyed daily. Addresses are not stored. Robots that name themselves are left out. Opened emails are not counted, since
+mail programs load pictures by themselves. Days are in UTC and figures are kept for two years. You can turn counting off.
+
+**Comments** are closed until you open them. Then readers can comment under posts without an account, and nothing shows until
+you approve it. You can reply.
+
+## Import and export
+
+Under More, Import and export:
+
+- **Bring posts** from Ghost, WordPress, Medium or Substack, from their own export file of up to 32 MB. Posts arrive as drafts
+  with their old dates, and old addresses lead to the new ones. Sending a file twice adds nothing twice. Pictures stay on
+  the old site, so keep it online until you have moved them.
+- **Take everything with you:** one zip with posts as Markdown, pictures, subscribers, comments, snippets, redirects and
+  settings. It has the latest version of each post only, and no keys. It does not replace a database backup.
+
+One Markdown file can be added under Sources. To publish a whole folder from Git, see [GIT.md](GIT.md).
+
+## Plugins
+
+More, Plugins has ready-made ones: a search engine ping, email, chat and Telegram notices, Cloudflare cache purge,
+Mastodon and Bluesky announcements, and a webhook. Each is tested before it is saved. To write your own, see
+[PLUGINS.md](PLUGINS.md).
+
+## Assistants
+
+An assistant that speaks MCP, such as Claude, can read posts, save drafts and ask for a post to be published. It cannot
+publish. Its request waits under **Approvals** with its own review notes, and you approve or refuse. For now the assistant
+must run on the same computer as HCI. To connect one, see [P4_PLAN.md](P4_PLAN.md#connecting-an-assistant-local-compose).
+
+## What HCI does not do yet
+
+- Reader accounts, posts only for members, replies and likes on comments (next).
+- More than one author, roles, following from Mastodon, your own themes, a public read API.
+- Payments of any kind.
+- Audio, video and other files; picture compression.
+- Deleting a post for good.
+
+The order is in [GHOST_FEATURES.md](GHOST_FEATURES.md#build-order).

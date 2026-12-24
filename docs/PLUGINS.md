@@ -24,7 +24,7 @@ Write a plugin only for something these do not cover.
 A plugin is a small web server that you run yourself, in any language. HCI calls it over HTTPS. It can do two things:
 
 - **Hear about events** (a revision was saved, a publication finished or failed).
-- **Provide a destination**: a place HCI can publish a post to, next to your own blog and DEV.to.
+- **Provide a destination**: a place HCI can publish a post to, next to your own blog and the built-in sites.
 
 A plugin never runs inside HCI, never gets a database or API token from HCI, and does nothing until the owner approves
 it on the Plugins page.
@@ -74,8 +74,8 @@ refuses a manifest the schema refuses, a manifest over 16 KiB, and any field it 
   is refused as a different plugin.
 - `provides`: `events`, `destination` or both. List `events` exactly when you provide events, and `destination` exactly
   when you provide a destination.
-- `destination.kind`: lowercase letters, digits and underscores, 3 to 32. It cannot be `owned_blog`, `ownedblog` or
-  `devto`. `config_fields` are labels for the owner; only the account or site name is sent to the plugin.
+- `destination.kind`: lowercase letters, digits and underscores, 3 to 32. It cannot be `owned_blog`, `ownedblog`,
+  `devto`, `wordpress`, `ghost` or `hashnode`. `config_fields` are labels for the owner; only the account or site name is sent to the plugin.
 - `scopes`: `read`, `draft`, `request_publish`. The owner sees what you ask for in plain words. Asking for more in a later
   version puts the plugin back to waiting for approval.
 

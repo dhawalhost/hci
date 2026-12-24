@@ -1,6 +1,6 @@
 # Docker, Portainer and CasaOS
 
-One stack: PostgreSQL, a setup step, API, worker and blog. No manual database work.
+One stack: PostgreSQL, a setup step, API, worker, blog and, when you turn it on, the [editor](#editor). No manual database work.
 
 **No backups are set up.** The data is in the `hci-db` volume. Back it up, for example with
 `docker compose exec db pg_dump -U postgres hci > hci.sql`, and try a restore before relying on it.
@@ -78,8 +78,12 @@ sessions, change `HCI_ADMIN_SESSION_KEY`.
 The blog speaks plain HTTP. Put HTTPS in front of it: your reverse proxy, or a Cloudflare Tunnel pointing
 `blog.dhawalhost.com` at `http://<host>:8080` (no ports opened on your router).
 
+## Email
+Set `HCI_SMTP_HOST`, `HCI_SMTP_PORT`, `HCI_SMTP_USERNAME`, `HCI_SMTP_PASSWORD` and `HCI_MAIL_FROM` in `.env` and restart.
+Sign-up and [newsletters](../../docs/GUIDE.md#newsletters) then appear on the blog and in the editor.
+
 ## Publishing
-The API listens on `127.0.0.1:8081` of the host. From another computer:
+The editor is the easy way. The API listens on `127.0.0.1:8081` of the host. From another computer:
 
 ```bash
 ssh -L 8081:127.0.0.1:8081 user@host
@@ -87,10 +91,10 @@ ssh -L 8081:127.0.0.1:8081 user@host
 Use `Authorization: Bearer <HCI_API_TOKEN>`; see `api/openapi.yaml`. `GET /v1/destinations` gives the blog
 destination id.
 
-## Publishing to DEV.to
+## Publishing to DEV.to, WordPress, Ghost and Hashnode
 
 Set `HCI_SECRETS_KEY` in `.env` (`openssl rand -hex 32`) and restart. Then open
-the editor, go to Connections and paste your DEV API key. It is checked with DEV,
+the editor, go to Connections and paste the key of the place, such as your DEV API key. It is checked with that place,
 stored encrypted and never shown again. If you change or lose `HCI_SECRETS_KEY`,
 paste the key again. DEV can only load your pictures if the blog is on a public
 https address.

@@ -1,32 +1,87 @@
-# Content Identity & Revision Engine — M0 – M3
+# HCI
 
-Go modular monolith on PostgreSQL implementing the foundation (M0) and content core (M1) of
-`content_identity_revision_engine_spec_v0.2.0`, plus M2 shared authority (explicit-base proposals, sibling branches,
-conflicts, explicit multi-parent merge, ancestry). Out of scope until later milestones: Git/CMS ingestion, publishing, MCP, UI.
+**Write once. Live everywhere. Know what drifted.**
 
-- Design decisions and deviations: [docs/DECISIONS.md](docs/DECISIONS.md)
-- Spec-to-implementation mapping and evidence: [docs/COMPLETION_REPORT.md](docs/COMPLETION_REPORT.md) (M1), [docs/M2_REPORT.md](docs/M2_REPORT.md)
-- API contract: [api/openapi.yaml](api/openapi.yaml)
-- Connecting an assistant (MCP, approval before publishing): [docs/P4_PLAN.md](docs/P4_PLAN.md)
-- Versions and releases (`v0.x.x` tags): [docs/RELEASING.md](docs/RELEASING.md)
-- Writing a plugin (events, extra destinations, `hci plugin test`): [docs/PLUGINS.md](docs/PLUGINS.md)
+HCI is a self-hosted blog, editor and newsletter for one author. A post is written once and published to your own blog,
+DEV.to, WordPress, Ghost and Hashnode. HCI keeps every version, notices when a copy falls behind or was changed elsewhere,
+and never overwrites anything in silence. HCI is a working name. Current release line: `v0.x`, so things can still change.
+
+## What it does
+
+| | |
+|---|---|
+| **Write** | Rich editor or Markdown, blocks from a "/" menu, snippets, pages, every version kept |
+| **Publish** | Several places at once, now or later; private links to drafts; a board of which copy is behind |
+| **Blog** | Four themes, your colours and menu, search, series, RSS, redirects; no scripts and no tracking cookies |
+| **Email** | Several newsletters with their own design, groups, import and export, automations, previews and tests |
+| **Know** | Visitors, sources, countries, sign-ups and email clicks, counted on your own server |
+| **Talk** | Comments that wait for your approval |
+| **Move** | Import from Ghost, WordPress, Medium and Substack; export everything in one file |
+| **Connect** | Git repositories, plugins, webhooks, and AI assistants that can draft but not publish |
+
+Not yet: reader accounts, more than one author, payments. See [the build order](docs/GHOST_FEATURES.md#build-order).
+
+## Documents
+
+| For | Read |
+|---|---|
+| Using the editor, blog and newsletters | [docs/GUIDE.md](docs/GUIDE.md) |
+| Every Ghost feature, and whether HCI has it | [docs/GHOST_FEATURES.md](docs/GHOST_FEATURES.md) |
+| What the product is, and where it goes | [docs/PRODUCT.md](docs/PRODUCT.md), [docs/ROADMAP.md](docs/ROADMAP.md) |
+| Installing with Docker, Portainer or CasaOS | [deploy/compose/README.md](deploy/compose/README.md) |
+| Installing on Kubernetes with Helm and Argo CD | [deploy/README.md](deploy/README.md) |
+| Versions and releases | [docs/RELEASING.md](docs/RELEASING.md) |
+| Publishing from Git | [docs/GIT.md](docs/GIT.md) |
+| Writing a plugin | [docs/PLUGINS.md](docs/PLUGINS.md) |
+| Connecting an assistant (MCP) | [docs/P4_PLAN.md](docs/P4_PLAN.md) |
+| The HTTP API | [api/openapi.yaml](api/openapi.yaml) |
+| Why things are the way they are | [docs/DECISIONS.md](docs/DECISIONS.md) |
+
+The plans and `M*_REPORT` files in `docs/` are records of finished stages and are not kept up to date.
+
+## Install
+
+The quickest way is one Docker stack with the database, API, worker, blog and editor: follow
+[deploy/compose/README.md](deploy/compose/README.md). **Set up backups before it holds the only copy of your writing**;
+both install guides say how.
+
+### Email
+
+Sign-up and newsletters need an SMTP account. Set `HCI_SMTP_HOST`, `HCI_SMTP_PORT` (587, or 465), `HCI_SMTP_USERNAME`,
+`HCI_SMTP_PASSWORD` and `HCI_MAIL_FROM` for the worker, then restart. In Compose they go in `deploy/compose/.env`; in Helm
+use `mail.enabled` and a secret. Your provider will ask you to verify the sending domain (SPF and DKIM records); without
+that, mail lands in spam. Only the worker sends mail, so without it nothing goes out.
+
+---
+
+# For developers
+
+A Go modular monolith on PostgreSQL. The spec is in [docs/spec](docs/spec).
 
 ## Layout
 
 ```
-cmd/api            HTTP server
-cmd/migrate        `up` and `create-workspace` (runs as the migration OWNER role)
+cmd/api            REST API                       cmd/worker    publishes, sends email, runs schedules and plugins
+cmd/admin          the editor                     cmd/blog      the public blog
+cmd/migrate        migrations and setup           cmd/mcp       connector for an assistant
+cmd/hci            CLI: push from Git, test a plugin
+cmd/blogpreview    the blog's design, from local files
 migrations/        append-only *.up.sql, embedded into the binary
-internal/identity  ULID type + injectable clock/entropy generator
-internal/content   domain: document model, canonical JSON + hashing, validation, service, repository ports
-internal/audit, idempotency, uow   ports (no SQL types)
-internal/persistence/postgres      pgx adapters, transaction wrapper, migrator
-internal/transport/http            REST adapter, middleware, error envelope
-internal/auth, config, platform/logging, app (composition root)
-internal/testutil/pgtest           isolated migrated databases for tests
+internal/content   posts: document model, versions, merges, conflicts (no HTTP or SQL)
+internal/publishing, adapters      operations, leases, and one adapter per place
+internal/newsletter, schedule      emails, automations, timed posts
+internal/admin, blog               the two web programs, server-rendered
+internal/plugins, media, importer, gitpush, mcp, secrets, auth
+internal/persistence/postgres      pgx adapters, transactions, migrator
+internal/transport/http            REST handlers
+internal/app       puts it together
+web/editor         source of the editor script    e2e/          browser tests
 ```
 
-Dependency direction: transport → content service → ports ← postgres adapters. `internal/content` imports no HTTP or SQL packages.
+Dependency direction: transport → content service → ports ← postgres adapters.
+
+Each program has its own database role. The public blog uses `hci_blog`: it cannot read drafts, subscribers or figures, and
+does the few things it needs through database functions.
 
 ## Prerequisites
 
@@ -81,17 +136,32 @@ Repeat the exact request: same asset and revision come back with `Idempotent-Rep
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `HCI_DATABASE_URL` | required | runtime connection; must be a login that has role `hci_runtime` |
+| `HCI_DATABASE_URL` | required | API and worker; a login that has role `hci_runtime` |
 | `HCI_MIGRATE_DATABASE_URL` | required for `cmd/migrate` | migration owner connection |
-| `HCI_HTTP_ADDR` | `:8080` | listen address |
-| `HCI_STATIC_TOKENS` | empty | **dev only** `token=WORKSPACE_ULID:actor[:user\|service\|agent],...` |
-| `HCI_MAX_BODY_BYTES` | 4 MiB | request body cap |
+| `HCI_HTTP_ADDR` | `:8080` | API listen address |
+| `HCI_STATIC_TOKENS` | empty | API tokens: `token=WORKSPACE_ULID:actor[:user\|service\|agent[:scopes]],...` |
+| `HCI_MAX_BODY_BYTES` | 4 MiB | API request body cap |
 | `HCI_LOG_LEVEL` / `HCI_LOG_FORMAT` | `info` / `json` | `text` for humans |
-| `HCI_SHUTDOWN_TIMEOUT` | 15s | graceful shutdown |
-| `HCI_BLOG_BASE_URL` | `http://localhost:8080` | public base URL used to build owned-blog post URLs |
-| `HCI_WORKER_POLL` | `2s` | worker poll interval (`cmd/worker`) |
-| `HCI_DEVTO_BASE_URL` | `https://dev.to` | DEV.to API origin (https; http only for localhost) |
-| `HCI_SECRET_<WORKSPACE_ULID>_<NAME>` | none | secret referenced by a destination's `config_ref` `env:NAME` (worker process) |
+| `HCI_SHUTDOWN_TIMEOUT` | `15s` | graceful shutdown (API) |
+| `HCI_READY_CHECK_DB` | `1` | `0` keeps `/readyz` from waking a database that sleeps when idle |
+| `HCI_SECRETS_KEY` | empty | encrypts keys saved in the editor; 32 or more random characters, the same for the API, editor and worker |
+| `HCI_SECRET_<WORKSPACE_ULID>_<NAME>` | none | a key from the environment, for `config_ref` `env:NAME` |
+| `HCI_WORKER_POLL` | `2s` | how often the worker looks for work |
+| `HCI_WORKER_WAKE_ADDR` / `HCI_WORKER_WAKE_URL` | empty | the worker listens here; the other programs call it to start work at once |
+| `HCI_SMTP_*`, `HCI_MAIL_FROM` | empty | see [Email](#email) |
+| `HCI_DEVTO_BASE_URL` | `https://dev.to` | DEV.to API origin |
+| `HCI_BLOG_BASE_URL` | `http://localhost:8080` | public address of the blog, used in links and emails |
+| `HCI_BLOG_DATABASE_URL` | required for the blog | a login that has role `hci_blog` |
+| `HCI_BLOG_WORKSPACE_ID`, `HCI_BLOG_DESTINATION_ID` | required for the blog | which blog to serve |
+| `HCI_BLOG_HTTP_ADDR` | `:8080` | blog listen address |
+| `HCI_BLOG_TITLE`, `_TAGLINE`, `_AUTHOR`, `_ABOUT` | `Blog` / empty | words on the blog |
+| `HCI_BLOG_NEWSLETTER` | empty | `1` shows sign-up on the blog and subscribers in the editor. Compose and Helm set it when mail is on |
+| `HCI_ADMIN_BASE_URL`, `_DATABASE_URL`, `_WORKSPACE_ID` | required for the editor | its public address, a `hci_runtime` login, and the workspace |
+| `HCI_ADMIN_OIDC_ISSUER`, `_CLIENT_ID`, `_CLIENT_SECRET` | required for the editor | sign-in provider |
+| `HCI_ADMIN_ALLOWED_EMAILS`, `HCI_ADMIN_SESSION_KEY` | required for the editor | who may sign in, and the key for sessions |
+| `HCI_ADMIN_HTTP_ADDR` | `:8080` | editor listen address |
+
+### API
 
 Endpoints: `GET /healthz`, `GET /readyz` (pings DB), then under `/v1`:
 
@@ -105,10 +175,11 @@ Endpoints: `GET /healthz`, `GET /readyz` (pings DB), then under `/v1`:
 | `GET /assets/{id}/conflicts[?status]`, `POST /conflicts/{id}/resolutions` | list; close with `merged` (existing descendant revision) or `dismissed` |
 | `POST /imports` | first sight of a Markdown file: creates asset + source + revision; unknown-but-identical content → 409 `identity_ambiguous` |
 | `POST /sources/{id}/ingestions`, `GET /sources/{id}`, `GET /sources/{id}/observations` | submit a snapshot (commit token + time + path + bytes); rename = path change on the same source; append-only observation log |
-
-| `POST/GET /destinations` | register / list destinations (`owned_blog` in M4) |
+| `POST/GET /destinations` | register / list destinations |
 | `GET/POST /assets/{id}/publications`, `GET /publications/{id}` | bind asset to destination; read state (`delivered_revision_id`, `last_observation`) |
 | `POST /publications/{id}/operations`, `GET /operations/{id}` | enqueue create/update/delete/reconcile (202, Idempotency-Key required); poll status |
+| `POST /validate`, `POST /preview` | check Markdown; see it as HTML. Nothing is saved |
+| `GET/POST /publication-requests` | an assistant asks for a post to be published; only the owner approves, in the editor |
 
 Publishing: run the API and, separately, `go run ./cmd/worker` (same `HCI_DATABASE_URL`). The worker claims operations with leases,
 calls the destination, verifies by reading back, then advances `delivered_revision_id`. Reports: [docs/M4_REPORT.md](docs/M4_REPORT.md).
@@ -156,41 +227,18 @@ Each test gets its own database cloned from a migrated template, and the app poo
 
 Browser tests of the blog and editor, including screenshots: see [e2e/README.md](e2e/README.md).
 
-## Email sign-up
+## Changing the editor or the blog
 
-Set `HCI_SMTP_HOST`, `HCI_SMTP_PORT` (587, or 465), `HCI_SMTP_USERNAME`, `HCI_SMTP_PASSWORD` and `HCI_MAIL_FROM` for the
-worker (in Compose: `deploy/compose/.env`; in Helm: `mail.enabled` and a secret), then restart. The blog then offers
-sign-up, the editor lists subscribers, and each post has a page to preview, test and send it by email. Your provider will
-ask you to verify the sending domain (SPF and DKIM records); without that, mail lands in spam.
-
-## Migrations
-
-Files in `migrations/` are applied in version order, each in its own transaction under an advisory lock;
-applied versions are tracked as a set in `schema_migrations`. Never edit an applied migration. Numbers
-`000002–000004` are reserved for the sources/conflicts/publication migrations of M2–M4 (spec numbering).
-
-## Public blog (M7, in progress)
-
-Preview the design with local Markdown files, no database (<http://127.0.0.1:8090>):
+After changing `web/editor/main.js`: `cd web/editor && npm ci && npm run build`, then commit
+`internal/admin/static/editor.js`. To see the blog's design with local Markdown files and no database
+(<http://127.0.0.1:8090>):
 
 ```bash
 go run ./cmd/blogpreview
 ```
 
-`cmd/blog` serves the published posts of one owned-blog destination. It needs `HCI_BLOG_DATABASE_URL` (a login in the
-read-only role `hci_blog`), `HCI_BLOG_BASE_URL`, `HCI_BLOG_WORKSPACE_ID` and `HCI_BLOG_DESTINATION_ID`; see
-`.env.example`. Plan: `docs/P2_PLAN.md`.
+## Migrations
 
-## Deployment
-
-- Docker, Portainer, CasaOS: [deploy/compose/README.md](deploy/compose/README.md)
-- Kubernetes (Helm, Argo CD): [deploy/README.md](deploy/README.md)
-- Editor (`cmd/admin`): after sign-in, write, preview and publish to the blog and DEV.to; publishing activity
-  and retry; merge conflicts; import Markdown files and manage sources. Setup in the two guides above.
-  Rich text with pictures and a cover image (JPEG, PNG, GIF, 5 MB each), stored in the database.
-  After changing the editor script: `cd web/editor && npm ci && npm run build`, then commit
-  `internal/admin/static/editor.js`.
-
-## Publishing from Git
-
-`hci push` and a GitHub Action send Markdown files from a repository: see [docs/GIT.md](docs/GIT.md).
+Files in `migrations/` are applied in version order, each in its own transaction under an advisory lock;
+applied versions are tracked as a set in `schema_migrations`. Never edit a migration that was released: add a new one.
+Numbers `000002–000004` are left out on purpose.

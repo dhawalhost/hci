@@ -6,14 +6,23 @@ HCI is a working codename, not a cleared trademark.
 One content identity, multiple sources, multiple destinations, operated by humans and AI agents.
 Content has an identity and lifecycle independent of the platform where it lives.
 
-## Direction
-- Sources: Git/Markdown first, then a native editor, then an existing CMS (Ghost, then WordPress).
-- Destinations: the owned blog and external platforms. The owned blog is a destination of the same
-  engine, not a second system.
-- First customer: developers. India first (INR pricing), international in USD.
+**Write once. Live everywhere. Know what drifted.**
 
-- AI-native: assistants (Claude, Grok or similar) research and draft, then work with HCI through a connector with
-  login. A human approves before anything goes public.
+## Where it stands (v0.5.0, December 2026)
+A working blog, editor and newsletter for one author, self-hosted. See the [guide](GUIDE.md) for what it does and the
+[Ghost comparison](GHOST_FEATURES.md) for what is missing.
+
+- **Sources:** the editor, Git and Markdown files, imports from Ghost, WordPress, Medium and Substack, and assistants.
+- **Destinations:** the owned blog, DEV.to, WordPress, Ghost, Hashnode, and any place a plugin adds. The owned blog is a
+  destination of the same engine, not a second system.
+- **Readers:** email newsletters, automations, comments with approval, and figures without cookies. No reader accounts yet.
+
+## Direction
+- First customer: developers. India first (INR pricing), international in USD. How HCI earns is not decided; payments wait.
+- The owner decided in December 2026 to build all of Ghost's features except payments, in packs. Three of five are built.
+  Members come next, then team, social web and developer features.
+- AI-native: assistants (Claude, Grok or similar) research and draft, then work with HCI through a connector. A human
+  approves before anything goes public. The connector works on the same computer today; sign-in for a remote one is planned.
 - The service will be public one day, with managed sign-in (Google, GitHub, email and password).
 - It is not a reader community like DEV or Medium.
 
@@ -30,4 +39,4 @@ At least 8 of 18 interviewed developers report recurring pain, at least 5 show a
 change, and at least 3 agree to a paid pilot. If a small GitHub Actions script solves their problem,
 do not build the platform.
 
-See [PLAN.md](PLAN.md) for phases.
+These interviews have not been reported as done. See [ROADMAP.md](ROADMAP.md) for the order of work.

@@ -1,4 +1,6 @@
-# Deploying the blog
+# Deploying on Kubernetes
+
+For the API, worker, blog and editor. Upgrades are releases: see [docs/RELEASING.md](../docs/RELEASING.md).
 
 Needs in the cluster: Argo CD, CloudNativePG operator, ingress-nginx, and cert-manager with a ClusterIssuer named
 `letsencrypt-prod`. Backups also need the Barman Cloud plugin. Change names in `helm/hci/values.yaml` if yours differ.
@@ -9,7 +11,7 @@ not set up.
 ## 1. Repository and image
 Push this repository to GitHub. The `ci` workflow tests and, on `main`, pushes `ghcr.io/dhawalhost/hci:<commit sha>`.
 The chart, `argocd/application.yaml` and `ops/create-workspace-job.yaml` point at `dhawalhost/hci`; change them
-if you fork. Set `image.tag` (and `TAG` in the job) to the pushed SHA. Commit and push. If the package is private, create a pull secret and set
+if you fork. Set `image.tag` (and `TAG` in the job) to a release such as `v0.5.0`, or to a pushed SHA to try a commit. Commit and push. If the package is private, create a pull secret and set
 `image.pullSecret`. If the repository is private, give Argo CD access to it.
 
 ## Secrets from Vault
@@ -96,7 +98,7 @@ In Cloudflare, add an `A` (or `CNAME`) record `blog` pointing to the ingress con
 "DNS only" until the certificate is issued.
 
 ## Publishing
-With the port-forward running, use the API (`api/openapi.yaml`): create an asset, create a publication for the blog
+Write and publish in the [editor](#editor). Without it, with the port-forward running, use the API (`api/openapi.yaml`): create an asset, create a publication for the blog
 destination, then create a `create` operation.
 
 ## External database
@@ -131,6 +133,10 @@ To connect DEV.to from the editor, create the key that encrypts stored provider 
 ```bash
 kubectl -n hci create secret generic hci-keys --from-literal=HCI_SECRETS_KEY="$(openssl rand -hex 32)"
 ```
+
+## Email
+Create a secret with `HCI_SMTP_HOST`, `HCI_SMTP_PORT`, `HCI_SMTP_USERNAME`, `HCI_SMTP_PASSWORD` and `HCI_MAIL_FROM`, then set
+`mail.enabled: true` in `values.yaml`, where the name of the secret is. Sign-up and newsletters then appear.
 
 ## Backups
 The database holds posts, versions, images, subscribers and stored provider keys. With backups on, a full copy is
