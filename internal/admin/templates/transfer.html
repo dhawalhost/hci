@@ -1,0 +1,28 @@
+{{define "body"}}<div class="wrap page narrow">
+<h1 class="heading">Import and export</h1>
+{{with .Transfer.Done}}<section class="panel" role="status"><h2>From {{.From}}</h2>
+  <p>{{.Added}} added as drafts{{if .Known}}, {{.Known}} already here{{end}}{{if .Redirects}}, {{.Redirects}} old addresses set to lead to the new ones{{end}}.</p>
+  {{if .Left}}<p class="problem">{{.Left}} are left, because this took too long. Send the same file again to go on.</p>{{end}}
+  {{if .Skipped}}<p>Not imported:</p><ul>{{range .Skipped}}<li>{{.}}</li>{{end}}</ul>{{end}}
+  <p><a href="/?show=drafts">See the drafts</a></p>
+</section>{{end}}
+<section class="panel"><h2>Bring posts from another blog</h2>
+  <p>Every post becomes a draft with its old date and address. Nothing is public until you publish it. Sending a file twice does not make copies.</p>
+  <form method="post" action="/import" enctype="multipart/form-data"><input type="hidden" name="csrf" value="{{.CSRF}}">
+    <label class="field">Export file, up to 32 MB <input type="file" name="file" accept=".json,.xml,.zip" required></label>
+    <label class="field">Old blog's address (for Ghost) <input type="url" name="site" placeholder="https://old.example.com"></label>
+    <button class="pill hot">Import</button>
+  </form>
+  <details><summary>Where to get the file</summary><dl>
+    <dt>Ghost</dt><dd>Settings, Import/Export, Export content</dd>
+    <dt>WordPress</dt><dd>Tools, Export, All content</dd>
+    <dt>Medium</dt><dd>Settings, Security and apps, Download your information</dd>
+    <dt>Substack</dt><dd>Settings, Exports, Create new export</dd>
+  </dl></details>
+  <p class="lede tight">Pictures stay where they are now, so keep the old blog online until you have moved them. One Markdown file? Use <a href="/sources">Sources</a>.</p>
+</section>
+<section class="panel"><h2>Take everything with you</h2>
+  <p>One zip file: posts as Markdown, pictures, subscribers, comments, snippets, redirects and site settings. Older versions of posts and keys to other sites are not in it.</p>
+  <p><a class="pill" href="/export.zip" download>Export everything</a></p>
+</section>
+</div>{{end}}

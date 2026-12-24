@@ -2,10 +2,14 @@ package media
 
 import (
 	"bytes"
+	"encoding/base64"
+	"encoding/binary"
 	"image"
 	"image/jpeg"
 	"image/png"
 	"testing"
+
+	"golang.org/x/image/webp"
 )
 
 func TestPrepareStripsMetadataAndRejectsOthers(t *testing.T) {
@@ -54,5 +58,35 @@ func TestPrepareStripsMetadataAndRejectsOthers(t *testing.T) {
 	}
 	if _, _, _, err := Prepare(make([]byte, MaxBytes+1)); err != ErrTooLarge {
 		t.Error("size not limited", err)
+	}
+}
+
+func TestPrepareWebP(t *testing.T) {
+	small, _ := base64.StdEncoding.DecodeString("UklGRh4AAABXRUJQVlA4TBEAAAAvA0AAAAdQjyKXp/+BiOh/AAA=")
+	chunk := func(name string, data []byte) []byte {
+		b := append([]byte(name), binary.LittleEndian.AppendUint32(nil, uint32(len(data)))...)
+		if b = append(b, data...); len(data)%2 == 1 {
+			b = append(b, 0)
+		}
+		return b
+	}
+	// The same 4 by 2 picture as a phone saves it: with Exif and XMP around it.
+	body := append([]byte("WEBP"), chunk("VP8X", []byte{0x0C, 0, 0, 0, 3, 0, 0, 1, 0, 0})...)
+	body = append(append(append(body, small[12:]...), chunk("EXIF", []byte("GPS-SECRET!"))...), chunk("XMP ", []byte("XMP-SECRET"))...)
+	photo := append(append([]byte("RIFF"), binary.LittleEndian.AppendUint32(nil, uint32(len(body)))...), body...)
+	out, name, ct, err := Prepare(photo)
+	if err != nil || ct != "image/webp" || !nameRe.MatchString(name) {
+		t.Fatal(name, ct, err)
+	}
+	if bytes.Contains(out, []byte("SECRET")) || out[20] != 0 {
+		t.Fatalf("metadata kept: %x", out)
+	}
+	if img, err := webp.Decode(bytes.NewReader(out)); err != nil || img.Bounds().Dx() != 4 {
+		t.Fatal(err)
+	}
+	for _, bad := range [][]byte{photo[:20], photo[:len(photo)-8], append(photo[:16:16], bytes.Repeat([]byte{0xFF}, 40)...)} {
+		if _, _, _, err := Prepare(bad); err == nil {
+			t.Errorf("accepted %x", bad)
+		}
 	}
 }

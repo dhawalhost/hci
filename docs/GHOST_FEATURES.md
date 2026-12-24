@@ -1,0 +1,282 @@
+# Ghost, feature by feature, against HCI
+
+Read on 24 December 2026, for Ghost 6.x. The owner approved every phase except 5 (money), which waits. Phase 1 is
+built; the HCI column includes it.
+
+## How Ghost works
+
+Ghost is one Node.js program with a MySQL database and three parts:
+
+1. **Core**: a JSON API. The Content API is public and read-only. The Admin API writes, and needs a login or key.
+2. **Ghost Admin**: the app where people write and manage. It is only a client of the Admin API.
+3. **Theme**: Handlebars templates that turn posts into pages. Any other front end can use the Content API instead.
+
+How a post travels: write it in blocks ("cards") → choose who may read it → publish it to the site, send it as a
+newsletter, or both, now or later → readers sign up through a pop-up called Portal, with a link by email and no password
+→ some pay through Stripe → analytics show which post brought them.
+
+Around that sit outside services: Stripe for money, Mailgun for bulk email, Tinybird for analytics. Ghost(Pro) is the
+hosted version ($18 to $199 a month, billed yearly). The code is MIT licensed and can be self-hosted.
+
+**The main difference.** Ghost has one site and one copy of each post. HCI has one post with many copies, and knows
+when they stop matching. Ghost's business rests on members; HCI has email subscribers but no reader accounts yet.
+Reader accounts are therefore the base for about a third of this list.
+
+## Reading the tables
+
+- **Have**: works in HCI today. **Part**: some of it works. **No**: missing.
+- **Size**: S is a small change, M is a feature of its own, L is several features.
+- **Phase**: see "Build order". A dash means nothing to build; "Skip" is explained at the end.
+
+## 1. Writing
+
+| Ghost feature | HCI | Size | Phase | Note |
+| --- | --- | --- | --- | --- |
+| Rich editor, Markdown typed or pasted | Have | – | – | |
+| Images by upload, drag or paste, with alt text | Have | – | – | JPEG, PNG and GIF up to 5 MB |
+| Dividers, quotes, code blocks | Have | – | – | |
+| Version history with restore | Have | – | – | HCI goes further: branches and merge |
+| Post preview | Part | S | 1 | Missing: phone, email and "as a member" views |
+| Private preview link to share a draft | Have | – | – | Works for 14 days; can be stopped |
+| "/" menu to add a block | Have | – | – | |
+| Tables, footnotes, task lists | Part | S | 1 | The blog shows them; the rich editor falls back to Markdown |
+| Image captions and wide images | Have | – | – | |
+| WebP, image compression, responsive sizes | Part | M | 1 | WebP works, without its hidden data. No compression or sizes yet |
+| Image crop, resize, filters | No | M | 6 | |
+| Callout | Have | – | – | Written as `> [!TIP] Title`, so it stays readable elsewhere |
+| Toggle (open and close) | Have | – | – | Works without scripts |
+| Button | Have | – | – | |
+| Bookmark (link preview) | Have | – | – | Title and summary, no picture |
+| Gallery, up to 9 images | Have | – | – | |
+| Embeds: YouTube, Spotify and others | Have | – | – | YouTube, Vimeo, Spotify, SoundCloud and CodePen |
+| Audio, video and file | No | M | 6 | Needs file storage outside the database |
+| GIF search | No | S | 6 | Needs an outside service key |
+| Unsplash photos | No | S | 6 | Needs an outside service key |
+| Product card | No | S | 6 | |
+| Header card for landing pages | No | S | 6 | |
+| HTML card | No | M | Skip | |
+| Sign-up form inside a post | No | S | 3 | |
+| Call to action, aimed at a group of readers | No | M | 4 | |
+| Email-only block, with the reader's name | No | S | 3 | |
+| Public preview line in a paid post | No | S | 4 | |
+| Show or hide any block by reader type | No | M | 4 | |
+| Snippets (saved blocks) | Have | – | – | |
+| Keyboard shortcuts | Have | – | – | Listed beside the text |
+| Who is editing now | No | M | 6 | Only useful with a team |
+
+Custom blocks must survive as Markdown, or posts stop syncing with DEV.to, WordPress and git. Each block needs a plain
+form for places that cannot show it.
+
+## 2. Posts, pages and publishing
+
+| Ghost feature | HCI | Size | Phase | Note |
+| --- | --- | --- | --- | --- |
+| Publish, update, take down | Have | – | – | To several places at once; Ghost does one |
+| Schedule, reschedule, unschedule | Have | – | – | To several places at once, and by email |
+| Pages beside posts | Have | – | – | |
+| Tags with their own page | Have | – | – | Called topics |
+| Tag cover, description and feed | Have | – | – | |
+| Hidden tags | Part | S | 1 | `featured` and `series:` only |
+| Featured post | Have | – | – | Through the `featured` tag |
+| Excerpt, address, cover | Have | – | – | The address is fixed after the first save |
+| Change the publish date | Have | – | – | The date readers see; not in the future |
+| Choose a page template | No | M | 6 | |
+| Several authors on a post, author pages | No | M | 6 | Needs a team |
+| Post access: public, members, paid, chosen tiers | No | M | 4 | |
+| Delete a post for good | No | S | 1 | Conflicts with "revisions never change"; needs a decision |
+| Content filters, bulk edit | No | M | 6 | Bulk edit is from general knowledge |
+
+## 3. Design and site
+
+| Ghost feature | HCI | Size | Phase | Note |
+| --- | --- | --- | --- | --- |
+| Themes | Have | – | – | Four: Studio, Journal, Notebook, Dispatch |
+| Site search | Have | – | – | |
+| Accent colour, logo, icon, site cover | Have | – | – | A colour too pale to read is refused |
+| Heading and body fonts | Have | – | – | Fonts readers already have, so nothing is downloaded |
+| Navigation menu editor | Have | – | – | |
+| Announcement bar | Have | – | – | By reader type waits for phase 4 |
+| Redirects | Have | – | – | |
+| Share buttons | Have | – | – | Plain links, no scripts |
+| Theme settings | No | M | 6 | |
+| Upload a theme, edit theme code, theme checks | No | L | 6 | |
+| Custom routes and collections | No | M | 6 | Series cover part of the need |
+| Code injection | No | S | Skip | |
+| Toolbar for staff on the live site | No | S | 6 | |
+| Site in any language | No | M | 6 | |
+
+## 4. Search engines and AI search
+
+| Ghost feature | HCI | Size | Phase | Note |
+| --- | --- | --- | --- | --- |
+| Sitemap, RSS, robots, canonical link | Have | – | – | |
+| Social preview tags | Have | – | – | |
+| IndexNow ping | Have | – | – | As a bundled plugin |
+| Help for AI search | Have | – | – | `llms.txt` and a Markdown view of each post |
+| Structured data (schema.org) | Have | – | – | |
+| Own search title and description, own social cards | Have | – | – | |
+| Own canonical address per post | Have | – | – | |
+
+## 5. Newsletters
+
+| Ghost feature | HCI | Size | Phase | Note |
+| --- | --- | --- | --- | --- |
+| Send a post by email, unsubscribe link | Have | – | – | |
+| Subscribers confirm their address | Have | – | – | |
+| Test email to yourself, email preview | No | S | 3 | |
+| Email without publishing, or publish and email together | No | S | 3 | |
+| Schedule an email | Have | – | – | Together with the post |
+| Newsletter design: header, colours, fonts, footer | No | M | 3 | |
+| Sender name and reply-to in the editor | No | S | 3 | Set on the server today |
+| Several newsletters | No | M | 3 | |
+| Labels on subscribers | No | S | 3 | |
+| Segments and saved views | No | M | 3 | |
+| Open and click figures | No | M | 2 | Opens are unreliable: mail apps preload images |
+| "More like this / less like this" feedback | No | S | 3 | |
+| Warning when an email will be cut short | No | S | 3 | |
+| Fix links after sending | No | S | 3 | Comes with click counting |
+| Import and export subscribers | No | S | 3 | Ask for proof of consent on import |
+| Sign-up form to put on other sites | No | S | 3 | |
+| Sign-up spam protection | Part | S | 3 | Limits and confirmation exist |
+| Welcome email | No | S | 3 | |
+| Automations: trigger, wait, send | No | L | 3 | |
+| Lead magnets (a file for signing up) | No | S | 3 | An automation plus a file |
+| Automation figures | No | M | 3 | |
+
+## 6. Members and money
+
+| Ghost feature | HCI | Size | Phase | Note |
+| --- | --- | --- | --- | --- |
+| Reader accounts, login by email link or code | No | L | 4 | The base for the rest of this table |
+| Sign-up and account window (Portal) | No | M | 4 | As normal pages, since the blog runs no scripts |
+| Custom fields on members | No | M | 4 | |
+| Member list, search, filters, activity | Part | M | 4 | A plain subscriber list exists |
+| See the site as a member | No | S | 4 | |
+| Link that opens one paid post for anyone | No | S | 4 | |
+| Paid tiers, monthly and yearly | No | L | 5 | |
+| Free trials, complimentary plans | No | M | 5 | |
+| Offers and discounts | No | M | 5 | |
+| Offers when someone cancels | No | S | 5 | |
+| Tips | No | M | 5 | The simplest first payment feature |
+| Gift subscriptions | No | M | 5 | |
+| Apple Pay, Google Pay, checkout branding | No | S | 5 | From the payment provider |
+| Shipping address at checkout | No | S | 5 | |
+| Members-only podcasts (Transistor) | No | M | 6 | |
+| Referral programme (First Promoter) | No | M | 6 | |
+
+## 7. Comments, community and social
+
+| Ghost feature | HCI | Size | Phase | Note |
+| --- | --- | --- | --- | --- |
+| Comments with moderation | Have | – | – | Held until approved; the owner can reply |
+| Reader replies, likes, pins, sorting | No | M | 4 | |
+| Report, edit or delete own comment | No | S | 4 | Needs reader accounts |
+| Comments for members or paid members only | No | S | 4 | |
+| Email on a new comment or reply | Part | S | 3 | The editor lists comments waiting; no email |
+| Comment figures | No | S | 2 | |
+| Recommend other sites | No | S | 6 | |
+| Ghost Explore directory | No | – | Skip | |
+| Social web: follow, like, reply from Mastodon and others | No | L | 6 | ActivityPub |
+| Notes, reader and notifications for the social web | No | L | 6 | |
+| Bluesky and Threads through the social web | No | M | 6 | Needs ActivityPub first |
+
+## 8. Analytics
+
+| Ghost feature | HCI | Size | Phase | Note |
+| --- | --- | --- | --- | --- |
+| Visitors, views, top posts, sources, without cookies | No | L | 2 | |
+| Filters by date and reader type | No | S | 2 | Reader type waits for phase 4 |
+| Countries | No | S | 2 | Cloudflare can send the country |
+| Live visitor count | No | S | 2 | |
+| Growth of subscribers | No | S | 2 | |
+| Which post brought each sign-up | No | M | 2 | |
+| Newsletter figures | No | M | 2 | |
+| Figures for each post | No | S | 2 | HCI can add each other place's figures |
+| Income per month and what drives it | No | M | 5 | |
+| Outside analytics tools | No | S | Skip | |
+
+Pages are cached by browsers for a minute, and possibly by Cloudflare, so counting requests on our server misses some
+visits. A small image or script fetched on each view would count better, but the blog runs no scripts today. This is the first
+decision of phase 2.
+
+## 9. Team, security and data
+
+| Ghost feature | HCI | Size | Phase | Note |
+| --- | --- | --- | --- | --- |
+| Login | Have | – | – | Through a sign-in provider, for one owner |
+| Second factor, new-device check | Part | – | – | Belongs to the sign-in provider |
+| Activity log | Part | S | 6 | Shows publishing; Ghost also logs settings and staff |
+| Roles: owner, administrator, editor, author, contributor | No | L | 6 | |
+| Invite people, staff profiles, email alerts per person | No | M | 6 | |
+| Import from Ghost, Substack, Medium, WordPress and others | Have | – | – | Arrives as drafts. Pictures stay on the old site |
+| Export everything | Have | – | – | Latest version of each post; older versions are not in the file |
+
+## 10. For developers
+
+| Ghost feature | HCI | Size | Phase | Note |
+| --- | --- | --- | --- | --- |
+| Admin API | Part | M | 6 | Covers posts and publishing, not settings or subscribers |
+| Public read API | No | M | 6 | |
+| Webhooks | Part | S | 6 | Three publishing events; Ghost has 29 |
+| Custom integrations | Have | – | – | Plugins, with approval and signing |
+| Slack notice | Have | – | – | The bundled chat notice |
+| Zapier and n8n | No | M | 6 | Possible once there are more events |
+| JavaScript client | No | S | 6 | |
+| Storage, cache and login adapters | Part | M | 6 | |
+| Home Assistant | No | – | Skip | |
+
+## What HCI has and these Ghost pages do not mention
+
+- The same post on DEV.to, WordPress, Ghost and Hashnode, with a board that shows which copies fell behind.
+- Edits from two places merged by choice, never overwritten in silence.
+- Posts kept in a git repository.
+- A connection for AI assistants, with your approval before anything goes public.
+
+Do not lose these while catching up. Every feature above should work with them.
+
+## Build order
+
+| Phase | What you get | Depends on |
+| --- | --- | --- |
+| **1. Write and publish** | Scheduling, blocks and "/" menu, pages, branding, menu, announcement bar, redirects, import and export, search settings | Nothing |
+| **2. Know your readers** | Visits, sources, growth and newsletter figures on one page | A choice on how to count |
+| **3. A real newsletter** | Design, test sends, segments, several newsletters, welcome emails, automations | Phase 1 scheduling, phase 2 click counting |
+| **4. Members** | Reader accounts, members-only posts, better comments | Phase 3 labels |
+| **5. Money** | Tips first, then paid tiers, offers and gifts | Phase 4, and a payment provider |
+| **6. Team, social web, developers** | Roles, ActivityPub, custom themes, wider API, media | Mostly independent; pull forward what you need |
+
+Phase 1 is built. Left over from it: phone and email previews, tables and footnotes in the rich editor, picture sizes,
+and deleting a post for good, which needs a decision because versions never change.
+
+## Decisions needed before some phases
+
+1. **Payments.** Ghost uses Stripe. A third-party article says Stripe is invite-only in India, so the roadmap suggests
+   Razorpay with UPI. Its terms for recurring payments, and the tax duties, are not checked.
+2. **Position.** The [roadmap](ROADMAP.md) said "Do not rebuild Ghost". Building all of this changes that. The
+   suggestion is to catch up in the order above while keeping the sync board as the reason to choose HCI.
+3. **Reader accounts** mean holding more personal data: a privacy page, deletion on request, and account security.
+4. **Email cost.** Large lists and automations may need a paid plan with our email provider. Not checked.
+
+## Skip, and why
+
+- **HTML card and code injection**: they let any script run on the blog, which its security policy forbids. Safe
+  blocks and named embeds cover most uses.
+- **Outside analytics tools**: they need scripts and often cookies. Phase 2 replaces them.
+- **Ghost Explore**: it is Ghost's own directory of Ghost sites.
+- **Home Assistant**: a niche link, and a plugin could do it.
+- **Hosting features** (plans, uptime promises, free domains, support): these belong to a hosting business.
+
+## Sources and limits
+
+- Help: https://ghost.org/help/manual/ and its pages on cards, post settings, publishing, tags, access, snippets,
+  redirects, design, announcement bar, Portal, sign-up forms, email design, feedback, comments, recommendations,
+  offers, tips, gifts, automations, analytics, imports, exports, team, history and the social web.
+- Developer documents: https://docs.ghost.org/ (architecture, configuration, themes, routing, Admin API, webhooks,
+  newsletters).
+- Releases: https://ghost.org/changelog/ from January 2025 to December 2026, https://ghost.org/changelog/6/ and
+  https://ghost.org/pricing/ .
+- Stripe in India: https://www.worklancio.in/blog/razorpay-vs-stripe (third party).
+
+Changelog features were read from the one-line summaries, not each full entry. Some help pages were seen only by name:
+free trials, complimentary plans, seeing the site as a member, and Apple and Google Pay. Theme helper lists were not
+read. Ghost was not installed or tried. The HCI column comes from reading the code, not from testing each row.

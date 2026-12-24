@@ -46,18 +46,32 @@ func CanonicalJSON(doc CanonicalDocument, ver int) ([]byte, error) {
 		b.WriteByte('}')
 	}
 	b.WriteString(`],"metadata":{`)
-	if doc.Metadata.Cover != "" {
-		b.WriteString(`"cover":`)
-		writeString(&b, doc.Metadata.Cover)
-		b.WriteByte(',')
+	// Keys in order. Optional ones are written only when set: they were added
+	// later, and the hash of a document without them must not change.
+	optional := func(key, value string) {
+		if value != "" {
+			b.WriteString(`"` + key + `":`)
+			writeString(&b, value)
+			b.WriteByte(',')
+		}
 	}
+	optional("canonical_url", doc.Metadata.CanonicalURL)
+	optional("cover", doc.Metadata.Cover)
+	optional("date", doc.Metadata.Date)
 	b.WriteString(`"description":`)
 	writeString(&b, doc.Metadata.Description)
-	b.WriteString(`,"locale":`)
+	b.WriteByte(',')
+	optional("kind", doc.Metadata.Kind)
+	b.WriteString(`"locale":`)
 	writeString(&b, doc.Metadata.Locale)
-	b.WriteString(`,"slug":`)
+	b.WriteByte(',')
+	optional("search_description", doc.Metadata.SearchDescription)
+	optional("search_title", doc.Metadata.SearchTitle)
+	b.WriteString(`"slug":`)
 	writeString(&b, doc.Metadata.Slug)
-	b.WriteString(`,"tags":[`)
+	b.WriteByte(',')
+	optional("social_image", doc.Metadata.SocialImage)
+	b.WriteString(`"tags":[`)
 	for i, t := range doc.Metadata.Tags {
 		if i > 0 {
 			b.WriteByte(',')

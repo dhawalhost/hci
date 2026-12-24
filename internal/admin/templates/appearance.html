@@ -13,4 +13,39 @@
     {{if $.BlogURL}}<a class="pill" href="{{$.BlogURL}}/?theme={{.Key}}" target="_blank" rel="noreferrer">Preview {{.Name}}</a>{{end}}
   </div>
 </li>{{end}}</ul>
+{{with .Appearance.Site}}<form class="site" method="post" action="/appearance/site" enctype="multipart/form-data">
+  <input type="hidden" name="csrf" value="{{$.CSRF}}">
+  <section class="panel"><h2>Brand</h2>
+    <label class="check"><input type="checkbox" name="own_accent" value="1" {{if .Accent}}checked{{end}}> Use my own colour for links and buttons</label>
+    <label class="field">Colour <input type="color" name="accent" value="{{if .Accent}}{{.Accent}}{{else}}#2433d0{{end}}"></label>
+    {{template "pic" (dict "Name" "logo" "Label" "Logo, shown instead of the blog's name" "At" .Logo)}}
+    {{template "pic" (dict "Name" "icon" "Label" "Icon for the browser tab" "At" .Icon)}}
+    {{template "pic" (dict "Name" "social" "Label" "Picture for shared links, when a post has no cover" "At" .SocialImage)}}
+    <label class="field">Font for headings <select name="head_font"><option value="">The theme's own</option>{{$now := .HeadFont}}{{range .Fonts}}<option value="{{.Key}}" {{if eq .Key $now}}selected{{end}}>{{.Name}}</option>{{end}}</select></label>
+    <label class="field">Font for text <select name="body_font"><option value="">The theme's own</option>{{$now = .BodyFont}}{{range .Fonts}}<option value="{{.Key}}" {{if eq .Key $now}}selected{{end}}>{{.Name}}</option>{{end}}</select></label>
+  </section>
+  <section class="panel"><h2>Menu</h2>
+    <p class="lede tight">Leave all empty for the usual menu. Save to get more rows.</p>
+    <ol class="pairs">{{range .Menu}}<li><input name="menu_label" value="{{.Label}}" maxlength="40" aria-label="Name" placeholder="Name"><input name="menu_url" value="{{.URL}}" aria-label="Address" placeholder="/about or https://"></li>{{end}}</ol>
+  </section>
+  <section class="panel"><h2>Announcement</h2>
+    <p class="lede tight">A line at the top of every page. Leave it empty to hide it.</p>
+    <label class="field">Text <input name="announcement" value="{{.Announcement.Label}}" maxlength="200"></label>
+    <label class="field">Link (optional) <input name="announcement_url" value="{{.Announcement.URL}}" placeholder="/posts/news or https://"></label>
+  </section>
+  <section class="panel"><h2>Sharing</h2>
+    <label class="check"><input type="checkbox" name="share" value="1" {{if .Share}}checked{{end}}> Show share links under each post</label>
+  </section>
+  {{if .Topics}}<section class="panel"><h2>Topics</h2>
+    {{range $i, $t := .Topics}}<details><summary>{{$t.Name}}</summary><input type="hidden" name="topic" value="{{$t.Name}}">
+      <label class="field">About this topic <input name="topic_about_{{$i}}" value="{{$t.About}}" maxlength="500"></label>
+      {{template "pic" (dict "Name" (printf "topic_cover_%d" $i) "Label" "Picture" "At" $t.Cover)}}</details>{{end}}
+  </section>{{end}}
+  <section class="panel"><h2>Redirects</h2>
+    <p class="lede tight">One a line: the old address, then the new one. Add 302 if it is only for now. A redirect works only where no page exists.</p>
+    <label class="field">Redirects <textarea name="redirects" rows="5" spellcheck="false" placeholder="/old-post /posts/new-post">{{.Redirects}}</textarea></label>
+  </section>
+  <p class="actions"><button class="pill hot">Save</button></p>
+</form>{{end}}
 </div>{{end}}
+{{define "pic"}}<div class="pick">{{if .At}}<img src="{{.At}}" alt="">{{end}}<label class="field">{{.Label}} <input type="file" name="{{.Name}}" accept="image/jpeg,image/png,image/gif,image/webp"></label>{{if .At}}<label class="check"><input type="checkbox" name="{{.Name}}_remove" value="1"> Remove</label>{{end}}</div>{{end}}

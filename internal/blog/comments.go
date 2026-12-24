@@ -113,6 +113,10 @@ func (s *server) comment(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, back, http.StatusSeeOther)
 		return
 	}
+	if p, err := s.store.Get(r.Context(), slug); err == nil && p.Page {
+		s.missing(w, r, http.StatusNotFound) // pages have no comments
+		return
+	}
 	t := &talk{Name: clean(strings.ReplaceAll(r.PostForm.Get("name"), "\n", " ")),
 		Body: clean(strings.ReplaceAll(r.PostForm.Get("comment"), "\r\n", "\n"))}
 	status := http.StatusBadRequest

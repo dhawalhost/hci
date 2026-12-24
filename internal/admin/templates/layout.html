@@ -19,12 +19,15 @@
     <details class="more">
       <summary>More{{with .Waiting}} <em>{{.}}</em>{{end}}</summary>
       <div>
+        <a href="/new?type=page">New page</a>
         <a href="/approvals">Approvals{{with .Asking}} <em>{{.}}</em>{{end}}</a>
         <a href="/conflicts">Conflicts{{with .Clashing}} <em>{{.}}</em>{{end}}</a>
         <a href="/comments" {{if eq .Section "comments"}}aria-current="page"{{end}}>Comments{{with .Commented}} <em>{{.}}</em>{{end}}</a>
         <a href="/appearance" {{if eq .Section "appearance"}}aria-current="page"{{end}}>Appearance</a>
+        <a href="/snippets" {{if eq .Section "snippets"}}aria-current="page"{{end}}>Snippets</a>
         <a href="/activity">Activity</a>
         <a href="/sources">Sources</a>
+        <a href="/transfer" {{if eq .Section "transfer"}}aria-current="page"{{end}}>Import and export</a>
         <a href="/connections">Connections</a>
         {{if .HasPlugins}}<a href="/plugins" {{if eq .Section "plugins"}}aria-current="page"{{end}}>Plugins</a>{{end}}
         {{with .BlogURL}}<a href="{{.}}" target="_blank" rel="noreferrer">View blog</a>{{end}}

@@ -23,7 +23,18 @@ type DocumentMetadata struct {
 	Locale      string   `json:"locale,omitempty"`
 	Tags        []string `json:"tags,omitempty"`
 	Cover       string   `json:"cover,omitempty"` // picture address: /media/... or https
+
+	// Each of these is hashed only when set, so earlier documents keep their hash.
+	Kind              string `json:"kind,omitempty"`          // "page", or empty for a post
+	Date              string `json:"date,omitempty"`          // RFC 3339; overrides the first publication time
+	CanonicalURL      string `json:"canonical_url,omitempty"` // where the original lives, if not here
+	SearchTitle       string `json:"search_title,omitempty"`
+	SearchDescription string `json:"search_description,omitempty"`
+	SocialImage       string `json:"social_image,omitempty"` // as Cover
 }
+
+// KindPage marks a document that stands on its own, such as "Now" or "Contact".
+const KindPage = "page"
 
 type Block struct {
 	ID         string          `json:"id"`

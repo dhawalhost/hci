@@ -31,10 +31,29 @@ func (q Queries) SetTheme(ctx context.Context, ws identity.ID, key string) error
 type appearancePage struct {
 	Themes  []blog.Theme
 	Current string
+	Site    *sitePage
 }
 
 func (s *server) appearance(w http.ResponseWriter, r *http.Request, sess session) {
-	current, err := s.svc.Data.Theme(r.Context(), s.ws)
+	msg := ""
+	if r.URL.Query().Get("saved") != "" {
+		msg = "Saved. The blog changes within a minute."
+	}
+	s.showAppearance(w, r, sess, http.StatusOK, msg, nil, "")
+}
+
+// showAppearance shows the page, with what the owner just typed if it was refused.
+func (s *server) showAppearance(w http.ResponseWriter, r *http.Request, sess session, status int, msg string, typed *blog.Settings, redirects string) {
+	ctx := r.Context()
+	current, err := s.svc.Data.Theme(ctx, s.ws)
+	var v blog.Settings
+	if err == nil {
+		v, err = s.svc.Data.SiteSettings(ctx, s.ws)
+	}
+	var topics []string
+	if err == nil {
+		topics, err = s.svc.Data.Topics(ctx, s.ws)
+	}
 	if err != nil {
 		s.fail(w, r, sess, err, "")
 		return
@@ -42,12 +61,15 @@ func (s *server) appearance(w http.ResponseWriter, r *http.Request, sess session
 	if !blog.ValidTheme(current) {
 		current = blog.Themes[0].Key
 	}
-	p := page{Title: "Appearance", Email: sess.Email, CSRF: sess.CSRF, Section: "appearance",
-		Appearance: &appearancePage{Themes: blog.Themes, Current: current}}
-	if r.URL.Query().Get("saved") != "" {
-		p.Message = "Saved. The blog changes within a minute."
+	if typed != nil {
+		v = *typed
 	}
-	s.render(w, http.StatusOK, "appearance", p)
+	site := settingsForm(v, topics)
+	if typed != nil {
+		site.Redirects = redirects
+	}
+	s.render(w, status, "appearance", page{Title: "Appearance", Email: sess.Email, CSRF: sess.CSRF, Section: "appearance", Message: msg,
+		Appearance: &appearancePage{Themes: blog.Themes, Current: current, Site: site}})
 }
 
 func (s *server) chooseTheme(w http.ResponseWriter, r *http.Request, sess session) {

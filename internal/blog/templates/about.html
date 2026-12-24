@@ -1,6 +1,8 @@
 {{define "main"}}
-<article class="column">
-  <h1 class="heading">About</h1>
+<article class="column standalone">
+  <h1 class="heading">{{if .Post.Title}}{{.Post.Title}}{{else}}About{{end}}</h1>
+  {{with .Post.Description}}<p class="standfirst">{{.}}</p>{{end}}
+  {{with .Post.Cover}}<p><img src="{{.}}" alt=""></p>{{end}}
   <div class="prose">{{.Body}}</div>
 </article>
 {{end}}

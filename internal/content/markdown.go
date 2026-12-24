@@ -192,6 +192,29 @@ func splitFrontmatter(text string, lim Limits) (*frontmatter, string, error) {
 		fm.warnings = append(fm.warnings, ParseWarning{Kind: "invalid_cover", Detail: "cover must be /media/... or an https address"})
 		fm.meta.Cover = ""
 	}
+	str("search_title", &fm.meta.SearchTitle)
+	str("search_description", &fm.meta.SearchDescription)
+	str("canonical_url", &fm.meta.CanonicalURL)
+	str("social_image", &fm.meta.SocialImage)
+	drop := func(ok bool, key string, dst *string, want string) {
+		if *dst != "" && !ok {
+			fm.warnings = append(fm.warnings, ParseWarning{Kind: "frontmatter_value", Detail: key + " " + want + "; kept only in original frontmatter"})
+			*dst = ""
+		}
+	}
+	drop(validCanonical(fm.meta.CanonicalURL), "canonical_url", &fm.meta.CanonicalURL, "must be an https address")
+	drop(validCover(fm.meta.SocialImage), "social_image", &fm.meta.SocialImage, "must be /media/... or an https address")
+	// Other tools use "type" for their own kinds, so only "page" means anything here.
+	if v, _ := obj["type"].(string); v == KindPage {
+		fm.meta.Kind = KindPage
+	}
+	if v, ok := obj["date"].(string); ok {
+		if d, ok := ParseDate(v); ok {
+			fm.meta.Date = d
+		} else {
+			fm.warnings = append(fm.warnings, ParseWarning{Kind: "frontmatter_value", Detail: "date was not understood; kept only in original frontmatter"})
+		}
+	}
 	if fm.meta.Slug != "" && !validSlug(fm.meta.Slug) {
 		fm.warnings = append(fm.warnings, ParseWarning{Kind: "frontmatter_value", Detail: "slug is not a valid slug; kept only in original frontmatter"})
 		fm.meta.Slug = ""

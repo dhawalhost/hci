@@ -34,9 +34,11 @@ import (
 	"github.com/dhawalhost/hci/internal/identity"
 	"github.com/dhawalhost/hci/internal/media"
 	"github.com/dhawalhost/hci/internal/persistence/postgres"
+	"github.com/dhawalhost/hci/internal/platform/wake"
 	"github.com/dhawalhost/hci/internal/plugins"
 	"github.com/dhawalhost/hci/internal/plugins/pluginstub"
 	"github.com/dhawalhost/hci/internal/publishing"
+	"github.com/dhawalhost/hci/internal/schedule"
 	"github.com/dhawalhost/hci/internal/secrets"
 	"github.com/dhawalhost/hci/internal/testutil/pgtest"
 )
@@ -88,6 +90,13 @@ func TestE2EServer(t *testing.T) {
 	}()
 	defer func() { stop(); <-done }()
 
+	timeWake := wake.New()
+	runner := &schedule.Runner{Book: schedule.Book{Pool: db.Runtime.Pool}, Publishing: pubs, Newsletter: &newsletter.List{Pool: db.Runtime.Pool},
+		Clock: time.Now, Log: quiet, Wake: timeWake.C()}
+	timed := make(chan struct{})
+	go func() { defer close(timed); runner.Run(ctx, time.Minute) }()
+	defer func() { stop(); <-timed }()
+
 	serve := func(addr string, h http.Handler) {
 		l, err := net.Listen("tcp", addr)
 		if err != nil {
@@ -103,7 +112,7 @@ func TestE2EServer(t *testing.T) {
 		AllowedEmails: []string{"owner@example.com"}, SessionKey: strings.Repeat("k", 32), WorkspaceID: wsID},
 		admin.Services{Content: app.NewContentService(db.Runtime, ids, time.Now), Publishing: pubs,
 			Posts: admin.PostList{Pool: db.Runtime.Pool}, Media: &pictures,
-			Data: admin.Queries{Pool: db.Runtime.Pool}, BlogURL: blogURL, BlogTitle: "Dhawal Host", Newsletter: &newsletter.List{Pool: db.Runtime.Pool}, Plugins: pluginSvc}, quiet, time.Now)
+			Data: admin.Queries{Pool: db.Runtime.Pool}, BlogURL: blogURL, BlogTitle: "Dhawal Host", Newsletter: &newsletter.List{Pool: db.Runtime.Pool}, Plugins: pluginSvc, Wake: timeWake.Kick}, quiet, time.Now)
 	if err != nil {
 		t.Fatal(err)
 	}

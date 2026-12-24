@@ -67,6 +67,13 @@ type page struct {
 	Older       *Post
 	Newer       *Post
 	Talk        *talk
+
+	Look   look
+	Hidden bool // a draft behind a private link
+	Data   any  // schema.org description, for search engines
+	Shares []Link
+	About  TopicInfo
+	Feed   string // a feed of just these posts
 }
 
 // NewHandler serves the site. ping may be nil; otherwise it backs /readyz.
@@ -120,6 +127,10 @@ func NewHandler(site Site, store Store, log *slog.Logger, ping func(context.Cont
 	mux.HandleFunc("GET /posts/{slug}", s.post)
 	mux.HandleFunc("POST /posts/{slug}/comments", s.comment)
 	mux.HandleFunc("GET /topics/{topic}", s.topic)
+	mux.HandleFunc("GET /topics/{topic}/feed.xml", s.topicFeed)
+	mux.HandleFunc("GET /preview/{token}", s.draft)
+	mux.HandleFunc("GET /{page}", s.page)
+	mux.HandleFunc("GET /site.css", s.siteStyle)
 	mux.HandleFunc("GET /covers/{name}", s.cover)
 	mux.HandleFunc("GET /about", s.aboutPage)
 	mux.HandleFunc("GET /search", s.search)
@@ -182,7 +193,7 @@ func secure(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
 		h.Set("Content-Security-Policy",
-			"default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self' https:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
+			"default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self' https:; frame-src "+ownedblog.FrameSources+"; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("Referrer-Policy", "strict-origin-when-cross-origin")
 		next.ServeHTTP(w, r)
@@ -192,6 +203,10 @@ func secure(next http.Handler) http.Handler {
 func (s *server) render(w http.ResponseWriter, r *http.Request, status int, name string, p page) {
 	p.Site, p.CSSVersion = s.site, s.cssVersion
 	p.Theme, p.Preview = s.theme(r)
+	p.Look = s.look(r.Context())
+	if p.Image == "" {
+		p.Image = s.absolute(p.Look.SocialImage)
+	}
 	p.Reading, p.Path = readAppearance(r), r.URL.RequestURI()
 	if p.Type == "" {
 		p.Type = "website"
@@ -205,7 +220,9 @@ func (s *server) render(w http.ResponseWriter, r *http.Request, status int, name
 	// A page dressed for one reader must not be handed to the next.
 	w.Header().Set("Vary", "Cookie")
 	if status == http.StatusOK {
-		if _, err := r.Cookie(appearanceCookie); err == nil || p.Preview {
+		if _, err := r.Cookie(appearanceCookie); p.Hidden {
+			w.Header().Set("Cache-Control", "no-store")
+		} else if err == nil || p.Preview {
 			w.Header().Set("Cache-Control", "private, max-age=60")
 		} else {
 			w.Header().Set("Cache-Control", "public, max-age=60")
@@ -220,9 +237,8 @@ func (s *server) fail(w http.ResponseWriter, r *http.Request, err error) {
 	http.Error(w, "Something went wrong.", http.StatusInternalServerError)
 }
 
-func (s *server) postURL(slug string) string {
-	return s.site.BaseURL + "/posts/" + url.PathEscape(slug)
-}
+// at is the whole address of a post or page.
+func (s *server) at(p Post) string { return s.site.BaseURL + p.Path() }
 
 func (s *server) home(w http.ResponseWriter, r *http.Request) {
 	posts, err := s.store.List(r.Context(), listLimit)
@@ -234,14 +250,14 @@ func (s *server) home(w http.ResponseWriter, r *http.Request) {
 		Canonical: s.site.BaseURL + "/", Posts: lead(posts), Years: byYear(posts), Series: seriesList(posts), Topics: topics(posts)})
 }
 
-func (s *server) topic(w http.ResponseWriter, r *http.Request) {
+// aboutTopic lists the posts on the topic in the address. ok is false once it has answered.
+func (s *server) aboutTopic(w http.ResponseWriter, r *http.Request) (name string, posts, all []Post, ok bool) {
 	all, err := s.store.List(r.Context(), listLimit)
 	if err != nil {
 		s.fail(w, r, err)
 		return
 	}
-	name := r.PathValue("topic")
-	var posts []Post
+	name = r.PathValue("topic")
 	for _, p := range all {
 		if slices.Contains(labels(p.Tags), name) {
 			posts = append(posts, p)
@@ -251,7 +267,29 @@ func (s *server) topic(w http.ResponseWriter, r *http.Request) {
 		s.missing(w, r, http.StatusNotFound)
 		return
 	}
-	s.render(w, r, http.StatusOK, "home", page{Title: name + " · " + s.site.Title, Description: "Posts about " + name,
+	return name, posts, all, true
+}
+
+func (s *server) topicFeed(w http.ResponseWriter, r *http.Request) {
+	name, posts, _, ok := s.aboutTopic(w, r)
+	if ok {
+		at := s.site.BaseURL + "/topics/" + url.PathEscape(name)
+		s.writeFeed(w, name+" · "+s.site.Title, at, at+"/feed.xml", posts[:min(feedLimit, len(posts))])
+	}
+}
+
+func (s *server) topic(w http.ResponseWriter, r *http.Request) {
+	name, posts, all, ok := s.aboutTopic(w, r)
+	if !ok {
+		return
+	}
+	info := s.settings(r.Context()).Topics[name]
+	description := info.About
+	if description == "" {
+		description = "Posts about " + name
+	}
+	s.render(w, r, http.StatusOK, "home", page{Title: name + " · " + s.site.Title, Description: description, About: info,
+		Image: s.absolute(info.Cover), Feed: "/topics/" + url.PathEscape(name) + "/feed.xml",
 		Canonical: s.site.BaseURL + "/topics/" + url.PathEscape(name), Posts: posts, Years: byYear(posts), Series: seriesList(all), Topics: topics(all), Topic: name})
 }
 
@@ -294,6 +332,10 @@ func (s *server) showPost(w http.ResponseWriter, r *http.Request, status int, sl
 		s.gone(w, r, err)
 		return
 	}
+	if p.Page {
+		http.Redirect(w, r, p.Path(), http.StatusMovedPermanently)
+		return
+	}
 	var section *talk
 	if store, ok := s.store.(commentStore); ok {
 		list, open, err := store.Comments(r.Context(), slug)
@@ -313,9 +355,94 @@ func (s *server) showPost(w http.ResponseWriter, r *http.Request, status int, sl
 		return
 	}
 	older, newer := neighbours(p, all)
-	s.render(w, r, status, "post", page{Title: p.Title + " · " + s.site.Title, Description: p.Description,
-		Canonical: s.postURL(p.Slug), Type: "article", Post: p, Image: s.absolute(p.Cover),
-		Contents: contents(p.HTML), Related: related(p, all, 3), Parts: inSeries(p, all), Older: older, Newer: newer, Talk: section,
+	v := s.article(p)
+	v.Contents, v.Related, v.Parts, v.Older, v.Newer, v.Talk = contents(p.HTML), related(p, all, 3), inSeries(p, all), older, newer, section
+	v.Shares = shares(p.Title, s.at(p))
+	s.render(w, r, status, "post", v)
+}
+
+// article is the head of a post's or page's document.
+func (s *server) article(p Post) page {
+	first := func(a, b string) string {
+		if a != "" {
+			return a
+		}
+		return b
+	}
+	title := first(p.SearchTitle, p.Title+" · "+s.site.Title)
+	v := page{Title: title, Description: first(p.SearchDescription, p.Description), Canonical: first(p.Original, s.at(p)),
+		Type: "article", Post: p, Image: s.absolute(first(p.SocialImage, p.Cover)),
+		Body: template.HTML(p.HTML)} // #nosec G203 -- produced by ownedblog.Render
+	kind := "BlogPosting"
+	if p.Page {
+		v.Type, kind = "website", "WebPage"
+	}
+	data := map[string]any{"@context": "https://schema.org", "@type": kind, "headline": p.Title, "name": p.Title, "url": v.Canonical,
+		"datePublished": p.Published.UTC().Format(time.RFC3339), "dateModified": p.Updated.UTC().Format(time.RFC3339),
+		"author":    map[string]any{"@type": "Person", "name": s.site.Author, "url": s.site.BaseURL + "/about"},
+		"publisher": map[string]any{"@type": "Organization", "name": s.site.Title, "url": s.site.BaseURL + "/"}}
+	if v.Description != "" {
+		data["description"] = v.Description
+	}
+	if v.Image != "" {
+		data["image"] = v.Image
+	}
+	if t := labels(p.Tags); len(t) > 0 {
+		data["keywords"] = strings.Join(t, ", ")
+	}
+	v.Data = data
+	return v
+}
+
+// shares are plain links: the sites learn of the reader only if they are followed.
+func shares(title, at string) []Link {
+	q := func(base string, kv ...string) string {
+		v := url.Values{}
+		for i := 0; i < len(kv); i += 2 {
+			v.Set(kv[i], kv[i+1])
+		}
+		return base + "?" + strings.ReplaceAll(v.Encode(), "+", "%20")
+	}
+	return []Link{
+		{"LinkedIn", q("https://www.linkedin.com/sharing/share-offsite/", "url", at)},
+		{"X", q("https://x.com/intent/post", "text", title, "url", at)},
+		{"Bluesky", q("https://bsky.app/intent/compose", "text", title+" "+at)},
+		{"WhatsApp", q("https://wa.me/", "text", title+" "+at)},
+		{"Email", q("mailto:", "subject", title, "body", at)},
+	}
+}
+
+// page serves a page at /its-name. A post asked for that way, as other blogs
+// address them, is sent to where it lives.
+func (s *server) page(w http.ResponseWriter, r *http.Request) {
+	p, err := s.store.Get(r.Context(), r.PathValue("page"))
+	switch {
+	case err != nil:
+		s.gone(w, r, err)
+	case !p.Page:
+		http.Redirect(w, r, p.Path(), http.StatusMovedPermanently)
+	default:
+		s.render(w, r, http.StatusOK, "about", s.article(p))
+	}
+}
+
+// draft shows an unpublished post to someone holding its private link.
+func (s *server) draft(w http.ResponseWriter, r *http.Request) {
+	store, ok := s.store.(interface {
+		Draft(context.Context, string) (Post, error)
+	})
+	if !ok || len(r.PathValue("token")) > 100 {
+		s.missing(w, r, http.StatusNotFound)
+		return
+	}
+	p, err := store.Draft(r.Context(), r.PathValue("token"))
+	if err != nil {
+		s.gone(w, r, err)
+		return
+	}
+	// The address is a secret: do not hand it to the places the draft links to.
+	w.Header().Set("Referrer-Policy", "no-referrer")
+	s.render(w, r, http.StatusOK, "post", page{Title: p.Title + " · draft", Type: "article", Hidden: true, Post: p,
 		Body: template.HTML(p.HTML)}) // #nosec G203 -- produced by ownedblog.Render
 }
 
@@ -328,11 +455,24 @@ func (s *server) absolute(u string) string {
 }
 
 func (s *server) aboutPage(w http.ResponseWriter, r *http.Request) {
+	// A page the owner published as "about" replaces the text from the settings file.
+	if p, err := s.store.Get(r.Context(), "about"); err == nil && p.Page {
+		s.render(w, r, http.StatusOK, "about", s.article(p))
+		return
+	}
 	s.render(w, r, http.StatusOK, "about", page{Title: "About · " + s.site.Title, Description: s.site.Tagline,
 		Canonical: s.site.BaseURL + "/about", Body: s.about})
 }
 
 func (s *server) missing(w http.ResponseWriter, r *http.Request, status int) {
+	if s.moved(w, r) {
+		return
+	}
+	// Other blogs end their addresses with a slash.
+	if at := tidy(r.URL.Path); r.Method == http.MethodGet && at != r.URL.Path && strings.HasPrefix(at, "/") && !strings.HasPrefix(at, "//") {
+		http.Redirect(w, r, (&url.URL{Path: at, RawQuery: r.URL.RawQuery}).RequestURI(), http.StatusMovedPermanently)
+		return
+	}
 	title := "Page not found"
 	if status == http.StatusGone {
 		title = "Post removed"
@@ -374,18 +514,21 @@ func (s *server) feed(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	f := atomFeed{Title: s.site.Title, ID: s.site.BaseURL + "/", Author: s.site.Author,
-		Links: []atomLink{{Href: s.site.BaseURL + "/"}, {Href: s.site.BaseURL + "/feed.xml", Rel: "self"}}}
+	s.writeFeed(w, s.site.Title, s.site.BaseURL+"/", s.site.BaseURL+"/feed.xml", list)
+}
+
+func (s *server) writeFeed(w http.ResponseWriter, title, home, self string, list []Post) {
+	f := atomFeed{Title: title, ID: home, Author: s.site.Author, Links: []atomLink{{Href: home}, {Href: self, Rel: "self"}}}
 	newest := time.Unix(0, 0)
 	for _, p := range list {
 		if p.Updated.After(newest) {
 			newest = p.Updated
 		}
-		e := atomEntry{Title: p.Title, ID: s.postURL(p.Slug), Link: atomLink{Href: s.postURL(p.Slug)},
+		e := atomEntry{Title: p.Title, ID: s.at(p), Link: atomLink{Href: s.at(p)},
 			Published: p.Published.UTC().Format(time.RFC3339), Updated: p.Updated.UTC().Format(time.RFC3339),
 			Summary: p.Description}
 		// Feed readers need whole addresses.
-		e.Content.Type, e.Content.Body = "html", strings.ReplaceAll(p.HTML, `src="/media/`, `src="`+s.site.BaseURL+`/media/`)
+		e.Content.Type, e.Content.Body = "html", strings.ReplaceAll(ownedblog.Portable(p.HTML), `src="/media/`, `src="`+s.site.BaseURL+`/media/`)
 		f.Entries = append(f.Entries, e)
 	}
 	f.Updated = newest.UTC().Format(time.RFC3339)
@@ -407,8 +550,25 @@ func (s *server) sitemap(w http.ResponseWriter, r *http.Request) {
 		XMLName xml.Name     `xml:"http://www.sitemaps.org/schemas/sitemap/0.9 urlset"`
 		URLs    []sitemapURL `xml:"url"`
 	}{URLs: []sitemapURL{{Loc: s.site.BaseURL + "/"}, {Loc: s.site.BaseURL + "/about"}, {Loc: s.site.BaseURL + "/archive"}}}
+	if pages, ok := s.store.(interface {
+		Pages(context.Context) ([]Post, error)
+	}); ok {
+		more, err := pages.Pages(r.Context())
+		if err != nil {
+			s.fail(w, r, err)
+			return
+		}
+		for _, p := range more {
+			if p.Slug != "about" { // listed already
+				list = append(list, p)
+			}
+		}
+	}
 	for _, p := range list {
-		set.URLs = append(set.URLs, sitemapURL{Loc: s.postURL(p.Slug), LastMod: p.Updated.UTC().Format(time.DateOnly)})
+		if p.Original != "" {
+			continue // search engines should list the original
+		}
+		set.URLs = append(set.URLs, sitemapURL{Loc: s.at(p), LastMod: p.Updated.UTC().Format(time.DateOnly)})
 	}
 	writeXML(w, "application/xml; charset=utf-8", set)
 }

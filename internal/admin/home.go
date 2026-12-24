@@ -36,6 +36,10 @@ func (q Queries) Todo(ctx context.Context, ws identity.ID) ([]Todo, error) {
 		SELECT 'comment', o.id, '', o.title, max(c.created_at) FROM comments c
 		  JOIN owned_blog_posts o ON o.workspace_id=c.workspace_id AND o.id=c.post_id
 		  WHERE c.workspace_id=$1 AND NOT c.approved GROUP BY o.id, o.title
+		UNION ALL
+		SELECT 'schedule', a.id, a.id, `+titleOf+`, x.publish_at FROM scheduled_posts x
+		  JOIN content_assets a ON a.workspace_id=x.workspace_id AND a.id=x.asset_id
+		  WHERE x.workspace_id=$1 AND x.problem<>''
 		ORDER BY 5 DESC LIMIT 100`, ws.String())
 	return collect(rows, err, func(r pgx.Rows, v *Todo) error {
 		var at time.Time
@@ -47,6 +51,8 @@ func (q Queries) Todo(ctx context.Context, ws identity.ID) ([]Todo, error) {
 			v.What, v.URL = "wants your approval", "/approvals/"+v.ID
 		case "comment":
 			v.What, v.URL = "has comments to read", "/comments"
+		case "schedule":
+			v.What, v.URL = "did not go out at its time", "/posts/"+v.ID
 		case "conflict":
 			v.What, v.URL = "has two versions to merge", "/conflicts/"+v.ID
 		case "failed":

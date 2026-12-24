@@ -11,6 +11,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/dhawalhost/hci/internal/adapters/ownedblog"
 )
 
 const (
@@ -122,7 +124,7 @@ func (s *Sender) posts(ctx context.Context) error {
 		} else {
 			post := strings.TrimRight(s.BlogBaseURL, "/") + "/posts/" + url.PathEscape(d.Slug)
 			leave := s.link("/unsubscribe", d.Token)
-			body := strings.ReplaceAll(d.HTML, `src="/media/`, `src="`+html.EscapeString(strings.TrimRight(s.BlogBaseURL, "/"))+`/media/`)
+			body := strings.ReplaceAll(ownedblog.Portable(d.HTML), `src="/media/`, `src="`+html.EscapeString(strings.TrimRight(s.BlogBaseURL, "/"))+`/media/`)
 			err := s.Mail.Send(ctx, Message{To: d.Email, Subject: d.Title, Unsubscribe: leave,
 				Text: d.Title + "\n\n" + d.Description + "\n\nRead it: " + post + "\n\nUnsubscribe: " + leave + "\n",
 				HTML: `<div style="max-width:40rem;margin:0 auto;font:18px/1.6 Georgia,serif"><h1><a href="` + html.EscapeString(post) + `">` +

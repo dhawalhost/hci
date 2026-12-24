@@ -53,6 +53,14 @@ func token(v int64) string { return strconv.FormatInt(v, 10) }
 
 func (a *Adapter) remote(p post) publishing.RemotePublication {
 	u := strings.TrimRight(a.BaseURL, "/") + "/posts/" + p.slug
+	var doc struct {
+		Metadata struct {
+			Kind string `json:"kind"`
+		} `json:"metadata"`
+	}
+	if json.Unmarshal(p.doc, &doc) == nil && doc.Metadata.Kind == content.KindPage {
+		u = strings.TrimRight(a.BaseURL, "/") + "/" + p.slug
+	}
 	return publishing.RemotePublication{RemoteID: p.id, URL: u, CanonicalURL: u, VersionToken: token(p.version), Slug: p.slug,
 		ContentHash: storedHash(p)}
 }

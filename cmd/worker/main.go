@@ -20,6 +20,7 @@ import (
 	"github.com/dhawalhost/hci/internal/platform/wake"
 	"github.com/dhawalhost/hci/internal/plugins"
 	"github.com/dhawalhost/hci/internal/publishing"
+	"github.com/dhawalhost/hci/internal/schedule"
 	"github.com/dhawalhost/hci/internal/version"
 )
 
@@ -63,11 +64,11 @@ func run() error {
 	w.Dynamic = app.NewPluginDirectory(db, sec, time.Now)
 	// A request can end the sleep early, so the worker may poll rarely and a
 	// serverless database can suspend between polls.
-	workWake, mailWake, hookWake := wake.New(), wake.New(), wake.New()
+	workWake, mailWake, hookWake, timeWake := wake.New(), wake.New(), wake.New(), wake.New()
 	w.Wake = workWake.C()
 	w.After = mailWake.Kick // a finished publication may owe subscribers a post
 	if addr := os.Getenv("HCI_WORKER_WAKE_ADDR"); addr != "" {
-		wakeSrv := &http.Server{Addr: addr, Handler: wake.Handler(workWake, mailWake, hookWake), ReadHeaderTimeout: 5 * time.Second}
+		wakeSrv := &http.Server{Addr: addr, Handler: wake.Handler(workWake, mailWake, hookWake, timeWake), ReadHeaderTimeout: 5 * time.Second}
 		go func() {
 			if err := wakeSrv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 				log.Error("wake listener", "err", err.Error())
@@ -102,6 +103,17 @@ func run() error {
 	hooksDone := make(chan struct{})
 	go func() { defer close(hooksDone); disp.Run(ctx, max(cfg.WorkerPoll, 5*time.Second)) }()
 	defer func() { <-hooksDone }()
+
+	// Posts the owner set to go out later.
+	pubs := app.WithPlugins(app.NewPublishingService(db, ids, time.Now, w.Adapters), app.NewPluginDirectory(db, sec, time.Now))
+	pubs.OnEnqueue = workWake.Kick
+	runner := &schedule.Runner{Book: schedule.Book{Pool: db.Pool}, Publishing: pubs, Clock: time.Now, Log: log, Wake: timeWake.C(), After: mailWake.Kick}
+	if mailOn {
+		runner.Newsletter = &newsletter.List{Pool: db.Pool}
+	}
+	timeDone := make(chan struct{})
+	go func() { defer close(timeDone); runner.Run(ctx, max(cfg.WorkerPoll, 5*time.Second)) }()
+	defer func() { <-timeDone }()
 
 	log.Info("worker started", "version", version.String(), "owner", w.Owner, "poll", cfg.WorkerPoll.String())
 	// The sink logs identifiers only: events never carry article bodies.

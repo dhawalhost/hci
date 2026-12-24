@@ -2,8 +2,13 @@ package blog
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"slices"
+	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -32,18 +37,46 @@ func scanPost(row pgx.Row, extra ...any) (Post, error) {
 		Description string   `json:"description"`
 		Tags        []string `json:"tags"`
 		Cover       string   `json:"cover"`
+
+		Kind              string    `json:"kind"`
+		Date              time.Time `json:"date"`
+		CanonicalURL      string    `json:"canonical_url"`
+		SearchTitle       string    `json:"search_title"`
+		SearchDescription string    `json:"search_description"`
+		SocialImage       string    `json:"social_image"`
 	}
 	if err := json.Unmarshal(meta, &m); err != nil {
 		return p, err
 	}
 	p.Description, p.Tags, p.Cover = m.Description, m.Tags, m.Cover
+	p.Page, p.Original, p.SocialImage = m.Kind == content.KindPage, m.CanonicalURL, m.SocialImage
+	p.SearchTitle, p.SearchDescription = m.SearchTitle, m.SearchDescription
+	if !m.Date.IsZero() {
+		p.Published = m.Date
+		if p.Updated.Before(p.Published) {
+			p.Updated = p.Published
+		}
+	}
 	return p, nil
 }
 
 func (s PostgresStore) List(ctx context.Context, limit int) ([]Post, error) {
+	return s.list(ctx, false, limit)
+}
+
+// Pages lists the live pages, by title.
+func (s PostgresStore) Pages(ctx context.Context) ([]Post, error) {
+	pages, err := s.list(ctx, true, listLimit)
+	slices.SortFunc(pages, func(a, b Post) int { return strings.Compare(a.Title, b.Title) })
+	return pages, err
+}
+
+func (s PostgresStore) list(ctx context.Context, pages bool, limit int) ([]Post, error) {
 	rows, err := s.Pool.Query(ctx, `SELECT `+metaCols+`, html FROM owned_blog_posts
 		WHERE workspace_id=$1 AND ($2='' OR destination_id=$2) AND removed_at IS NULL
-		ORDER BY created_at DESC, id DESC LIMIT $3`, s.WorkspaceID, s.DestinationID, limit)
+		  AND (COALESCE(document->'metadata'->>'kind','') = 'page') = $4
+		ORDER BY COALESCE((document->'metadata'->>'date')::timestamptz, created_at) DESC, id DESC LIMIT $3`,
+		s.WorkspaceID, s.DestinationID, limit, pages)
 	if err != nil {
 		return nil, err
 	}
@@ -78,6 +111,20 @@ func (s PostgresStore) Get(ctx context.Context, slug string) (Post, error) {
 	}
 	p.HTML = body
 	return p, nil
+}
+
+// Draft reads the draft a private link opens. The link carries the secret; the
+// database keeps only its hash.
+func (s PostgresStore) Draft(ctx context.Context, token string) (Post, error) {
+	sum := sha256.Sum256([]byte(token))
+	var p Post
+	err := s.Pool.QueryRow(ctx, `SELECT title, description, cover, html, updated_at FROM blog_draft($1,$2)`,
+		s.WorkspaceID, hex.EncodeToString(sum[:])).Scan(&p.Title, &p.Description, &p.Cover, &p.HTML, &p.Updated)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return p, ErrNotFound
+	}
+	p.Published = p.Updated
+	return p, err
 }
 
 // Markdown rebuilds a live post's Markdown from the document it was made from.

@@ -487,7 +487,7 @@ func TestSignInAndEdit(t *testing.T) {
 	}
 	// One button publishes to every ticked place, the blog first.
 	_, page, _ = me.do("GET", postPath, nil, "")
-	ticked := regexp.MustCompile(`name="destination" value="([0-9A-Z]{26})" checked`).FindAllStringSubmatch(page, -1)
+	ticked := regexp.MustCompile(`name="destination" value="([0-9A-Z]{26})" checked> <strong>`).FindAllStringSubmatch(page, -1)
 	if len(ticked) != 2 {
 		t.Fatalf("want two places, got %d", len(ticked))
 	}

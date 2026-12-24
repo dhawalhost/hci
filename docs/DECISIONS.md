@@ -425,4 +425,18 @@ Items marked **[review]** need an owner ruling; they are not blocking.
 125. **Comments are held until the owner approves them, and are closed until opened.** The blog's role cannot read or
      write the table. It may call two functions: one returns approved comments, one queues a new one, within limits.
      Only the name the reader gives and their words are kept: no email, address or account. Comments are plain text.
-
+126. **A page is a post with `type: page`.** It has the same versions, approvals and destinations, and lives at `/name`
+     instead of `/posts/name`. Addresses the blog uses itself are refused.
+127. **Blocks are plain Markdown with a marker**, such as `> [!TIP] Title` or a link titled "button". Only our blog
+     draws them; feeds, emails and other places get the plain form. Players may come only from a short list of sites,
+     which is also the blog's `frame-src`.
+128. **A scheduled post is pinned to one version.** The owner's own save moves the plan to the new version; a change by
+     an assistant or a sync does not, and the page says so. The worker publishes to the blog first and emails only
+     after that worked. It tries five times, then tells the owner on Home.
+129. **A draft link shows a stored copy through one function**, `blog_draft`, which needs the hash of a random token.
+     The blog's role still cannot read drafts. Links last 14 days and are neither cached nor indexed.
+130. **Site settings and redirects are two rows in `site_keys`**, like the theme. The accent colour is checked for
+     contrast and written to `/site.css`, so no style is ever inline. A redirect never hides a page that exists.
+131. **Imports arrive as drafts with a source identity**, so reading the same file twice adds nothing twice. Files are
+     limited to 32 MB because they are read in memory. Pictures keep their old addresses for now.
+132. **Two new libraries from the Go project**: `x/net/html` to read imported pages and `x/image/webp` to check WebP.

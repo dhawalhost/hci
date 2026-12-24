@@ -1,4 +1,5 @@
 {{define "main"}}
+{{if .Hidden}}<p class="announce draft">This is a draft. Please do not pass the link on.</p>{{end}}
 <article>
   <header class="post">
     <div class="column">
@@ -20,7 +21,7 @@
   </header>
   {{with .Parts}}<nav class="column parts" aria-label="Series">
     <p>Part {{.Part}} of {{len .Posts}} in <a href="{{seriesPath .Name}}">{{.Name}}</a></p>
-    <ol>{{range $i, $p := .Posts}}<li>{{if eq (inc $i) $.Parts.Part}}<span aria-current="page">{{$p.Title}}</span>{{else}}<a href="/posts/{{$p.Slug}}">{{$p.Title}}</a>{{end}}</li>{{end}}</ol>
+    <ol>{{range $i, $p := .Posts}}<li>{{if eq (inc $i) $.Parts.Part}}<span aria-current="page">{{$p.Title}}</span>{{else}}<a href="{{$p.Path}}">{{$p.Title}}</a>{{end}}</li>{{end}}</ol>
   </nav>{{end}}
   <div class="layout">
     {{if gt (len .Contents) 1}}<aside class="toc"><nav aria-label="In this post"><h2>In this post</h2>
@@ -29,8 +30,9 @@
 {{.Body}}
     </div>
   </div>
-  <footer class="column endnote">
+  {{if not .Hidden}}<footer class="column endnote">
     {{with labels .Post.Tags}}<p class="tags">{{range .}}<a href="{{topicPath .}}">{{.}}</a>{{end}}</p>{{end}}
+    {{if .Look.Share}}<p class="meta share"><span>Share</span>{{range .Shares}}<a href="{{.URL}}" rel="noreferrer">{{.Label}}</a>{{end}}</p>{{end}}
     <p class="meta plaintext"><a href="/posts/{{.Post.Slug}}.md">Read this as Markdown</a></p>
     {{if .Site.Subscriptions}}<section class="subscribe">
       <h2>Get new posts by email</h2>
@@ -41,10 +43,10 @@
       <div><p>Written by {{.Site.Author}}</p><p class="about"><a href="/about">About the author</a></p></div>
     </div>
     {{if or .Older .Newer}}<nav class="beside" aria-label="Posts before and after">
-      {{with .Older}}<a href="/posts/{{.Slug}}" rel="prev"><span>Before this</span>{{.Title}}</a>{{end}}
-      {{with .Newer}}<a href="/posts/{{.Slug}}" rel="next"><span>After this</span>{{.Title}}</a>{{end}}
+      {{with .Older}}<a href="{{.Path}}" rel="prev"><span>Before this</span>{{.Title}}</a>{{end}}
+      {{with .Newer}}<a href="{{.Path}}" rel="next"><span>After this</span>{{.Title}}</a>{{end}}
     </nav>{{end}}
-  </footer>
+  </footer>{{end}}
 </article>
 {{with .Talk}}<section class="talk column" id="comments">
   <h2>Comments</h2>

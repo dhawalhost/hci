@@ -53,8 +53,8 @@ test('install a plugin, approve it, add its destination and publish through it',
   await page.keyboard.type('Sent to a destination that HCI does not ship with.');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Publishing' })).toBeVisible();
-  const pluginBox = page.locator('input[name="destination"]').last();
-  for (const box of await page.locator('input[type="checkbox"][name="destination"]').all()) await box.uncheck();
+  const pluginBox = page.locator('.target input[name="destination"]').last();
+  for (const box of await page.locator('.target input[name="destination"]').all()) await box.uncheck();
   await pluginBox.check();
   await page.getByRole('button', { name: 'Publish', exact: true }).click();
   await expect(async () => {

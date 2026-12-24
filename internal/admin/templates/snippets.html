@@ -1,0 +1,18 @@
+{{define "body"}}<div class="wrap page narrow">
+<h1 class="heading">Snippets</h1>
+<p class="lede">Text you use again and again, such as a sign-off. Type / on an empty line in a post to add one.</p>
+{{if .Snippets.Items}}<ul class="cards">{{range .Snippets.Items}}<li>
+  <h2>{{.Name}}</h2>
+  <form method="post" action="/snippets"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="name" value="{{.Name}}">
+    <textarea name="body" rows="4" maxlength="20000" aria-label="Text of {{.Name}} (Markdown)">{{.Body}}</textarea>
+    <div class="actions"><button class="pill">Save</button><button class="pill danger" name="do" value="delete">Delete</button></div>
+  </form>
+</li>{{end}}</ul>{{end}}
+<section class="panel"><h2>New snippet</h2>
+  <form method="post" action="/snippets"><input type="hidden" name="csrf" value="{{.CSRF}}">
+    <label class="field">Name <input name="name" maxlength="60" required></label>
+    <label class="field">Text (Markdown) <textarea name="body" rows="5" maxlength="20000" required></textarea></label>
+    <button class="pill hot">Save</button>
+  </form>
+</section>
+</div>{{end}}

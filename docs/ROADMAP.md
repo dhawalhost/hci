@@ -1,6 +1,7 @@
 # HCI roadmap (proposal, December 2026)
 
-Status: proposal. Nothing here is built. It widens the scope in [PRODUCT.md](PRODUCT.md), which also asks for
+Status: proposal. Since it was written, v0.2.0 shipped the sync board, blog themes, series, comments and a Markdown
+view. The full comparison with Ghost, and a build order, is in [GHOST_FEATURES.md](GHOST_FEATURES.md). It widens the scope in [PRODUCT.md](PRODUCT.md), which also asks for
 developer interviews before large work (8 of 18 report the pain, 5 show a reason to change, 3 agree to pay).
 
 ## Position
@@ -30,12 +31,12 @@ publishes everywhere, and can see what happened in each place, with their own bl
 
 | Area | Has | Missing |
 | --- | --- | --- |
-| Writing | Editor, Markdown, covers, topics, full version history, merge | Scheduling, series, pages, custom blocks, command palette |
-| Blog | Posts, topics, search, RSS, sitemap, code highlighting | Themes, series pages, comments, Markdown view |
+| Writing | Editor, Markdown, covers, topics, full version history, merge, blocks, snippets, scheduling, pages | Command palette, tables in the rich editor |
+| Blog | Posts, topics, series, search, RSS, sitemap, code highlighting, four themes, branding, menu, redirects, comments, Markdown view | Custom themes |
 | Audience | Signup, confirm, send a post by email | Segments, open and click figures, automations, import of subscribers |
 | Analytics | None | All of it |
 | Money | None | All of it |
-| Distribution | Blog, DEV.to, WordPress, Ghost, Hashnode; plugins | Per-place variants, social posts, ActivityPub, import of old posts |
+| Distribution | Blog, DEV.to, WordPress, Ghost, Hashnode; plugins | Per-place variants, social posts, ActivityPub |
 | Developer | Git sources, MCP, approvals, webhooks | CLI for authors, public API docs |
 
 ## The interface

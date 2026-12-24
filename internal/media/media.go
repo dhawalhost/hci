@@ -15,6 +15,8 @@ import (
 	"net/http"
 	"regexp"
 
+	_ "golang.org/x/image/webp"
+
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -28,14 +30,14 @@ const (
 )
 
 var (
-	ErrType     = errors.New("only JPEG, PNG and GIF pictures can be used")
+	ErrType     = errors.New("only JPEG, PNG, GIF and WebP pictures can be used")
 	ErrTooLarge = errors.New("the picture is larger than 5 MB or 50 megapixels")
 	ErrNotFound = errors.New("no such picture")
 )
 
-var nameRe = regexp.MustCompile(`^[0-9a-f]{64}\.(jpg|png|gif)$`)
+var nameRe = regexp.MustCompile(`^[0-9a-f]{64}\.(jpg|png|gif|webp)$`)
 
-var extensions = map[string]string{"jpeg": "jpg", "png": "png", "gif": "gif"}
+var extensions = map[string]string{"jpeg": "jpg", "png": "png", "gif": "gif", "webp": "webp"}
 
 // Prepare checks that data really is an accepted picture and removes metadata
 // such as the camera's location. It returns the bytes to store, their name and
@@ -57,6 +59,8 @@ func Prepare(data []byte) ([]byte, string, string, error) {
 		data, err = cleanJPEG(data)
 	case "png":
 		data, err = cleanPNG(data)
+	case "webp":
+		data, err = cleanWebP(data)
 	}
 	if err != nil {
 		return nil, "", "", ErrType
@@ -162,6 +166,42 @@ func cleanPNG(b []byte) ([]byte, error) {
 			break // anything after the end is not part of the picture
 		}
 	}
+	return out, nil
+}
+
+// cleanWebP drops the EXIF and XMP chunks.
+func cleanWebP(b []byte) ([]byte, error) {
+	const head = 12
+	if len(b) < head || string(b[:4]) != "RIFF" || string(b[8:head]) != "WEBP" {
+		return nil, errMalformed
+	}
+	end := 8 + int64(binary.LittleEndian.Uint32(b[4:]))
+	if end > int64(len(b)) {
+		return nil, errMalformed
+	}
+	out := append([]byte{}, b[:head]...)
+	for i := head; i+8 <= int(end); {
+		n := int64(binary.LittleEndian.Uint32(b[i+4:]))
+		next := int64(i) + 8 + n + n%2
+		if int64(i)+8+n > end {
+			return nil, errMalformed
+		}
+		next = min(next, end)
+		chunk := b[i:next]
+		switch string(b[i : i+4]) {
+		case "EXIF", "XMP ":
+		case "VP8X":
+			at := len(out)
+			out = append(out, chunk...)
+			if n > 0 {
+				out[at+8] &^= 0x08 | 0x04 // the flags that say EXIF and XMP follow
+			}
+		default:
+			out = append(out, chunk...)
+		}
+		i = int(next)
+	}
+	binary.LittleEndian.PutUint32(out[4:], uint32(len(out)-8)) // #nosec G115 -- no longer than the upload
 	return out, nil
 }
 

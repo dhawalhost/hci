@@ -13,7 +13,7 @@
   <caption class="visually-hidden">Where each post is published</caption>
   <thead><tr><th scope="col">Post</th>{{range .Columns}}<th scope="col">{{.Name}}</th>{{end}}</tr></thead>
   <tbody>{{range .Rows}}<tr>
-    <th scope="row"><a href="/posts/{{.ID}}">{{.Title}}</a><span>Version {{.Version}}, <span class="when">{{day .Updated}}</span></span></th>
+    <th scope="row"><a href="/posts/{{.ID}}">{{.Title}}</a><span>{{if .Page}}Page, version{{else}}Version{{end}} {{.Version}}, <span class="when">{{day .Updated}}</span></span></th>
     {{range .Cells}}<td><a class="cell c-{{.Code}}{{if .Picked}} picked{{end}}" href="{{.URL}}" aria-label="{{.Place}}: {{.Name}}" title="{{.Place}}: {{.Name}}"{{if .Picked}} aria-current="true"{{end}}>{{.Mark}}</a></td>{{end}}
   </tr>{{end}}</tbody>
 </table></div>

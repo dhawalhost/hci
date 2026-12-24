@@ -69,14 +69,14 @@ var markdown = goldmark.New(
 			util.Prioritized(parser.NewEmphasisParser(), 500),
 		),
 		parser.WithParagraphTransformers(parser.DefaultParagraphTransformers()...),
-		parser.WithASTTransformers(util.Prioritized(safeURLs{}, 1000)),
+		parser.WithASTTransformers(util.Prioritized(safeURLs{}, 1000), util.Prioritized(blocks{}, 1100)),
 		parser.WithAutoHeadingID(),
 	)),
 	goldmark.WithExtensions(
 		extension.NewTable(extension.WithTableCellAlignMethod(extension.TableCellAlignAttribute)),
 		extension.Strikethrough, extension.TaskList, extension.Linkify, extension.Footnote,
 	),
-	goldmark.WithRendererOptions(renderer.WithNodeRenderers(util.Prioritized(codeRenderer{}, 100))),
+	goldmark.WithRendererOptions(renderer.WithNodeRenderers(util.Prioritized(codeRenderer{}, 100), util.Prioritized(blockRenderer{}, 100))),
 )
 
 // toMarkdown rebuilds Markdown from the blocks, so that constructs spanning

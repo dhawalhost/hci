@@ -25,7 +25,10 @@ func seriesName(p Post) string {
 	return ""
 }
 
-// labels are the tags readers see as topics.
+// Labels are the tags readers see as topics.
+func Labels(tags []string) []string { return labels(tags) }
+
+// labels leaves out the tags that only steer the blog.
 func labels(tags []string) []string {
 	var out []string
 	for _, t := range tags {
@@ -165,9 +168,9 @@ func (s *server) markdown(w http.ResponseWriter, r *http.Request, slug string) {
 	w.Header().Set("Content-Type", "text/markdown; charset=utf-8")
 	w.Header().Set("Cache-Control", "public, max-age=60")
 	// The page is the one search engines should list.
-	w.Header().Set("Link", "<"+s.postURL(p.Slug)+`>; rel="canonical"`)
+	w.Header().Set("Link", "<"+s.at(p)+`>; rel="canonical"`)
 	_, _ = w.Write([]byte("# " + p.Title + "\n\n" + s.site.Author + ", " + p.Published.UTC().Format(time.DateOnly) +
-		"\n" + s.postURL(p.Slug) + "\n\n" + body))
+		"\n" + s.at(p) + "\n\n" + body))
 }
 
 // llms lists the posts in plain text, for reading tools.
@@ -181,7 +184,7 @@ func (s *server) llms(w http.ResponseWriter, r *http.Request) {
 	b.WriteString("# " + s.site.Title + "\n\n" + s.site.Tagline + "\n\n## Posts\n\n")
 	_, md := s.store.(markdownStore)
 	for _, p := range posts {
-		at := s.postURL(p.Slug)
+		at := s.at(p)
 		if md {
 			at += ".md"
 		}

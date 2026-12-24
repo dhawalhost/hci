@@ -1,11 +1,11 @@
 {{define "body"}}{{$p := .}}{{with .Editor}}
 <form id="write" method="post" action="{{.Action}}">
-  <input type="hidden" name="csrf" value="{{$p.CSRF}}"><input type="hidden" name="base" value="{{.Base}}"><input type="hidden" name="nonce" value="{{.Nonce}}">
+  <input type="hidden" name="csrf" value="{{$p.CSRF}}"><input type="hidden" name="base" value="{{.Base}}"><input type="hidden" name="nonce" value="{{.Nonce}}">{{if .Form.Page}}<input type="hidden" name="page" value="1">{{end}}
 </form>
 <div class="actionbar">
   <div class="wrap">
     <a class="back" href="/">← Posts</a>
-    <span id="status" class="status" role="status">{{if .History}}Version {{(index .History 0).Sequence}}{{else}}New draft{{end}}</span>
+    <span id="status" class="status" role="status">{{if .History}}Version {{(index .History 0).Sequence}}{{else}}{{if .Form.Page}}New page{{else}}New draft{{end}}{{end}}</span>
     <button form="write" class="pill quiet" name="do" value="preview" formaction="{{.Action}}#preview">Preview</button>
     <button form="write" class="pill" name="do" value="save">Save</button>
     {{if and .ID .Targets}}<button form="publish" class="pill hot" name="do" value="publish">Publish</button>{{end}}
@@ -35,7 +35,7 @@
     <form id="publish" method="post" action="{{.Action}}/publish">
       <input type="hidden" name="csrf" value="{{$p.CSRF}}"><input type="hidden" name="base" value="{{.Base}}"><input type="hidden" name="nonce" value="{{.Nonce}}">
       {{range .Targets}}<div class="target">
-        <label class="check"><input type="checkbox" name="destination" value="{{.ID}}" checked> <strong>{{.Name}}</strong></label>
+        <label class="check"><input type="checkbox" name="destination" value="{{.ID}}"{{if .Offer}} checked{{end}}> <strong>{{.Name}}</strong></label>
         <p><span class="state s-{{.Status}}">{{if .Behind}}changes not published{{else}}{{label .Status}}{{end}}</span>
         {{if .URL}} <a href="{{.URL}}" rel="noreferrer" target="_blank">View it</a>{{end}}</p>
         {{if and .Devto (or (not .Exists) .Draft)}}<label class="check"><input type="checkbox" name="draft" value="1" checked> Keep as draft on DEV.to (untick to make it public)</label>{{end}}
@@ -47,6 +47,26 @@
     </form>{{end}}{{end}}
     <p class="hint"><a href="/connections">Connect another place</a></p>
     <p class="hint"><a href="/sources?post={{.ID}}">Sources of this post</a></p></div>
+    {{if .Targets}}<div class="margin" id="later"><h2>Publish later</h2>
+    {{with .Plan}}{{if .Problem}}<p class="problem">It did not go out. {{.Problem}}</p>
+    {{else}}<p>Version {{.Version}} goes out on <time class="localtime" datetime="{{local .At}}">{{date .At}}</time> to {{range $i, $n := .Places}}{{if $i}}, {{end}}{{$n}}{{end}}{{if .Email}}, and by email{{end}}.</p>
+    {{if .Stale}}<p class="problem">There is a newer version. Set the time again to send that one.</p>{{end}}{{end}}
+    <form method="post" action="{{$p.Editor.Action}}/unschedule"><input type="hidden" name="csrf" value="{{$p.CSRF}}"><p><button class="pill danger">{{if .Problem}}Dismiss{{else}}Do not send it{{end}}</button></p></form>{{end}}
+    <details{{if .Plan}}{{if .Plan.Problem}} open{{end}}{{end}}><summary>{{if .Plan}}Change the time{{else}}Choose a time{{end}}</summary>
+    <form method="post" action="{{.Action}}/schedule">
+      <input type="hidden" name="csrf" value="{{$p.CSRF}}"><input type="hidden" name="base" value="{{.Base}}"><input type="hidden" name="zone" id="zone" value="">
+      <label class="field">Day and time <span id="zonename">(UTC)</span> <input type="datetime-local" name="at" required></label>
+      {{range .Targets}}<label class="check"><input type="checkbox" name="destination" value="{{.ID}}"{{if .Offer}} checked{{end}}> {{.Name}}</label>
+      {{if and .Devto (or (not .Exists) .Draft)}}<label class="check"><input type="checkbox" name="draft" value="1" checked> Keep as draft on DEV.to</label>{{end}}{{end}}
+      {{with .Mail}}{{if and .Active (not .Issue)}}<label class="check"><input type="checkbox" name="email" value="1"> Also email {{.Active}} subscriber{{if gt .Active 1}}s{{end}}. That cannot be taken back</label>{{end}}{{end}}
+      <p><button class="pill">Set the time</button></p>
+    </form></details></div>{{end}}
+    {{if $p.CanShare}}<div class="margin"><h2>Private link</h2>
+    {{if .DraftURL}}<p><code class="secret">{{.DraftURL}}</code></p>{{end}}
+    {{if .Shared}}<p class="hint">Anyone with the link can read the last version you saved until {{day .Shared}}.</p>
+    <form method="post" action="{{.Action}}/unshare"><input type="hidden" name="csrf" value="{{$p.CSRF}}"><p><button class="pill danger">Stop sharing</button></p></form>
+    {{else}}<p class="hint">Let someone read this before it is public. The link works for 14 days.</p>{{end}}
+    {{if not .DraftURL}}<form method="post" action="{{.Action}}/share"><input type="hidden" name="csrf" value="{{$p.CSRF}}"><p><button class="pill">{{if .Shared}}Make a new link{{else}}Make a link{{end}}</button></p></form>{{end}}</div>{{end}}
     {{with .Mail}}<div class="margin"><h2>Email</h2>
     {{if .Issue}}<p class="hint">Emailed: {{.Issue.Sent}} sent, {{.Issue.Waiting}} waiting, {{.Issue.Failed}} not delivered.</p>
     {{else if not .Post}}<p class="hint">Publish to your blog first. Then you can email it.</p>
@@ -59,6 +79,19 @@
     <div class="margin"><h2>History</h2>
     <ol class="history">{{range .History}}<li><a href="{{$p.Editor.Action}}?rev={{.ID}}">Version {{.Sequence}}</a> <span>{{date .CreatedAt}}</span></li>{{end}}</ol></div>
     {{else}}<div class="margin"><p class="hint">Save the post first. Then you can publish it.</p></div>{{end}}
+    <details class="margin"{{if or .Form.SearchTitle .Form.SearchDescription .Form.Canonical .Form.SocialImage .Form.Date}} open{{end}}><summary>Date, search and social</summary>
+      <label class="field">Date readers see <input form="write" type="date" name="date" value="{{.Form.Date}}"></label>
+      <label class="field">Title for search <input form="write" name="search_title" value="{{.Form.SearchTitle}}" maxlength="300" placeholder="The title" autocomplete="off"></label>
+      <label class="field">Summary for search <textarea form="write" name="search_description" rows="3" maxlength="500" placeholder="The summary">{{.Form.SearchDescription}}</textarea></label>
+      <label class="field">Address of the original <input form="write" type="url" name="canonical_url" value="{{.Form.Canonical}}" placeholder="Only if it was first published elsewhere" autocomplete="off"></label>
+      <label class="field">Picture for shared links <input form="write" name="social_image" id="social" value="{{.Form.SocialImage}}" placeholder="The cover" autocomplete="off"></label>
+    </details>
+    <details class="margin"><summary>Keyboard shortcuts</summary>
+      <table class="keys"><tr><td>Add a block</td><td>/</td></tr><tr><td>Save</td><td>Ctrl or ⌘ S</td></tr><tr><td>Preview</td><td>Ctrl or ⌘ P</td></tr>
+      <tr><td>Bold</td><td>Ctrl or ⌘ B</td></tr><tr><td>Italic</td><td>Ctrl or ⌘ I</td></tr><tr><td>Heading</td><td>Ctrl or ⌘ Alt 2</td></tr>
+      <tr><td>Bulleted list</td><td>Ctrl or ⌘ Shift 8</td></tr><tr><td>Numbered list</td><td>Ctrl or ⌘ Shift 7</td></tr><tr><td>Quote</td><td>Ctrl or ⌘ Shift B</td></tr>
+      <tr><td>Undo</td><td>Ctrl or ⌘ Z</td></tr></table>
+    </details>
   </aside>
 </div>
 {{if .Preview}}<section class="preview" id="preview" aria-label="Preview">

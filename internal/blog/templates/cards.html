@@ -1,6 +1,6 @@
 {{define "card"}}<li{{if .Cover}} class="pictured"{{end}}>
   <div>
-    <h2><a href="/posts/{{.Slug}}">{{.Title}}</a></h2>
+    <h2><a href="{{.Path}}">{{.Title}}</a></h2>
     {{with .Description}}<p class="summary">{{.}}</p>{{end}}
     <p class="meta"><time datetime="{{iso .Published}}">{{date .Published}}</time><span>{{minutes .HTML}} min read</span>{{with seriesOf .}}<span>{{.}}</span>{{end}}</p>
   </div>

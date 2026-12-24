@@ -1,0 +1,352 @@
+package ownedblog
+
+import (
+	"html"
+	"net/url"
+	"regexp"
+	"strings"
+
+	"github.com/yuin/goldmark/ast"
+	"github.com/yuin/goldmark/parser"
+	"github.com/yuin/goldmark/renderer"
+	"github.com/yuin/goldmark/text"
+	"github.com/yuin/goldmark/util"
+)
+
+// The blocks a writer can add beyond plain Markdown. Each is written so that a
+// place which does not know it still shows something sensible:
+//
+//	> [!NOTE] Title            a quote            callout (note, tip, important, warning, caution)
+//	> [!TOGGLE] Question       a quote            opens and closes
+//	[Text](url "button")       a link             button
+//	[Title](url "bookmark: …") a link             link preview
+//	[Title](url "embed")       a link             player from a known site
+//	![alt](src "caption")      a picture          picture with a caption
+//	![alt](src#wide)           a picture          picture wider than the text
+//	several pictures together  the pictures       gallery
+
+var markerRe = regexp.MustCompile(`^\[!([A-Za-z]+)\][ \t]*(.*?)[ \t]*$`)
+
+var calloutNames = map[string]string{"note": "Note", "tip": "Tip", "important": "Important", "warning": "Warning", "caution": "Caution"}
+
+var (
+	kindAside  = ast.NewNodeKind("Aside")
+	kindCard   = ast.NewNodeKind("LinkCard")
+	kindFigure = ast.NewNodeKind("Figure")
+)
+
+// aside is a callout, or a toggle when kind is "toggle".
+type aside struct {
+	ast.BaseBlock
+	kind, title string
+}
+
+func (*aside) Kind() ast.NodeKind           { return kindAside }
+func (n *aside) Dump(src []byte, level int) { ast.DumpHelper(n, src, level, nil, nil) }
+
+// linkCard is a button, bookmark or embed made from a link on its own line.
+type linkCard struct {
+	ast.BaseBlock
+	kind, href, label, about string
+}
+
+func (*linkCard) Kind() ast.NodeKind           { return kindCard }
+func (n *linkCard) Dump(src []byte, level int) { ast.DumpHelper(n, src, level, nil, nil) }
+
+type picture struct{ src, alt, caption string }
+
+// figure is one picture with a caption or extra width, or a gallery of several.
+type figure struct {
+	ast.BaseBlock
+	pictures []picture
+	wide     bool
+}
+
+func (*figure) Kind() ast.NodeKind           { return kindFigure }
+func (n *figure) Dump(src []byte, level int) { ast.DumpHelper(n, src, level, nil, nil) }
+
+// blocks turns the Markdown forms above into nodes. It runs after safeURLs.
+type blocks struct{}
+
+func (blocks) Transform(doc *ast.Document, r text.Reader, _ parser.Context) {
+	src := r.Source()
+	type swap struct{ old, new ast.Node }
+	var swaps []swap
+	_ = ast.Walk(doc, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
+		if !entering {
+			return ast.WalkContinue, nil
+		}
+		switch x := n.(type) {
+		case *ast.Blockquote:
+			if a := asideOf(x, src); a != nil {
+				swaps = append(swaps, swap{x, a})
+			}
+		case *ast.Paragraph:
+			if c := cardOf(x, src); c != nil {
+				swaps = append(swaps, swap{x, c})
+			} else if f := figureOf(x, src); f != nil {
+				swaps = append(swaps, swap{x, f})
+			}
+		}
+		return ast.WalkContinue, nil
+	})
+	for _, s := range swaps {
+		if a, ok := s.new.(*aside); ok {
+			for c := s.old.FirstChild(); c != nil; {
+				next := c.NextSibling()
+				a.AppendChild(a, c)
+				c = next
+			}
+		}
+		s.old.Parent().ReplaceChild(s.old.Parent(), s.old, s.new)
+	}
+}
+
+func asideOf(q *ast.Blockquote, src []byte) *aside {
+	p, ok := q.FirstChild().(*ast.Paragraph)
+	if !ok || p.Lines().Len() == 0 {
+		return nil
+	}
+	line := p.Lines().At(0)
+	m := markerRe.FindStringSubmatch(strings.TrimRight(string(line.Value(src)), "\n"))
+	if m == nil {
+		return nil
+	}
+	a := &aside{kind: strings.ToLower(m[1]), title: m[2]}
+	if a.kind != "toggle" && calloutNames[a.kind] == "" {
+		return nil
+	}
+	// The marker's line is the title: drop it from the text.
+	for c := p.FirstChild(); c != nil; {
+		next := c.NextSibling()
+		t, isText := c.(*ast.Text)
+		p.RemoveChild(p, c)
+		if isText && (t.SoftLineBreak() || t.HardLineBreak()) {
+			break
+		}
+		c = next
+	}
+	if p.ChildCount() == 0 {
+		q.RemoveChild(q, p)
+	}
+	return a
+}
+
+func cardOf(p *ast.Paragraph, src []byte) *linkCard {
+	l, ok := p.FirstChild().(*ast.Link)
+	if !ok || l.NextSibling() != nil {
+		return nil
+	}
+	kind, about, _ := strings.Cut(string(l.Title), ":")
+	switch kind {
+	case "button", "embed":
+		if about != "" {
+			return nil
+		}
+	case "bookmark":
+	default:
+		return nil
+	}
+	return &linkCard{kind: kind, href: string(l.Destination), label: strings.TrimSpace(words(l, src)), about: strings.TrimSpace(about)}
+}
+
+func figureOf(p *ast.Paragraph, src []byte) *figure {
+	f := &figure{}
+	for c := p.FirstChild(); c != nil; c = c.NextSibling() {
+		switch x := c.(type) {
+		case *ast.Image:
+			at, wide := strings.CutSuffix(string(x.Destination), "#wide")
+			f.wide = f.wide || wide
+			f.pictures = append(f.pictures, picture{src: at, alt: words(x, src), caption: string(x.Title)})
+		case *ast.Text:
+			if strings.TrimSpace(string(x.Segment.Value(src))) != "" {
+				return nil
+			}
+		default:
+			return nil
+		}
+	}
+	if len(f.pictures) == 0 || len(f.pictures) == 1 && f.pictures[0].caption == "" && !f.wide {
+		return nil // an ordinary picture
+	}
+	return f
+}
+
+// words is the plain text inside n.
+func words(n ast.Node, src []byte) string {
+	var b strings.Builder
+	_ = ast.Walk(n, func(c ast.Node, entering bool) (ast.WalkStatus, error) {
+		if !entering {
+			return ast.WalkContinue, nil
+		}
+		switch x := c.(type) {
+		case *ast.Text:
+			b.Write(util.UnescapePunctuations(x.Segment.Value(src)))
+			if x.SoftLineBreak() {
+				b.WriteByte(' ')
+			}
+		case *ast.String:
+			b.Write(x.Value)
+		}
+		return ast.WalkContinue, nil
+	})
+	return b.String()
+}
+
+// FrameSources are the only sites a post may show a player from. The blog's and
+// the editor's security policies name exactly these.
+const FrameSources = "https://www.youtube-nocookie.com https://player.vimeo.com https://open.spotify.com https://w.soundcloud.com https://codepen.io"
+
+var (
+	videoID   = regexp.MustCompile(`^[A-Za-z0-9_-]{6,20}$`)
+	vimeoID   = regexp.MustCompile(`^/([0-9]{5,12})/?$`)
+	spotifyAt = regexp.MustCompile(`^/(?:intl-[a-z]+/)?(track|album|playlist|episode|show)/([A-Za-z0-9]{10,40})/?$`)
+	codepenAt = regexp.MustCompile(`^/([A-Za-z0-9_-]{1,60})/(?:pen|full|embed)/([A-Za-z0-9]{4,40})/?$`)
+	soundAt   = regexp.MustCompile(`^/[A-Za-z0-9_-]+/(?:sets/)?[A-Za-z0-9_-]+/?$`)
+)
+
+// Player returns the address of a player for a page on a known site, and its
+// shape: "video", "audio" or "code".
+func Player(address string) (src, shape string, ok bool) {
+	u, err := url.Parse(address)
+	if err != nil || u.Scheme != "https" || u.User != nil {
+		return "", "", false
+	}
+	youtube := func(id string) (string, string, bool) {
+		return "https://www.youtube-nocookie.com/embed/" + id, "video", videoID.MatchString(id)
+	}
+	switch strings.TrimPrefix(strings.TrimPrefix(strings.ToLower(u.Host), "www."), "m.") {
+	case "youtube.com":
+		if u.Path == "/watch" {
+			return youtube(u.Query().Get("v"))
+		}
+		if id, found := strings.CutPrefix(u.Path, "/shorts/"); found {
+			return youtube(strings.Trim(id, "/"))
+		}
+	case "youtu.be":
+		return youtube(strings.Trim(u.Path, "/"))
+	case "vimeo.com":
+		if m := vimeoID.FindStringSubmatch(u.Path); m != nil {
+			return "https://player.vimeo.com/video/" + m[1] + "?dnt=1", "video", true
+		}
+	case "open.spotify.com":
+		if m := spotifyAt.FindStringSubmatch(u.Path); m != nil {
+			return "https://open.spotify.com/embed/" + m[1] + "/" + m[2], "audio", true
+		}
+	case "soundcloud.com":
+		if soundAt.MatchString(u.Path) {
+			return "https://w.soundcloud.com/player/?url=" + url.QueryEscape("https://soundcloud.com"+u.Path), "audio", true
+		}
+	case "codepen.io":
+		if m := codepenAt.FindStringSubmatch(u.Path); m != nil {
+			return "https://codepen.io/" + m[1] + "/embed/" + m[2] + "?default-tab=result", "code", true
+		}
+	}
+	return "", "", false
+}
+
+type blockRenderer struct{}
+
+func (blockRenderer) RegisterFuncs(reg renderer.NodeRendererFuncRegisterer) {
+	reg.Register(kindAside, renderAside)
+	reg.Register(kindCard, renderCard)
+	reg.Register(kindFigure, renderFigure)
+}
+
+// put writes markup, escaping every value.
+func put(w util.BufWriter, format string, values ...string) {
+	parts := strings.Split(format, "§")
+	for i, p := range parts {
+		_, _ = w.WriteString(p)
+		if i < len(values) {
+			_, _ = w.WriteString(html.EscapeString(values[i]))
+		}
+	}
+}
+
+func renderAside(w util.BufWriter, _ []byte, n ast.Node, entering bool) (ast.WalkStatus, error) {
+	a := n.(*aside)
+	switch {
+	case a.kind == "toggle" && entering:
+		title := a.title
+		if title == "" {
+			title = "More"
+		}
+		put(w, "<details class=\"toggle\"><summary>§</summary>\n", title)
+	case a.kind == "toggle":
+		put(w, "</details>\n")
+	case entering:
+		title := a.title
+		if title == "" {
+			title = calloutNames[a.kind]
+		}
+		put(w, "<aside class=\"callout callout-§\"><p class=\"label\">§</p>\n", a.kind, title)
+	default:
+		put(w, "</aside>\n")
+	}
+	return ast.WalkContinue, nil
+}
+
+func renderCard(w util.BufWriter, _ []byte, n ast.Node, entering bool) (ast.WalkStatus, error) {
+	if !entering {
+		return ast.WalkContinue, nil
+	}
+	c := n.(*linkCard)
+	href := string(util.URLEscape([]byte(c.href), true))
+	host := ""
+	if u, err := url.Parse(c.href); err == nil {
+		host = strings.TrimPrefix(u.Host, "www.")
+	}
+	switch c.kind {
+	case "button":
+		put(w, "<p class=\"action\"><a class=\"button\" href=\"§\">§</a></p>\n", href, c.label)
+	case "bookmark":
+		put(w, "<a class=\"bookmark\" href=\"§\"><strong>§</strong>", href, c.label)
+		if c.about != "" {
+			put(w, "<span>§</span>", c.about)
+		}
+		put(w, "<small>§</small></a>\n", host)
+	case "embed":
+		src, shape, ok := Player(c.href)
+		if !ok { // not a site we show players from: a link still works
+			put(w, "<p><a href=\"§\">§</a></p>\n", href, c.label)
+			break
+		}
+		put(w, "<figure class=\"embed embed-§\"><iframe src=\"§\" title=\"§\" loading=\"lazy\" allowfullscreen referrerpolicy=\"strict-origin-when-cross-origin\" sandbox=\"allow-scripts allow-same-origin allow-popups allow-presentation\"></iframe>", shape, src, c.label)
+		put(w, "<figcaption><a href=\"§\">§</a></figcaption></figure>\n", href, c.label)
+	}
+	return ast.WalkSkipChildren, nil
+}
+
+func renderFigure(w util.BufWriter, _ []byte, n ast.Node, entering bool) (ast.WalkStatus, error) {
+	if !entering {
+		return ast.WalkContinue, nil
+	}
+	f := n.(*figure)
+	class := "picture"
+	if len(f.pictures) > 1 {
+		class = "gallery"
+	}
+	if f.wide {
+		class += " wide"
+	}
+	put(w, "<figure class=\"§\">", class)
+	var captions []string
+	for _, p := range f.pictures {
+		put(w, "<img src=\"§\" alt=\"§\">", string(util.URLEscape([]byte(p.src), true)), p.alt)
+		if p.caption != "" {
+			captions = append(captions, p.caption)
+		}
+	}
+	if len(captions) > 0 {
+		put(w, "<figcaption>§</figcaption>", strings.Join(captions, " "))
+	}
+	put(w, "</figure>\n")
+	return ast.WalkSkipChildren, nil
+}
+
+var iframeRe = regexp.MustCompile(`<iframe [^>]*></iframe>`)
+
+// Portable is a post's HTML for places that show no players, such as email and
+// feed readers. The link beneath each player stays.
+func Portable(post string) string { return iframeRe.ReplaceAllString(post, "") }

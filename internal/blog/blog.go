@@ -5,6 +5,8 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"net/url"
+	"slices"
 	"time"
 )
 
@@ -23,11 +25,25 @@ type Post struct {
 	Cover       string // the writer's picture; empty: generated art
 	Published   time.Time
 	Updated     time.Time
+
+	Page              bool   // stands on its own, outside the list of posts
+	Original          string // where the original lives, if not here
+	SearchTitle       string
+	SearchDescription string
+	SocialImage       string
+}
+
+// Path is where the post or page is on the blog.
+func (p Post) Path() string {
+	if p.Page {
+		return "/" + url.PathEscape(p.Slug)
+	}
+	return "/posts/" + url.PathEscape(p.Slug)
 }
 
 // Store reads published posts.
 type Store interface {
-	// List returns live posts, newest first.
+	// List returns live posts, newest first, without pages.
 	List(ctx context.Context, limit int) ([]Post, error)
 	Get(ctx context.Context, slug string) (Post, error)
 }
@@ -46,3 +62,10 @@ type Site struct {
 	// Media serves uploaded pictures at /media/{name}, if set.
 	Media http.Handler
 }
+
+// taken are first words of addresses the blog itself uses.
+var taken = []string{"api", "archive", "comments", "confirm", "covers", "favicon", "feed", "fonts", "healthz", "indexnow", "media",
+	"posts", "preview", "readyz", "robots", "search", "series", "sitemap", "subscribe", "topics", "unsubscribe"}
+
+// Taken says a page cannot live at this address, because the blog's own is there.
+func Taken(slug string) bool { return slices.Contains(taken, slug) }

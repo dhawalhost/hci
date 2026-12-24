@@ -6,6 +6,7 @@ package admin
 import (
 	"context"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -32,6 +33,7 @@ var (
 	stDraft   = standing{"draft", "○", "Draft there"}
 	stSending = standing{"sending", "…", "Sending"}
 	stSent    = standing{"live", "●", "Sent"}
+	stPlanned = standing{"planned", "◷", "Scheduled"}
 	stNone    = standing{"none", "+", "Not sent"}
 	legend    = []standing{stLive, stBehind, stDiffers, stFailed, stUnknown, stDraft, stNone}
 )
@@ -141,6 +143,9 @@ func makeRows(entries []Entry, cols []column) []row {
 					st = stSent
 				}
 			}
+			if e.At != nil && st != stLive && st != stSending && (slices.Contains(e.For, c.Key) || c.Key == emailPlace && e.Mailed && !e.Emailed) {
+				st = stPlanned
+			}
 			r.Cells = append(r.Cells, cell{standing: st, Place: c.Name})
 		}
 		out = append(out, r)
@@ -214,6 +219,16 @@ func describe(r row, cols []column, ci int) *pickedCell {
 		SendTo: col.Key, Back: r.ID.String() + ":" + col.Key}
 	if st != nil && (strings.HasPrefix(st.URL, "https://") || strings.HasPrefix(st.URL, "http://")) {
 		p.Open = st.URL
+	}
+	if c.Code == stPlanned.Code {
+		p.Note = "Goes out by itself on " + r.At.UTC().Format("2 January at 15:04") + " UTC."
+		p.Link, p.LinkText = post, "Change or cancel"
+		return p
+	}
+	if r.Page && st == nil && col.Kind != ownedblog.Kind {
+		p.Note = "This is a page. Pages belong on your blog."
+		p.Link, p.LinkText = post, "Go to the page"
+		return p
 	}
 	version := "version " + strconv.FormatInt(r.Version, 10)
 	if col.Key == emailPlace {

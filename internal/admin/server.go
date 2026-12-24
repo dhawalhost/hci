@@ -53,9 +53,13 @@ type Entry struct {
 	Cover   string
 	Updated time.Time
 	States  []State
-	Emailed bool   // sent to subscribers
-	Version int64  // number of the latest saved revision
-	Head    string // id of that revision
+	Emailed bool // sent to subscribers
+	Page    bool
+	At      *time.Time // when it goes out by itself
+	For     []string   // the destinations it goes to then
+	Mailed  bool       // and by email
+	Version int64      // number of the latest saved revision
+	Head    string     // id of that revision
 }
 
 // State is how one post stands at one destination.
@@ -93,6 +97,9 @@ type Services struct {
 	Newsletter *newsletter.List // nil: email sign-up is off
 
 	Plugins *plugins.Service // nil: the Plugins page is off
+
+	Fetch *plugins.Client // reads link previews; nil: links are added without one
+	Wake  func()          // tells the worker a time was set; may be nil
 }
 
 // KeyChecker asks a destination whose key this is.
@@ -130,7 +137,13 @@ func NewHandler(ctx context.Context, c Config, svc Services, log *slog.Logger, c
 				m[fmt.Sprint(kv[i])] = kv[i+1]
 			}
 			return m
-		}, "day": func(t time.Time) string { return t.UTC().Format("2 January") },
+		}, "day": func(v any) string {
+			t, _ := v.(time.Time)
+			if p, ok := v.(*time.Time); ok {
+				t = *p
+			}
+			return t.UTC().Format("2 January")
+		},
 		"job": func(v any) string {
 			switch fmt.Sprint(v) {
 			case "create":
@@ -151,13 +164,14 @@ func NewHandler(ctx context.Context, c Config, svc Services, log *slog.Logger, c
 			}
 			return kind
 		},
+		"local": func(t time.Time) string { return t.UTC().Format(time.RFC3339) },
 		"words": func(v any) string { return strings.ReplaceAll(fmt.Sprint(v), "_", " ") }, "label": func(st publishing.PublicationStatus) string {
 			if l := labels[st]; l != "" {
 				return l
 			}
 			return string(st)
 		}, "date": func(t time.Time) string { return t.UTC().Format("2 Jan 2006 15:04") + " UTC" }}
-	for _, name := range []string{"signin", "home", "editor", "message", "connections", "activity", "conflicts", "conflict", "sources", "source", "approvals", "approval", "subscribers", "plugins", "plugin", "appearance", "comments"} {
+	for _, name := range []string{"signin", "home", "editor", "message", "connections", "activity", "conflicts", "conflict", "sources", "source", "approvals", "approval", "subscribers", "plugins", "plugin", "appearance", "comments", "snippets", "transfer"} {
 		t, err := template.New("layout.html").Funcs(funcs).ParseFS(files, "templates/layout.html", "templates/"+name+".html")
 		if err != nil {
 			return nil, err
@@ -201,6 +215,7 @@ func NewHandler(ctx context.Context, c Config, svc Services, log *slog.Logger, c
 			svc.Media.ServeHTTP(w, r)
 		}))
 	}
+	mux.HandleFunc("POST /unfurl", s.signedIn(s.unfurl))
 	mux.HandleFunc("GET /login", a.start)
 	mux.HandleFunc("GET /auth/callback", s.callback)
 	mux.HandleFunc("GET /{$}", s.signedIn(s.list))
@@ -232,6 +247,17 @@ func NewHandler(ctx context.Context, c Config, svc Services, log *slog.Logger, c
 		mux.HandleFunc("POST /comments/{id}", s.signedIn(s.decideComment))
 		mux.HandleFunc("GET /appearance", s.signedIn(s.appearance))
 		mux.HandleFunc("POST /appearance", s.signedIn(s.chooseTheme))
+		mux.HandleFunc("POST /appearance/site", s.signedIn(s.saveSite))
+		mux.HandleFunc("POST /posts/{id}/schedule", s.signedIn(s.setTime))
+		mux.HandleFunc("POST /posts/{id}/unschedule", s.signedIn(s.cancelTime))
+		mux.HandleFunc("POST /posts/{id}/share", s.signedIn(s.shareDraft))
+		mux.HandleFunc("POST /posts/{id}/unshare", s.signedIn(s.unshareDraft))
+		mux.HandleFunc("GET /snippets", s.signedIn(s.snippets))
+		mux.HandleFunc("GET /snippets.json", s.signedIn(s.snippetList))
+		mux.HandleFunc("POST /snippets", s.signedIn(s.saveSnippet))
+		mux.HandleFunc("GET /transfer", s.signedIn(s.transfer))
+		mux.HandleFunc("GET /export.zip", s.signedIn(s.export))
+		mux.HandleFunc("POST /import", s.signedIn(s.importBlog))
 	}
 	mux.HandleFunc("GET /activity", s.signedIn(s.activity))
 	mux.HandleFunc("POST /activity/{id}", s.signedIn(s.act))
@@ -255,7 +281,7 @@ func (s *server) secure(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
 		h.Set("Content-Security-Policy",
-			"default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' https:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
+			"default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' https:; frame-src "+ownedblog.FrameSources+"; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("Referrer-Policy", "same-origin")
 		h.Set("Cache-Control", "no-store")
@@ -316,10 +342,14 @@ func (s *server) signedIn(next handler) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		sess, ok := s.auth.session(r)
 		if r.Method == http.MethodPost {
-			r.Body = http.MaxBytesReader(w, r.Body, maxForm)
+			limit := int64(maxForm)
+			if r.URL.Path == "/import" && ok {
+				limit = maxImport
+			}
+			r.Body = http.MaxBytesReader(w, r.Body, limit)
 			parse := r.ParseForm
 			if strings.HasPrefix(r.Header.Get("Content-Type"), "multipart/form-data") {
-				parse = func() error { return r.ParseMultipartForm(maxForm) }
+				parse = func() error { return r.ParseMultipartForm(limit) }
 			}
 			if err := parse(); err != nil {
 				s.message(w, r, http.StatusRequestEntityTooLarge, session{}, "Too large", "That is more text than one post can hold.", "")
@@ -379,9 +409,12 @@ type page struct {
 	Appearance  *appearancePage
 	Comments    *commentsPage
 	Plugins     *pluginsPage
+	Snippets    *snippetsPage
+	Transfer    *transferPage
 	Open        string // the bundled plugin whose form was just submitted
 	Plugin      *pluginPage
 
+	CanShare   bool // drafts can be shown on the blog by a private link
 	HasPlugins bool // the menu shows Plugins
 
 	Waiting, Asking, Clashing, Commented int // menu marks
@@ -403,6 +436,7 @@ func (s *server) render(w http.ResponseWriter, status int, name string, p page) 
 		s.badges(&p)
 		p.HasPlugins = s.svc.Plugins != nil
 	}
+	p.CanShare = s.svc.Data.Pool != nil && s.svc.BlogURL != ""
 	var b strings.Builder
 	if err := s.tmpl[name].Execute(&b, p); err != nil {
 		s.log.Error("template failed", "page", name, "err", err.Error())

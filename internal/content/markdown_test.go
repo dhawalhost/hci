@@ -194,3 +194,32 @@ func FuzzParseMarkdownNeverPanicsAndIsDeterministic(f *testing.F) {
 		}
 	})
 }
+
+func TestPageAndSearchFields(t *testing.T) {
+	p, err := ParseMarkdown([]byte("---\ntitle: Now\ntype: page\ndate: 2026-01-05\nsearch_title: Now, really\nsearch_description: What I do\ncanonical_url: https://a.example/now\nsocial_image: /media/x.png\n---\nHi"), DefaultLimits())
+	if err != nil || len(p.Warnings) > 0 {
+		t.Fatal(err, p.Warnings)
+	}
+	m := p.Document.Metadata
+	if m.Kind != KindPage || m.Date != "2026-01-05T00:00:00Z" || m.SearchTitle != "Now, really" || m.CanonicalURL != "https://a.example/now" || m.SocialImage == "" {
+		t.Errorf("%+v", m)
+	}
+	with, err := ContentHash(p.Document, CanonicalizationVer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.Document.Metadata.Date = ""
+	without, _ := ContentHash(p.Document, CanonicalizationVer)
+	if with == without {
+		t.Error("the date is not part of the hash")
+	}
+	b, err := CanonicalJSON(p.Document, CanonicalizationVer)
+	if err != nil || !json.Valid(b) {
+		t.Errorf("%v %s", err, b)
+	}
+	// Other tools use the same keys for other things.
+	p, err = ParseMarkdown([]byte("---\ntype: post\ndate: next week\ncanonical_url: ftp://x\n---\nHi"), DefaultLimits())
+	if err != nil || len(p.Warnings) != 2 || p.Document.Metadata.Kind != "" || p.Document.Metadata.Date != "" || p.Document.Metadata.CanonicalURL != "" {
+		t.Errorf("%v %v %+v", err, p.Warnings, p.Document.Metadata)
+	}
+}

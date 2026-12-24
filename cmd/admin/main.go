@@ -22,6 +22,7 @@ import (
 	"github.com/dhawalhost/hci/internal/newsletter"
 	"github.com/dhawalhost/hci/internal/persistence/postgres"
 	"github.com/dhawalhost/hci/internal/platform/logging"
+	"github.com/dhawalhost/hci/internal/platform/wake"
 	"github.com/dhawalhost/hci/internal/plugins"
 	"github.com/dhawalhost/hci/internal/version"
 )
@@ -70,6 +71,7 @@ func run() error {
 			Publishing: app.WithPlugins(app.NewPublishingService(db, ids, time.Now, app.WithSites(app.WithDevTo(app.NewAdapters(db, ids, time.Now, ""), "https://dev.to", sec), sec)),
 				app.NewPluginDirectory(db, sec, time.Now)),
 			Keys: sec.Stored, Plugins: app.NewPluginService(db, ids, sec.Stored, time.Now), DevTo: devtoAPI, Sites: admin.DefaultSites(plugins.NewClient(plugins.WithTimeout(30*time.Second)), plugins.NewClient().CheckURL), Data: admin.Queries{Pool: db.Pool}, BlogURL: os.Getenv("HCI_BLOG_BASE_URL"), BlogTitle: os.Getenv("HCI_BLOG_TITLE"), Newsletter: subscriberList(db.Pool),
+			Fetch: plugins.NewClient(plugins.WithTimeout(8 * time.Second)), Wake: wake.Notify(os.Getenv("HCI_WORKER_WAKE_URL")),
 			Posts: admin.PostList{Pool: db.Pool}, Media: &media.Store{Pool: db.Pool, WorkspaceID: cfg.WorkspaceID.String()}, Ping: ping}, log, time.Now)
 	if err != nil {
 		return err

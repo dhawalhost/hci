@@ -17,6 +17,7 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/dhawalhost/hci/internal/adapters/ownedblog"
+	"github.com/dhawalhost/hci/internal/blog"
 	"github.com/dhawalhost/hci/internal/content"
 	"github.com/dhawalhost/hci/internal/identity"
 	"github.com/dhawalhost/hci/internal/publishing"
@@ -25,6 +26,11 @@ import (
 // form is what the writer types.
 type form struct {
 	Title, Slug, Description, Tags, Cover, Body string
+
+	Page                           bool   // stands on its own, outside the list of posts
+	Date                           string // the day readers see, if not the day it was published
+	SearchTitle, SearchDescription string
+	Canonical, SocialImage         string
 }
 
 type target struct {
@@ -41,6 +47,7 @@ type target struct {
 	Busy      bool
 	LastError string
 	Post      string // the live post on the owned blog, for emailing it
+	Offer     bool   // ticked to begin with
 }
 
 type editorPage struct {
@@ -56,6 +63,9 @@ type editorPage struct {
 	History  []content.RevisionSummary
 	Restored int64 // sequence of an older version loaded into the form
 	Mail     *mailPanel
+	Plan     *plan      // set to go out later
+	DraftURL string     // a private link just made; it cannot be shown again
+	Shared   *time.Time // a private link works until then
 }
 
 func formFrom(r *http.Request) form {
@@ -63,7 +73,45 @@ func formFrom(r *http.Request) form {
 	// The title and summary are one line each, however they were typed.
 	line := func(k string) string { return strings.Join(strings.Fields(f(k)), " ") }
 	return form{Title: line("title"), Slug: f("slug"), Description: line("description"), Tags: f("tags"), Cover: f("cover"),
-		Body: strings.ReplaceAll(r.PostForm.Get("body"), "\r\n", "\n")}
+		Body: strings.ReplaceAll(r.PostForm.Get("body"), "\r\n", "\n"),
+		Page: f("page") != "", Date: f("date"), SearchTitle: line("search_title"), SearchDescription: line("search_description"),
+		Canonical: f("canonical_url"), SocialImage: f("social_image")}
+}
+
+// extras reads the fields saved versions may lack, because they were written
+// before HCI knew them.
+func extras(raw string) content.DocumentMetadata {
+	parsed, err := content.ParseMarkdown([]byte(raw), content.DefaultLimits())
+	if err != nil {
+		return content.DocumentMetadata{}
+	}
+	return parsed.Document.Metadata
+}
+
+// day is the date of a stored time.
+func day(stored string) string {
+	d, _, _ := strings.Cut(stored, "T")
+	return d
+}
+
+// check finds what the writer must correct before the text can be saved.
+func check(f form, saved content.DocumentMetadata, now time.Time) string {
+	if f.Date != "" {
+		d, err := time.Parse(time.DateOnly, f.Date)
+		if err != nil {
+			return "The date must look like 2026-01-31."
+		}
+		if d.After(now.UTC()) {
+			return "The date is in the future. To publish later, save the post and use Publish later."
+		}
+	}
+	if f.Canonical != "" && saved.CanonicalURL == "" {
+		return "The address of the original must start with https:// and have no #part."
+	}
+	if f.SocialImage != "" && saved.SocialImage == "" {
+		return "The social picture must be an uploaded picture or an https:// address."
+	}
+	return ""
 }
 
 func splitFrontmatter(raw string) (map[string]any, string) {
@@ -101,6 +149,20 @@ func compose(f form, old string) ([]byte, error) {
 	set("description", f.Description, f.Description == "")
 	set("tags", tags, len(tags) == 0)
 	set("cover", f.Cover, f.Cover == "")
+	if f.Page {
+		meta["type"] = content.KindPage
+	} else if meta["type"] == content.KindPage {
+		delete(meta, "type")
+	}
+	// A value HCI could not read was never shown, so an empty field must not delete it.
+	was := extras(old)
+	for _, x := range []struct{ key, now, was string }{{"search_title", f.SearchTitle, was.SearchTitle},
+		{"search_description", f.SearchDescription, was.SearchDescription}, {"canonical_url", f.Canonical, was.CanonicalURL},
+		{"social_image", f.SocialImage, was.SocialImage}, {"date", f.Date, day(was.Date)}} {
+		if x.now != x.was {
+			set(x.key, x.now, x.now == "")
+		}
+	}
 	head, err := yaml.Marshal(meta)
 	if err != nil {
 		return nil, err
@@ -120,16 +182,20 @@ func slugify(title string) string {
 
 func formOf(rev content.Revision, slug string) form {
 	m := rev.Document.Metadata
-	body := ""
+	body, more := "", m
 	if rev.Original.Format == content.FormatMarkdown && len(rev.Original.RawBytes) > 0 {
-		_, body = splitFrontmatter(strings.ReplaceAll(string(rev.Original.RawBytes), "\r\n", "\n"))
+		raw := strings.ReplaceAll(string(rev.Original.RawBytes), "\r\n", "\n")
+		_, body = splitFrontmatter(raw)
+		more = extras(raw)
 	} else {
 		body = ownedblog.Markdown(rev.Document)
 	}
 	if slug == "" {
 		slug = m.Slug
 	}
-	return form{Title: m.Title, Slug: slug, Description: m.Description, Tags: strings.Join(m.Tags, ", "), Cover: m.Cover, Body: body}
+	return form{Title: m.Title, Slug: slug, Description: m.Description, Tags: strings.Join(m.Tags, ", "), Cover: m.Cover, Body: body,
+		Page: more.Kind == content.KindPage, Date: day(more.Date), SearchTitle: more.SearchTitle, SearchDescription: more.SearchDescription,
+		Canonical: more.CanonicalURL, SocialImage: more.SocialImage}
 }
 
 func preview(f form, old string) (template.HTML, []string, content.ParsedMarkdown, []byte, error) {
@@ -214,6 +280,8 @@ func (s *server) list(w http.ResponseWriter, r *http.Request, sess session) {
 	query := r.URL.Query()
 	q, show := strings.TrimSpace(query.Get("q")), query.Get("show")
 	keep := map[string]func(row) bool{
+		"pages":     func(x row) bool { return x.Page },
+		"scheduled": func(x row) bool { return x.At != nil },
 		"":          func(row) bool { return true },
 		"needs":     row.needsYou,
 		"drafts":    func(x row) bool { return !published(x.Entry) },
@@ -226,12 +294,16 @@ func (s *server) list(w http.ResponseWriter, r *http.Request, sess session) {
 	b := &board{Columns: cols, Legend: legend, Headline: headline(rows), Nonce: token()}
 	p := page{Title: "Posts", Email: sess.Email, CSRF: sess.CSRF, Section: "posts", Query: q, Show: show, Home: &homePage{Board: b}}
 	for _, t := range []struct{ key, name, url string }{{"", "All", "/"}, {"needs", "Needs you", "/?show=needs"},
-		{"drafts", "Drafts", "/?show=drafts"}, {"published", "Published", "/?show=published"}} {
+		{"drafts", "Drafts", "/?show=drafts"}, {"published", "Published", "/?show=published"},
+		{"scheduled", "Scheduled", "/?show=scheduled"}, {"pages", "Pages", "/?show=pages"}} {
 		n := 0
 		for _, x := range rows {
 			if keep[t.key](x) {
 				n++
 			}
+		}
+		if n == 0 && t.key != show && (t.key == "scheduled" || t.key == "pages") {
+			continue
 		}
 		p.Tabs = append(p.Tabs, tab{Name: t.name, URL: t.url, Count: n, Current: t.key == show})
 	}
@@ -253,8 +325,12 @@ func (s *server) list(w http.ResponseWriter, r *http.Request, sess session) {
 	s.render(w, http.StatusOK, "home", p)
 }
 
-func (s *server) newPost(w http.ResponseWriter, _ *http.Request, sess session) {
-	s.show(w, sess, http.StatusOK, "New post", "", &editorPage{Action: "/new"})
+func (s *server) newPost(w http.ResponseWriter, r *http.Request, sess session) {
+	title, page := "New post", r.URL.Query().Get("type") == content.KindPage
+	if page {
+		title = "New page"
+	}
+	s.show(w, sess, http.StatusOK, title, "", &editorPage{Action: "/new", Form: form{Page: page}})
 }
 
 func (s *server) createPost(w http.ResponseWriter, r *http.Request, sess session) {
@@ -268,6 +344,16 @@ func (s *server) createPost(w http.ResponseWriter, r *http.Request, sess session
 		e.Preview, e.Warnings = html, warns
 		s.show(w, sess, http.StatusOK, "New post", "", e)
 		return
+	}
+	if err == nil {
+		msg := check(f, parsed.Document.Metadata, time.Now())
+		if f.Page && blog.Taken(f.Slug) {
+			msg = "The blog itself uses /" + f.Slug + ". Choose another address for this page."
+		}
+		if msg != "" {
+			s.show(w, sess, http.StatusUnprocessableEntity, "New post", msg, e)
+			return
+		}
 	}
 	var res content.CreateAssetResult
 	if err == nil {
@@ -328,8 +414,14 @@ func (s *server) load(ctx context.Context, assetID, rev identity.ID) (content.As
 	if e.Targets, err = s.targets(ctx, assetID, head.ID); err != nil {
 		return asset, head, e, err
 	}
-	e.Mail, err = s.mail(ctx, e.Targets)
-	return asset, head, e, err
+	if e.Form.Page { // a page belongs on the blog; elsewhere it would be one more post
+		for i := range e.Targets {
+			e.Targets[i].Offer = !e.Targets[i].Copy || e.Targets[i].Exists
+		}
+	} else if e.Mail, err = s.mail(ctx, e.Targets); err != nil {
+		return asset, head, e, err
+	}
+	return asset, head, e, s.later(ctx, e, assetID)
 }
 
 var destinationNames = map[string]string{ownedblog.Kind: "Blog", "devto": "DEV.to", "wordpress": "WordPress", "ghost": "Ghost", "hashnode": "Hashnode"}
@@ -349,7 +441,7 @@ func (s *server) targets(ctx context.Context, assetID, head identity.ID) ([]targ
 		if name == "" {
 			name = d.Kind
 		}
-		t := target{ID: d.ID, Name: name, Devto: d.Kind == "devto", Copy: d.Kind != ownedblog.Kind, Canonical: d.Kind == "devto" || d.Kind == "ghost", Status: publishing.StatusNotPublished}
+		t := target{ID: d.ID, Name: name, Offer: true, Devto: d.Kind == "devto", Copy: d.Kind != ownedblog.Kind, Canonical: d.Kind == "devto" || d.Kind == "ghost", Status: publishing.StatusNotPublished}
 		for _, p := range pubs {
 			if p.DestinationID != d.ID {
 				continue
@@ -398,6 +490,12 @@ func (s *server) editPost(w http.ResponseWriter, r *http.Request, sess session) 
 		msg = "Email queued. It goes out in the next few minutes."
 	case q.Get("queued") != "":
 		msg = "Sent for publishing. It usually takes a few seconds."
+	case q.Get("planned") != "":
+		msg = "Set. It goes out by itself at that time."
+	case q.Get("cancelled") != "":
+		msg = "Cancelled. The post will not go out by itself."
+	case q.Get("unshared") != "":
+		msg = "The private link no longer works."
 	}
 	s.show(w, sess, http.StatusOK, asset.Title, msg, e)
 }
@@ -413,7 +511,7 @@ func (s *server) savePost(w http.ResponseWriter, r *http.Request, sess session) 
 		s.fail(w, r, sess, err, f.Body)
 		return
 	}
-	f.Slug = e.Form.Slug // a post keeps its address
+	f.Slug, f.Page = e.Form.Slug, e.Form.Page // a post keeps its address and kind
 	e.Form = f
 	base, err := identity.Parse(r.PostForm.Get("base"))
 	if err != nil {
@@ -429,6 +527,13 @@ func (s *server) savePost(w http.ResponseWriter, r *http.Request, sess session) 
 		e.Preview, e.Warnings, e.Base = html, warns, base.String()
 		s.show(w, sess, http.StatusOK, asset.Title, "", e)
 		return
+	}
+	if err == nil {
+		if msg := check(f, parsed.Document.Metadata, time.Now()); msg != "" {
+			e.Base = base.String()
+			s.show(w, sess, http.StatusUnprocessableEntity, asset.Title, msg, e)
+			return
+		}
 	}
 	var res content.RevisionResult
 	if err == nil {
@@ -455,6 +560,10 @@ func (s *server) savePost(w http.ResponseWriter, r *http.Request, sess session) 
 			"This post was changed somewhere else after you opened it, so your version did not replace it. "+
 				"Resolve it under Conflicts. "+
 				"Your version is kept in the history. Open the latest version in a new tab and copy your changes across.", e)
+		return
+	}
+	if err := s.follow(r.Context(), id, res.Revision.ID, f, string(html)); err != nil {
+		s.fail(w, r, sess, err, f.Body)
 		return
 	}
 	http.Redirect(w, r, "/posts/"+id.String()+"?saved=1", http.StatusSeeOther)
@@ -519,6 +628,10 @@ func (s *server) deliver(w http.ResponseWriter, r *http.Request, sess session, d
 			e = fresh
 		}
 		refuse(strings.Join(problems, " "))
+		return
+	}
+	if err := s.settled(r.Context(), id, chosen); err != nil {
+		s.fail(w, r, sess, err, "")
 		return
 	}
 	// Sent from the board: go back to the square it was sent from.

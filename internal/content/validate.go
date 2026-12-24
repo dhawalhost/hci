@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"net/url"
 	"regexp"
 	"strings"
+	"time"
 	"unicode/utf8"
 )
 
@@ -15,6 +17,26 @@ var (
 )
 
 func validSlug(s string) bool { return len(s) <= 200 && slugRe.MatchString(s) }
+
+func validDate(s string) bool {
+	t, err := time.Parse(time.RFC3339, s)
+	return err == nil && t.UTC().Format(time.RFC3339) == s
+}
+
+func validCanonical(s string) bool {
+	u, err := url.Parse(s)
+	return err == nil && len(s) <= 2000 && u.Scheme == "https" && u.Host != "" && u.User == nil && u.Fragment == ""
+}
+
+// ParseDate reads a day or a time and returns it as documents store it.
+func ParseDate(s string) (string, bool) {
+	for _, layout := range []string{time.RFC3339Nano, time.DateOnly, "2006-01-02T15:04", "2006-01-02 15:04"} {
+		if t, err := time.Parse(layout, strings.TrimSpace(s)); err == nil {
+			return t.UTC().Truncate(time.Second).Format(time.RFC3339), true
+		}
+	}
+	return "", false
+}
 
 // ValidateDocument checks schema support, shape and size limits.
 func ValidateDocument(doc CanonicalDocument, lim Limits) error {
@@ -33,6 +55,24 @@ func ValidateDocument(doc CanonicalDocument, lim Limits) error {
 	}
 	if m.Cover != "" && !validCover(m.Cover) {
 		return invalid("metadata.cover", "must be /media/... or an https address")
+	}
+	if m.SocialImage != "" && !validCover(m.SocialImage) {
+		return invalid("metadata.social_image", "must be /media/... or an https address")
+	}
+	if m.Kind != "" && m.Kind != KindPage {
+		return invalid("metadata.kind", "must be page or empty")
+	}
+	if m.Date != "" && !validDate(m.Date) {
+		return invalid("metadata.date", "must be an RFC 3339 time in UTC")
+	}
+	if m.CanonicalURL != "" && !validCanonical(m.CanonicalURL) {
+		return invalid("metadata.canonical_url", "must be an https address")
+	}
+	if utf8.RuneCountInString(m.SearchTitle) > lim.MaxTitleRunes {
+		return invalid("metadata.search_title", "too long")
+	}
+	if utf8.RuneCountInString(m.SearchDescription) > 2000 {
+		return invalid("metadata.search_description", "too long")
 	}
 	if len(m.Locale) > 35 {
 		return invalid("document.metadata.locale", "too long")
