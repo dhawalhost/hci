@@ -504,3 +504,6 @@ Items marked **[review]** need an owner ruling; they are not blocking.
 158. **The editor wears the Line look whatever theme the blog uses.** Its colours are set once on `.admin`, so every
      page follows them. On the board each post is a line with a stop for each place, orange where it is live; shapes
      still say the same thing without colour. The editor's `font-src` allows `cdn.fontshare.com` too, as in 156.
+159. **Pushing a release tag deploys it.** The tag used to stop at an image, and a person then edited the chart. CI now
+     makes that commit itself once the tests, race checks, image and GitHub release have succeeded, so the chart in Git
+     still says what runs. The tag is therefore the decision to deploy, migrations included.

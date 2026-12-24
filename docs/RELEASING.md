@@ -41,19 +41,22 @@ by `.github/release.yml`.
 
 ```bash
 scripts/release.sh tag v0.2.0       # checks main is clean, pushed and newer; creates the tag locally
-git push origin v0.2.0              # CI builds ghcr.io/dhawalhost/hci:v0.2.0 and creates the GitHub release
-scripts/release.sh deploy v0.2.0    # after CI is green: points the chart at v0.2.0 (image.tag, appVersion)
-git commit -am "chore(deploy): release v0.2.0" && git push   # Argo CD rolls it out and runs the migrations
+git push origin v0.2.0              # puts it live, if the tests and race checks pass
 ```
 
+Pushing the tag is the whole release. CI tests it, builds `ghcr.io/dhawalhost/hci:v0.2.0`, creates the GitHub release,
+then `.github/workflows/rollout.yml` runs `scripts/release.sh deploy` and commits `chore(deploy): release v0.2.0` to
+`main`. Argo CD rolls that out and runs the migrations. Run `git pull` afterwards. If any step fails, the cluster keeps
+running the version it has.
+
 Every push to `main` still builds an image tagged with the commit SHA, so any commit can be tried. A release is a
-deliberate tag; the cluster runs what `image.tag` in `deploy/helm/hci/values.yaml` says, so deploying is a commit you can
-read and revert.
+deliberate tag; the cluster runs what `image.tag` in `deploy/helm/hci/values.yaml` says, so every deploy is still a commit
+you can read and revert.
 
 Programs log their version when they start (`version=v0.2.0 (a1b2c3d)`), and `hci version` prints the CLI's.
 A build outside CI reports `dev`; CI builds from `main` report `main-<sha>`.
 
 ## Rolling back
 
-Set `image.tag` to the previous version and push. Migrations are not undone: a release that added one needs a
+On GitHub, open Actions, choose **rollout** and run it with the earlier version. Migrations are not undone: a release that added one needs a
 forward fix, not a rollback of the schema.

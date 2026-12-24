@@ -1,6 +1,6 @@
 name: ci
 # Pushes to main publish an image tagged with the commit. A tag v0.x.x also publishes
-# the image under that version and creates a GitHub release.
+# the image under that version, creates a GitHub release and rolls it out.
 on:
   push:
     branches: ['**']
@@ -91,3 +91,11 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes --title "$GITHUB_REF_NAME"
+  rollout:
+    needs: [release] # a second run of an old tag stops there, so it cannot put an old version back
+    permissions:
+      contents: write
+      packages: read
+    uses: ./.github/workflows/rollout.yml
+    with:
+      version: ${{ github.ref_name }}

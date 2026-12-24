@@ -5,8 +5,8 @@
 #   scripts/release.sh tag v0.2.0      check, then create the tag locally (nothing is pushed)
 #   scripts/release.sh deploy v0.2.0   point the Helm chart at the released image
 #
-# Pushing the tag (git push origin v0.2.0) makes CI build ghcr.io/<repo>:v0.2.0
-# and create the GitHub release. Editing the chart and pushing it deploys.
+# Pushing the tag (git push origin v0.2.0) makes CI test and build ghcr.io/<repo>:v0.2.0,
+# create the GitHub release, then run `deploy` and push the chart, which puts it live.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -31,7 +31,7 @@ tag)
   git tag -a "$version" -m "$version"
   echo "Tagged $version at $(git rev-parse --short HEAD) (latest before: ${latest:-none})."
   echo "Next: git push origin $version"
-  echo "Then, once CI has pushed the image: $0 deploy $version"
+  echo "CI then tests it, builds the image and puts it live."
   ;;
 deploy)
   git rev-parse -q --verify "refs/tags/$version" >/dev/null || { echo "$version is not tagged here" >&2; exit 1; }

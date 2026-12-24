@@ -1,0 +1,46 @@
+# Points the Helm chart at a release and pushes the commit; Argo CD rolls it out and runs its migrations.
+# CI calls it after every release tag. Run it by hand to go back to an earlier release.
+name: rollout
+on:
+  workflow_call:
+    inputs:
+      version: { required: true, type: string }
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release to run, like v0.8.0. Going back does not undo migrations."
+        required: true
+        type: string
+permissions:
+  contents: write
+  packages: read
+concurrency:
+  group: rollout
+jobs:
+  rollout:
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main, fetch-depth: 0 } # the script needs the tags
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Point the chart at the release
+        run: |
+          scripts/release.sh deploy "$VERSION"
+          image="ghcr.io/${GITHUB_REPOSITORY,,}:$VERSION"
+          docker buildx imagetools inspect "$image" > /dev/null || { echo "::error::$image does not exist"; exit 1; }
+          helm lint deploy/helm/hci
+          helm template hci deploy/helm/hci | grep -qF "$image" || { echo "::error::the chart does not use $image"; exit 1; }
+      - name: Commit and push
+        run: |
+          if git diff --quiet; then echo "The chart already runs $VERSION"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "chore(deploy): release $VERSION"
+          git pull --rebase origin main
+          git push origin HEAD:main
