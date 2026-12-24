@@ -264,7 +264,7 @@ func (s *server) previewNewsletter(w http.ResponseWriter, r *http.Request, sess 
 	step := newsletter.Step{Subject: "Your latest post", Body: samplePost}
 	l := step.Letter()
 	l.Title, l.URL, l.Issue = "Your latest post", s.mailSite().Base+"/", "sample"
-	s.showMail(w, newsletter.Compose(s.mailSite(), n, l).For(sess.Email, sampleName, "sample").HTML)
+	s.showMail(w, newsletter.Compose(s.mailSite(), n, l).Sample(sess.Email, sampleName, "sample").HTML)
 }
 
 // Automations.
@@ -408,7 +408,7 @@ func (s *server) stepLetter(r *http.Request, id int64) (newsletter.Newsletter, e
 // test sends one email to the signed-in owner, and to nobody else.
 func (s *server) test(r *http.Request, sess session, n newsletter.Newsletter, l newsletter.Letter) error {
 	l.Subject = "Test: " + l.Subject
-	err := s.letters().Test(r.Context(), s.ws.String(), newsletter.Compose(s.mailSite(), n, l).For(sess.Email, sampleName, "test"))
+	err := s.letters().Test(r.Context(), s.ws.String(), newsletter.Compose(s.mailSite(), n, l).Sample(sess.Email, sampleName, "test"))
 	s.wake()
 	return err
 }
@@ -428,7 +428,7 @@ func (s *server) previewStep(w http.ResponseWriter, r *http.Request, sess sessio
 					s.done(w, r, sess, err, "")
 					return
 				}
-				s.showMail(w, newsletter.Compose(s.mailSite(), n, step.Letter()).For(sess.Email, sampleName, "sample").HTML)
+				s.showMail(w, newsletter.Compose(s.mailSite(), n, step.Letter()).Sample(sess.Email, sampleName, "sample").HTML)
 				return
 			}
 		}

@@ -19,6 +19,7 @@ const VisitsSetting = "visits"
 type Visit struct {
 	Who                           []byte
 	Path, Source, Country, Device string
+	Member                        bool // signed in; not who
 }
 
 // visitStore keeps the figures. A store without it counts nothing.
@@ -104,7 +105,8 @@ func (s *server) visitor(ctx context.Context, store visitStore, r *http.Request)
 // written already, it lets this one go: readers come before figures.
 func (s *server) seen(r *http.Request) {
 	store, ok := s.store.(visitStore)
-	if !ok || r.Method != http.MethodGet || !person(r) {
+	reader := readerOf(r)
+	if !ok || r.Method != http.MethodGet || !person(r) || reader != nil && reader.Viewer {
 		return
 	}
 	select {
@@ -112,7 +114,7 @@ func (s *server) seen(r *http.Request) {
 	default:
 		return
 	}
-	v := Visit{Path: cut(r.URL.Path, 300), Source: s.source(r), Country: country(r), Device: device(r.UserAgent())}
+	v := Visit{Path: cut(r.URL.Path, 300), Source: s.source(r), Country: country(r), Device: device(r.UserAgent()), Member: reader != nil}
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 5*time.Second)
 	go func() {
 		defer func() { cancel(); <-s.count.busy }()

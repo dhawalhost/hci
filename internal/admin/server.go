@@ -173,7 +173,7 @@ func NewHandler(ctx context.Context, c Config, svc Services, log *slog.Logger, c
 			}
 			return string(st)
 		}, "date": func(t time.Time) string { return t.UTC().Format("2 Jan 2006 15:04") + " UTC" }}
-	for _, name := range []string{"signin", "home", "editor", "message", "connections", "activity", "conflicts", "conflict", "sources", "source", "approvals", "approval", "subscribers", "plugins", "plugin", "appearance", "comments", "snippets", "transfer", "readers", "person", "newsletters", "newsletter", "automations", "automation", "email"} {
+	for _, name := range []string{"signin", "home", "editor", "message", "connections", "activity", "conflicts", "conflict", "sources", "source", "approvals", "approval", "subscribers", "plugins", "plugin", "appearance", "comments", "snippets", "transfer", "readers", "person", "newsletters", "newsletter", "automations", "automation", "email", "accounts"} {
 		t, err := template.New("layout.html").Funcs(funcs).ParseFS(files, "templates/layout.html", "templates/"+name+".html")
 		if err != nil {
 			return nil, err
@@ -244,6 +244,7 @@ func NewHandler(ctx context.Context, c Config, svc Services, log *slog.Logger, c
 	}
 	if svc.Data.Pool != nil && svc.Newsletter != nil {
 		s.mailRoutes(mux)
+		s.memberRoutes(mux)
 	}
 	if svc.Data.Pool != nil {
 		mux.HandleFunc("GET /comments", s.signedIn(s.comments))
@@ -418,6 +419,7 @@ type page struct {
 	Home        *homePage
 	Appearance  *appearancePage
 	Comments    *commentsPage
+	Accounts    *accountsPage
 	Plugins     *pluginsPage
 	Snippets    *snippetsPage
 	Transfer    *transferPage

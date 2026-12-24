@@ -28,6 +28,7 @@ type Subscriber struct {
 	Created             time.Time
 	Imported            bool
 	Labels              []string
+	Account             *time.Time // first signed in
 }
 
 // Issue says how emailing one post went.
@@ -56,8 +57,11 @@ type Filter struct {
 	Label      int64  `json:"label,omitempty"`
 	Without    int64  `json:"without,omitempty"` // label they must not have
 	Newsletter int64  `json:"newsletter,omitempty"`
-	Source     string `json:"source,omitempty"` // site they came from
-	From       string `json:"from,omitempty"`   // signed up on or after, YYYY-MM-DD
+	Account    string `json:"account,omitempty"` // "yes": has signed in; "no"
+	Field      int64  `json:"field,omitempty"`   // answered this field
+	Answer     string `json:"answer,omitempty"`  // with these words in it
+	Source     string `json:"source,omitempty"`  // site they came from
+	From       string `json:"from,omitempty"`    // signed up on or after, YYYY-MM-DD
 	To         string `json:"to,omitempty"`
 }
 
@@ -65,6 +69,9 @@ type Filter struct {
 func (f Filter) Tidy() Filter {
 	if !slices.Contains([]string{"pending", "active", "unsubscribed"}, f.Status) {
 		f.Status = ""
+	}
+	if f.Account != "yes" && f.Account != "no" {
+		f.Account = ""
 	}
 	for _, d := range []*string{&f.From, &f.To} {
 		if _, err := time.Parse(time.DateOnly, *d); err != nil {
@@ -78,7 +85,10 @@ func (f Filter) Tidy() Filter {
 		}
 		return s
 	}
-	f.Q, f.Source = clean(f.Q), clean(f.Source)
+	f.Q, f.Source, f.Answer = clean(f.Q), clean(f.Source), clean(f.Answer)
+	if f.Field == 0 {
+		f.Answer = ""
+	}
 	return f
 }
 
@@ -103,6 +113,15 @@ func (f Filter) where(args ...any) (string, []any) {
 	}
 	if f.Newsletter != 0 {
 		add(`EXISTS (SELECT 1 FROM newsletter_members m WHERE m.subscriber_id = s.id AND m.newsletter_id = ?)`, f.Newsletter)
+	}
+	if f.Account != "" {
+		add(`(s.account_at IS NOT NULL) = ?`, f.Account == "yes")
+	}
+	if f.Field != 0 {
+		add(`EXISTS (SELECT 1 FROM reader_answers a WHERE a.subscriber_id = s.id AND a.field_id = ?)`, f.Field)
+	}
+	if f.Answer != "" {
+		add(`EXISTS (SELECT 1 FROM reader_answers a WHERE a.subscriber_id = s.id AND a.field_id = `+strconv.FormatInt(f.Field, 10)+` AND position(lower(?) in lower(a.value)) > 0)`, f.Answer)
 	}
 	if f.Source != "" {
 		add(`s.joined_source = ?`, f.Source)
@@ -129,7 +148,7 @@ func (l List) Subscribers(ctx context.Context, ws string, f Filter, below int64)
 	}
 	args = append(args, below, PageSize)
 	rows, err := l.Pool.Query(ctx, `SELECT s.id, s.email, s.name, s.status, s.created_at, s.imported,
-			ARRAY(SELECT b.name FROM newsletter_labelled l JOIN newsletter_labels b ON b.id=l.label_id WHERE l.subscriber_id=s.id ORDER BY lower(b.name))
+			ARRAY(SELECT b.name FROM newsletter_labelled l JOIN newsletter_labels b ON b.id=l.label_id WHERE l.subscriber_id=s.id ORDER BY lower(b.name)), s.account_at
 		FROM newsletter_subscribers s WHERE s.workspace_id=$1`+cond+
 		fmt.Sprintf(` AND ($%d=0 OR s.id < $%d) ORDER BY s.id DESC LIMIT $%d`, len(args)-1, len(args)-1, len(args)), args...)
 	if err != nil {
@@ -249,7 +268,8 @@ func (l List) Letter(ctx context.Context, ws string, m Mailing) (Letter, error) 
 	var raw []byte
 	var err error
 	if m.Post != "" {
-		err = l.Pool.QueryRow(ctx, `SELECT document, title, html FROM owned_blog_posts WHERE workspace_id=$1 AND id=$2 AND removed_at IS NULL`, ws, m.Post).
+		err = l.Pool.QueryRow(ctx, `SELECT COALESCE(m.document, p.document), p.title, p.html FROM owned_blog_posts p
+			LEFT JOIN owned_blog_members m ON m.workspace_id=p.workspace_id AND m.post_id=p.id WHERE p.workspace_id=$1 AND p.id=$2 AND p.removed_at IS NULL`, ws, m.Post).
 			Scan(&raw, &out.Title, &out.HTML)
 	} else {
 		err = l.Pool.QueryRow(ctx, `SELECT r.document, a.title, '' FROM content_revisions r JOIN content_assets a ON a.workspace_id=r.workspace_id AND a.id=r.asset_id
@@ -271,6 +291,7 @@ func (l List) Letter(ctx context.Context, ws string, m Mailing) (Letter, error) 
 	if m.Post == "" && doc.Metadata.Title != "" {
 		out.Title = doc.Metadata.Title
 	}
+	out.Access = append([]string{}, doc.Metadata.Access...) // never NULL
 	out.Description, out.Cover, out.Subject = doc.Metadata.Description, doc.Metadata.Cover, m.Subject
 	if out.Subject == "" {
 		out.Subject = out.Title
@@ -314,9 +335,9 @@ func (l List) Queue(ctx context.Context, ws string, m Mailing) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	tag, err := tx.Exec(ctx, `INSERT INTO newsletter_issues (workspace_id, post_id, created_by, asset_id, newsletter_id, on_blog, audience, subject, title, description, html)
-		VALUES ($1,$2,$3,NULLIF($4,''),$5,$6,$7,$8,$9,$10,$11) ON CONFLICT DO NOTHING`,
-		ws, issue, m.By, m.Asset, news, m.Post != "", group, letter.Subject, letter.Title, letter.Description, letter.HTML)
+	tag, err := tx.Exec(ctx, `INSERT INTO newsletter_issues (workspace_id, post_id, created_by, asset_id, newsletter_id, on_blog, audience, subject, title, description, html, access)
+		VALUES ($1,$2,$3,NULLIF($4,''),$5,$6,$7,$8,$9,$10,$11,$12) ON CONFLICT DO NOTHING`,
+		ws, issue, m.By, m.Asset, news, m.Post != "", group, letter.Subject, letter.Title, letter.Description, letter.HTML, letter.Access)
 	if err != nil {
 		return 0, err
 	}

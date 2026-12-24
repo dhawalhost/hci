@@ -204,6 +204,12 @@ func splitFrontmatter(text string, lim Limits) (*frontmatter, string, error) {
 	}
 	drop(validCanonical(fm.meta.CanonicalURL), "canonical_url", &fm.meta.CanonicalURL, "must be an https address")
 	drop(validCover(fm.meta.SocialImage), "social_image", &fm.meta.SocialImage, "must be /media/... or an https address")
+	// Dropping a value nobody understood would make the post public.
+	access, ok := readAccess(obj["access"])
+	if !ok {
+		return nil, "", &ParseError{`access must be "members", or "label:" with a name`}
+	}
+	fm.meta.Access = access
 	// Other tools use "type" for their own kinds, so only "page" means anything here.
 	if v, _ := obj["type"].(string); v == KindPage {
 		fm.meta.Kind = KindPage

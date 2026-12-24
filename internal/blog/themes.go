@@ -85,9 +85,5 @@ func (s *server) setAppearance(w http.ResponseWriter, r *http.Request) {
 	http.SetCookie(w, &http.Cookie{Name: appearanceCookie, Value: a.Mode + "." + a.Size, Path: "/", MaxAge: 365 * 24 * 3600,
 		HttpOnly: true, SameSite: http.SameSiteLaxMode, Secure: strings.HasPrefix(s.site.BaseURL, "https://")})
 	// Only a path on this site: never somewhere the form names.
-	back := r.PostFormValue("back")
-	if !strings.HasPrefix(back, "/") || strings.HasPrefix(back, "//") || strings.ContainsAny(back, "\\\r\n") {
-		back = "/"
-	}
-	http.Redirect(w, r, back, http.StatusSeeOther)
+	http.Redirect(w, r, localPath(r.PostFormValue("back")), http.StatusSeeOther)
 }

@@ -34,6 +34,7 @@ ul.plain span, ul.plain time { flex: none; color: var(--soft); font-size: .875re
 /* Studio: a lead story over a grid. */
 .theme-studio { --accent: light-dark(#2433d0, #9fabff); }
 .theme-studio .feed { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(19rem, 100%), 1fr)); gap: 3rem 2rem; padding-top: 2rem; }
+.theme-studio .next .feed { display: block; padding-top: 0; }
 .theme-studio .home .feed li { display: flex; flex-direction: column-reverse; justify-content: flex-end; align-items: stretch; gap: 1rem; padding: 0; border: 0; }
 .theme-studio .home .feed img { width: 100%; aspect-ratio: 3 / 2; border-radius: 10px; }
 .theme-studio .home .feed.lead li:first-child { grid-column: 1 / -1; padding: 0; }
@@ -121,9 +122,43 @@ ul.plain span, ul.plain time { flex: none; color: var(--soft); font-size: .875re
 .talk textarea { resize: vertical; margin-bottom: .5rem; }
 .talk .said, .talk .problem { padding: .75rem 1rem; border-radius: 6px; background: var(--panel); }
 .talk .problem { border-left: 3px solid var(--danger); }
+.talk li ol { margin: 1rem 0 0; padding-left: 1.25rem; border-left: 1px solid var(--line); }
+.talk li:last-child { border-bottom: 0; }
+.talk li:target > .words { text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: .25em; }
+.talk .sorts { margin: 0 0 1rem; }
+.talk .acts { display: flex; flex-wrap: wrap; gap: .25rem 1rem; align-items: baseline; margin-top: .5rem; color: var(--soft); font: .875rem var(--sans); }
+.talk .acts > form > button, .talk summary { padding: .25rem 0; border: 0; background: none; color: var(--soft); font: .875rem var(--sans); cursor: pointer; }
+.talk .acts > form > button:hover, .talk summary:hover { color: var(--ink); text-decoration: underline; }
+.talk .acts button[aria-pressed=true] { color: var(--accent); font-weight: 600; }
+.talk .acts details[open] { flex-basis: 100%; order: 1; }
+.talk .acts details form { margin: .5rem 0 1rem; }
+
+/* Where a post stops for this reader */
+.gate { margin: 2.5rem 0; padding: 1.75rem 1.5rem; border-radius: 12px; background: var(--panel); font-family: var(--sans); }
+.prose .gate h2 { margin: 0; font-size: 1.35rem; }
+.prose .gate p { margin: .5rem 0 0; font-size: 1rem; }
+.prose .gate a.button { margin-top: .75rem; font-size: 1rem; }
+
+/* Sign-in and account */
+.notice-page .said, .notice-page .problem { padding: .75rem 1rem; border-radius: 6px; background: var(--panel); color: var(--ink); }
+.notice-page .problem { border-left: 3px solid var(--danger); }
+.account h2 { margin: 2.5rem 0 0; font-size: 1.25rem; }
+.account form { margin-top: 1rem; }
+.account fieldset { display: grid; gap: .6rem; margin: 0; padding: 0; border: 0; }
+.account legend { margin-bottom: .6rem; font-weight: 600; }
+.account details { margin-top: 2.5rem; }
+.account summary { cursor: pointer; }
+.account button.plain { border-color: var(--line); background: none; color: var(--ink); }
+.account button:disabled { opacity: .5; cursor: default; }
+.announce button { padding: .1rem .6rem; border: 1px solid currentcolor; border-radius: 99px; background: none; color: inherit; font: inherit; cursor: pointer; }
+
+/* The writer's view of parts that only some readers get */
+.prose .only { margin: 0 0 1.4rem; padding-left: 1rem; border-left: 3px dashed var(--line); }
+.prose .onlyfor { margin: 0 0 .5rem; color: var(--soft); font: .85rem var(--sans); }
+.prose .onlyfor.cut { margin: 2rem 0; padding-top: .5rem; border-top: 2px dashed var(--line); }
 
 @media print {
-  header.site, footer.site, .progress, .toc, .subscribe, .next, .beside, .parts, .talk form { display: none; }
+  header.site, footer.site, .progress, .toc, .subscribe, .next, .beside, .parts, .talk form, .talk .acts, .gate { display: none; }
   .prose { font-size: 11pt; }
 }
 /* Five links and the reader's controls must wrap on narrow phones and large text. */

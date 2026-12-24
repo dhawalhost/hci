@@ -12,6 +12,7 @@ import (
 	"golang.org/x/net/html/atom"
 
 	"github.com/dhawalhost/hci/internal/adapters/ownedblog"
+	"github.com/dhawalhost/hci/internal/content"
 )
 
 // ClipAt is about where Gmail stops showing an email and offers a link instead.
@@ -37,10 +38,11 @@ func (s Site) at(path string, kv ...string) string {
 // Letter is what one email says, before it is addressed to anyone.
 type Letter struct {
 	Subject, Title, Description string
-	Cover                       string // picture address
-	HTML                        string // from ownedblog.RenderMail
-	URL                         string // the post on the blog; empty: only in the email
-	Issue                       string // whose feedback links to show; empty: none
+	Cover                       string   // picture address
+	HTML                        string   // from ownedblog.RenderMail
+	URL                         string   // the post on the blog; empty: only in the email
+	Issue                       string   // whose feedback links to show; empty: none
+	Access                      []string // who gets all of it, as in the post; empty: everybody
 }
 
 // Draft is a letter in a newsletter's design, ready to be addressed. Making it
@@ -81,8 +83,14 @@ func personal(body, name string) string {
 	})
 }
 
-// For addresses the letter to one reader.
-func (d Draft) For(to, name, token string) Message {
+// Sample addresses the letter to the owner, as a member who may read all of it.
+func (d Draft) Sample(to, name, token string) Message {
+	return d.For(to, name, token, append([]string{content.AccessMembers}, d.letter.Access...))
+}
+
+// For addresses the letter to one reader. keys are what they can open (the
+// reader_keys of the database); whoever gets a newsletter is a member.
+func (d Draft) For(to, name, token string, keys []string) Message {
 	esc := html.EscapeString
 	n, l := d.news, d.letter
 	name = oneLine(name)
@@ -114,7 +122,13 @@ func (d Draft) For(to, name, token string) Message {
 	if n.Design.Cover && l.Cover != "" {
 		b.WriteString(`<p style="margin:0 0 20px"><img src="` + esc(absolute(l.Cover, d.site)) + `" alt="" style="display:block;width:100%;height:auto"></p>`)
 	}
-	body := personal(d.body, name)
+	body, rest := ownedblog.Split(d.body, l.Access)
+	if ownedblog.Opens(l.Access, keys) {
+		body += rest
+	} else {
+		body += `<p style="margin:0 0 18px"><strong>` + content.RestNote(l.Access) + `</strong></p>`
+	}
+	body = personal(ownedblog.Resolve(body, keys), name)
 	b.WriteString(body)
 	b.WriteString(`<hr style="margin:32px 0 16px;border:0;border-top:1px solid #dddddd"><div style="color:#666666;font-size:14px">`)
 	if l.Issue != "" && !n.Design.NoFeedback {

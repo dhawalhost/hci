@@ -1,5 +1,5 @@
 {{define "main"}}
-{{if .Hidden}}<p class="announce draft">This is a draft. Please do not pass the link on.</p>{{end}}
+{{if .Gift}}<p class="announce draft">This post is for members. Somebody gave you a link to read it.</p>{{else if .Hidden}}<p class="announce draft">This is a draft. Please do not pass the link on.</p>{{end}}
 <article>
   <header class="post">
     <div class="column">
@@ -11,7 +11,7 @@
           <p>{{.Site.Author}}</p>
           <p class="meta">
             <time datetime="{{iso .Post.Published}}">{{date .Post.Published}}</time>
-            <span>{{minutes .Post.HTML}} min read</span>
+            <span>{{if .Gate}}{{lasts .Post}}{{else}}{{minutes .Post.HTML}} min read{{end}}</span>
             {{if not (day .Post.Published .Post.Updated)}}<span>updated <time datetime="{{iso .Post.Updated}}">{{date .Post.Updated}}</time></span>{{end}}
           </p>
         </div>
@@ -28,13 +28,13 @@
       <ol>{{range .Contents}}<li><a href="#{{.ID}}">{{.Text}}</a></li>{{end}}</ol></nav></aside>{{end}}
     <div class="prose">
 {{.Body}}
-    </div>
+{{template "gate" .}}    </div>
   </div>
   {{if not .Hidden}}<footer class="column endnote">
     {{with labels .Post.Tags}}<p class="tags">{{range .}}<a href="{{topicPath .}}">{{.}}</a>{{end}}</p>{{end}}
     {{if .Look.Share}}<p class="meta share"><span>Share</span>{{range .Shares}}<a href="{{.URL}}" rel="noreferrer">{{.Label}}</a>{{end}}</p>{{end}}
     <p class="meta plaintext"><a href="/posts/{{.Post.Slug}}.md">Read this as Markdown</a></p>
-    {{if .Site.Subscriptions}}<section class="subscribe">
+    {{if and .Site.Subscriptions (not .Reader)}}<section class="subscribe">
       <h2>Get new posts by email</h2>
       {{template "signup" .}}
     </section>{{end}}
@@ -49,26 +49,51 @@
   </footer>{{end}}
 </article>
 {{with .Talk}}<section class="talk column" id="comments">
-  <h2>Comments</h2>
-  {{if .Sent}}<p class="said" role="status">Thank you. Your comment appears once {{$.Site.Author}} has read it.</p>{{end}}
-  {{if .List}}<ol>{{range .List}}<li>
-    <p class="meta"><strong>{{.Name}}</strong><time datetime="{{iso .At}}">{{date .At}}</time></p>
-    <p class="words">{{.Body}}</p>
-    {{if .Reply}}<div class="reply"><p class="meta"><strong>{{$.Site.Author}}</strong><span>author</span></p><p class="words">{{.Reply}}</p></div>{{end}}
+  <h2>{{if .Count}}{{.Count}} comment{{if gt .Count 1}}s{{end}}{{else}}Comments{{end}}</h2>
+  {{with .Said}}<p class="said" role="status">{{.}}</p>{{end}}
+  {{if .Sorts}}<p class="meta sorts"><span>Sort by</span>{{range .Sorts}}{{if eq . $.Talk.Sort}}<strong aria-current="true">{{.}}</strong>{{else}}<a href="?sort={{.}}#comments">{{.}}</a>{{end}}{{end}}</p>{{end}}
+  {{if .List}}<ol>{{range .List}}<li id="comment-{{.ID}}">{{template "comment" (said $ .)}}
+    {{if .Replies}}<ol>{{range .Replies}}<li id="comment-{{.ID}}">{{template "comment" (said $ .)}}</li>{{end}}</ol>{{end}}
   </li>{{end}}</ol>{{end}}
-  <form method="post" action="/posts/{{$.Post.Slug}}/comments#comments">
-    {{with .Problem}}<p class="problem" role="alert">{{.}}</p>{{end}}
+  {{if .Can}}<form method="post" action="/posts/{{$.Post.Slug}}/comments#comments">
+    {{if not .Above}}{{with .Problem}}<p class="problem" role="alert">{{.}}</p>{{end}}{{end}}
     <label for="comment">Add a comment</label>
-    <textarea id="comment" name="comment" rows="4" required minlength="2" maxlength="2000">{{.Body}}</textarea>
-    <label for="name">Your name</label>
+    <textarea id="comment" name="comment" rows="4" required minlength="2" maxlength="2000">{{if not .Above}}{{.Body}}{{end}}</textarea>
+    {{if not .Known}}<label for="name">Your name</label>
     <input id="name" name="name" value="{{.Name}}" required maxlength="60" autocomplete="name">
-    <p class="visually-hidden" aria-hidden="true"><label>Leave this empty <input name="website" tabindex="-1" autocomplete="off"></label></p>
+    {{end}}<p class="visually-hidden" aria-hidden="true"><label>Leave this empty <input name="website" tabindex="-1" autocomplete="off"></label></p>
     <button>Send comment</button>
-    <p class="meta">Shown after the author approves it. No account or email needed.</p>
-  </form>
+    <p class="meta">{{with .Known}}You comment as {{.}}.{{end}}{{if .Waits}}{{if .Known}} {{end}}Shown after the author approves it.{{end}}{{if .SignIn}} No account needed. <a href="/sign-in?back={{$.Post.Path}}">Sign in</a> to like comments and get answers by email.{{else if not $.Reader}} No account or email needed.{{end}}</p>
+  </form>{{else}}{{with .Problem}}<p class="problem" role="alert">{{.}}</p>{{end}}
+  <p class="meta">{{if .SignIn}}Comments are for members. <a href="/sign-in?back={{$.Post.Path}}">Sign in to comment</a>{{else if $.Reader}}{{if $.Reader.Viewer}}You are only looking, so you cannot comment.{{else}}Your account cannot comment here.{{end}}{{else}}Comments are closed.{{end}}</p>{{end}}
 </section>{{end}}
 {{with .Related}}<section class="next column">
   <h2>Read next</h2>
   <ol class="feed">{{range .}}{{template "card" .}}{{end}}</ol>
 </section>{{end}}
 {{end}}
+{{define "comment"}}{{$t := .Page.Talk}}{{$act := print "/posts/" .Page.Post.Slug "/comments/" .ID}}
+    {{if .Gone}}<p class="meta">This comment was deleted.</p>{{else}}<p class="meta"><strong>{{.Name}}</strong>{{if .Member}}<span>member</span>{{end}}<time datetime="{{iso .At}}">{{date .At}}</time>{{if .Pinned}}<span>pinned</span>{{end}}{{if .Edited}}<span>edited</span>{{end}}{{if .Waiting}}<span>waiting for the author</span>{{end}}</p>
+    <p class="words">{{.Body}}</p>
+    {{if .Reply}}<div class="reply"><p class="meta"><strong>{{.Page.Site.Author}}</strong><span>author</span></p><p class="words">{{.Reply}}</p></div>{{end}}
+    <div class="acts">
+      {{if and $t.Act (not .Waiting)}}<form method="post" action="{{$act}}"><button name="do" value="{{if .Liked}}unlike{{else}}like{{end}}" aria-pressed="{{.Liked}}">Like{{with .Likes}} · {{.}}{{end}}</button></form>
+      {{else if .Likes}}<span>{{.Likes}} like{{if gt .Likes 1}}s{{end}}</span>{{end}}
+      {{if and $t.Can (not .Waiting)}}<details{{if eq $t.Above .ID}} open{{end}}><summary>Reply</summary><form method="post" action="/posts/{{.Page.Post.Slug}}/comments#comments">
+        {{if eq $t.Above .ID}}{{with $t.Problem}}<p class="problem" role="alert">{{.}}</p>{{end}}{{end}}
+        <input type="hidden" name="above" value="{{.ID}}">
+        <label for="reply-{{.ID}}">Your reply to {{.Name}}</label>
+        <textarea id="reply-{{.ID}}" name="comment" rows="3" required minlength="2" maxlength="2000">{{if eq $t.Above .ID}}{{$t.Body}}{{end}}</textarea>
+        {{if not $t.Known}}<label for="reply-name-{{.ID}}">Your name</label>
+        <input id="reply-name-{{.ID}}" name="name" value="{{$t.Name}}" required maxlength="60" autocomplete="name">
+        {{end}}<p class="visually-hidden" aria-hidden="true"><label>Leave this empty <input name="website" tabindex="-1" autocomplete="off"></label></p>
+        <button>Send reply</button>
+      </form></details>{{end}}
+      {{if and .Mine $t.Act}}<details><summary>Edit</summary><form method="post" action="{{$act}}">
+        <label for="edit-{{.ID}}">Your comment</label>
+        <textarea id="edit-{{.ID}}" name="comment" rows="3" required minlength="2" maxlength="2000">{{.Body}}</textarea>
+        <button name="do" value="edit">Save</button>{{if $t.Waits}} <p class="meta">The author reads it again before it shows.</p>{{end}}
+      </form></details>
+      <details><summary>Delete</summary><form method="post" action="{{$act}}"><p class="meta">This cannot be undone.</p><button name="do" value="delete">Delete my comment</button></form></details>
+      {{else if and $t.Act (not .Mine)}}<form method="post" action="{{$act}}"><button name="do" value="report">Report</button></form>{{end}}
+    </div>{{end}}{{end}}

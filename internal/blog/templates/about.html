@@ -3,6 +3,6 @@
   <h1 class="heading">{{if .Post.Title}}{{.Post.Title}}{{else}}About{{end}}</h1>
   {{with .Post.Description}}<p class="standfirst">{{.}}</p>{{end}}
   {{with .Post.Cover}}<p><img src="{{.}}" alt=""></p>{{end}}
-  <div class="prose">{{.Body}}</div>
+  <div class="prose">{{.Body}}{{template "gate" .}}</div>
 </article>
 {{end}}

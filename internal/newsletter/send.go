@@ -50,7 +50,7 @@ func (s *Sender) Run(ctx context.Context, every time.Duration) {
 
 // Once sends one batch of each kind of email that is due.
 func (s *Sender) Once(ctx context.Context) error {
-	return errors.Join(s.confirmations(ctx), s.tests(ctx), s.posts(ctx), s.automations(ctx), s.alerts(ctx))
+	return errors.Join(s.signIns(ctx), s.confirmations(ctx), s.tests(ctx), s.posts(ctx), s.automations(ctx), s.replies(ctx), s.alerts(ctx))
 }
 
 func (s *Sender) site() Site {
@@ -166,7 +166,7 @@ func (s *Sender) posts(ctx context.Context) error {
 		SELECT c.workspace_id, c.post_id, c.subscriber_id, c.attempts, r.email, r.name, r.token, r.status, COALESCE(p.slug,''),
 			COALESCE(i.subject, p.title, ''), COALESCE(i.title, p.title, ''), COALESCE(i.description, p.document->'metadata'->>'description', ''),
 			COALESCE(p.document->'metadata'->>'cover', v.document->'metadata'->>'cover', ''), COALESCE(i.html, p.html, ''),
-			i.on_blog AND (p.id IS NULL OR p.removed_at IS NOT NULL), COALESCE(i.newsletter_id, 0)
+			i.on_blog AND (p.id IS NULL OR p.removed_at IS NOT NULL), COALESCE(i.newsletter_id, 0), i.access, reader_keys(r.id)
 		FROM claimed c
 		JOIN newsletter_subscribers r ON r.id=c.subscriber_id
 		JOIN newsletter_issues i ON i.workspace_id=c.workspace_id AND i.post_id=c.post_id
@@ -183,6 +183,7 @@ func (s *Sender) posts(ctx context.Context) error {
 		Email, Name, Token, Status, Slug, Subject, Title, Description, Cover, HTML string
 		Removed                                                                    bool
 		Newsletter                                                                 int64
+		Access, Keys                                                               []string
 	}
 	list, err := pgx.CollectRows(rows, pgx.RowToStructByPos[due])
 	if err != nil {
@@ -200,14 +201,14 @@ func (s *Sender) posts(ctx context.Context) error {
 				if err != nil {
 					return err
 				}
-				l := Letter{Subject: d.Subject, Title: d.Title, Description: d.Description, Cover: d.Cover, HTML: d.HTML, Issue: d.Post}
+				l := Letter{Subject: d.Subject, Title: d.Title, Description: d.Description, Cover: d.Cover, HTML: d.HTML, Issue: d.Post, Access: d.Access}
 				if d.Slug != "" {
 					l.URL = s.site().at("/posts/"+url.PathEscape(d.Slug), "ref", "newsletter")
 				}
 				draft = s.compose(ctx, d.Workspace, d.Post, n, l)
 				drafts[d.Post] = draft
 			}
-			if err := s.Mail.Send(ctx, draft.For(d.Email, d.Name, d.Token)); err != nil {
+			if err := s.Mail.Send(ctx, draft.For(d.Email, d.Name, d.Token, d.Keys)); err != nil {
 				s.Log.WarnContext(ctx, "post not sent", "subscriber", d.Subscriber, "post", d.Post, "attempt", d.Attempts)
 				state = "failed"
 				if d.Attempts < maxAttempts {

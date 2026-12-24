@@ -17,7 +17,7 @@
 {{if not .On}}<p class="notice">Counting is off. Older figures stay below. <a href="#counting">Turn it on</a></p>{{end}}
 <div class="span">
   <nav aria-label="Days">{{range .Ranges}}<a href="{{.URL}}" {{if .On}}aria-current="true"{{end}}>{{.Name}}</a>{{end}}</nav>
-  <form method="get" action="/readers">{{with .Filter}}{{if .Path}}<input type="hidden" name="path" value="{{.Path}}">{{end}}{{if .Source}}<input type="hidden" name="source" value="{{.Source}}">{{end}}{{if .Country}}<input type="hidden" name="country" value="{{.Country}}">{{end}}{{if .Device}}<input type="hidden" name="device" value="{{.Device}}">{{end}}{{end}}
+  <form method="get" action="/readers">{{with .Filter}}{{if .Path}}<input type="hidden" name="path" value="{{.Path}}">{{end}}{{if .Source}}<input type="hidden" name="source" value="{{.Source}}">{{end}}{{if .Country}}<input type="hidden" name="country" value="{{.Country}}">{{end}}{{if .Device}}<input type="hidden" name="device" value="{{.Device}}">{{end}}{{if .Who}}<input type="hidden" name="who" value="{{.Who}}">{{end}}{{end}}
     <label>From <input type="date" name="from" value="{{.From}}" required></label> <label>to <input type="date" name="to" value="{{.To}}" required></label> <button class="pill">Show</button></form>
 </div>
 {{if .Chips}}<p class="chips">Only: {{range .Chips}}<a class="pill" href="{{.URL}}">{{.Name}} <span aria-hidden="true">×</span><span class="visually-hidden">, remove</span></a> {{end}}</p>{{end}}

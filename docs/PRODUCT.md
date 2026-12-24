@@ -8,19 +8,20 @@ Content has an identity and lifecycle independent of the platform where it lives
 
 **Write once. Live everywhere. Know what drifted.**
 
-## Where it stands (v0.5.0, December 2026)
+## Where it stands (v0.6.0, December 2026)
 A working blog, editor and newsletter for one author, self-hosted. See the [guide](GUIDE.md) for what it does and the
 [Ghost comparison](GHOST_FEATURES.md) for what is missing.
 
 - **Sources:** the editor, Git and Markdown files, imports from Ghost, WordPress, Medium and Substack, and assistants.
 - **Destinations:** the owned blog, DEV.to, WordPress, Ghost, Hashnode, and any place a plugin adds. The owned blog is a
   destination of the same engine, not a second system.
-- **Readers:** email newsletters, automations, comments with approval, and figures without cookies. No reader accounts yet.
+- **Readers:** email newsletters, automations, comments with approval, and figures without cookies. Reader accounts
+  with posts for members, off until the owner turns them on.
 
 ## Direction
 - First customer: developers. India first (INR pricing), international in USD. How HCI earns is not decided; payments wait.
-- The owner decided in December 2026 to build all of Ghost's features except payments, in packs. Three of five are built.
-  Members come next, then team, social web and developer features.
+- The owner decided in December 2026 to build all of Ghost's features except payments, in packs. Four of five are built.
+  Next come team, social web and developer features.
 - AI-native: assistants (Claude, Grok or similar) research and draft, then work with HCI through a connector. A human
   approves before anything goes public. The connector works on the same computer today; sign-in for a remote one is planned.
 - The service will be public one day, with managed sign-in (Google, GitHub, email and password).

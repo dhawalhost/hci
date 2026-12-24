@@ -21,6 +21,10 @@ import (
 //	> [!NOTE] Title            a quote            callout (note, tip, important, warning, caution)
 //	> [!TOGGLE] Question       a quote            opens and closes
 //	> [!EMAIL]                 nothing            only in the emailed copy; {name} is the reader's
+//	> [!MEMBERS]               nothing            only for readers who are signed in
+//	> [!VISITORS]              nothing            only for readers who are not
+//	> [!LABEL] Name, Name      nothing            only for readers with one of the labels
+//	> [!PREVIEWEND]            nothing            where the part everybody can read ends
 //	[Text](url "button")       a link             button
 //	[Text](/subscribe "signup") nothing           sign-up form; ?label=x gives that label
 //	[Title](url "bookmark: …") a link             link preview
@@ -117,8 +121,16 @@ func asideOf(q *ast.Blockquote, src []byte) *aside {
 		return nil
 	}
 	a := &aside{kind: strings.ToLower(m[1]), title: m[2]}
-	if a.kind != "toggle" && a.kind != "email" && calloutNames[a.kind] == "" {
-		return nil
+	switch a.kind {
+	case "toggle", "email", content.MarkMembers, content.MarkVisitors, content.MarkLabel:
+	case content.MarkPreviewEnd:
+		if q.Parent() == nil || q.Parent().Kind() != ast.KindDocument {
+			return nil
+		}
+	default:
+		if calloutNames[a.kind] == "" {
+			return nil
+		}
 	}
 	// The marker's line is the title: drop it from the text.
 	for c := p.FirstChild(); c != nil; {
@@ -254,7 +266,21 @@ type blockRenderer struct{ mail bool }
 
 func (b blockRenderer) RegisterFuncs(reg renderer.NodeRendererFuncRegisterer) {
 	reg.Register(kindAside, func(w util.BufWriter, src []byte, n ast.Node, entering bool) (ast.WalkStatus, error) {
-		if n.(*aside).kind != "email" {
+		switch a := n.(*aside); a.kind {
+		case "email":
+		case content.MarkMembers, content.MarkVisitors, content.MarkLabel:
+			if entering {
+				_, _ = w.WriteString(partStart(a.kind, a.title) + "\n")
+			} else {
+				_, _ = w.WriteString(partEnd + "\n")
+			}
+			return ast.WalkContinue, nil
+		case content.MarkPreviewEnd:
+			if entering {
+				_, _ = w.WriteString(previewEnd + "\n")
+			}
+			return ast.WalkSkipChildren, nil
+		default:
 			return renderAside(w, src, n, entering)
 		}
 		switch {
@@ -385,9 +411,11 @@ func Portable(post string) string { return blogOnlyRe.ReplaceAllString(post, "")
 
 var signupRe = regexp.MustCompile(`^\[[^\]]*\]\([^)]*"signup"\)$`)
 
-// Elsewhere is a document without what only the blog or its emails can use. It
-// is what copies on other sites, and readers of the plain Markdown, get.
+// Elsewhere is a document without what only the blog or its emails can use, or
+// only some readers may see. It is what copies on other sites, and readers of the
+// plain Markdown, get.
 func Elsewhere(doc content.CanonicalDocument) content.CanonicalDocument {
+	doc = doc.Copy()
 	kept := make([]content.Block, 0, len(doc.Blocks))
 	for _, b := range doc.Blocks {
 		text := strings.TrimSpace(b.Text)

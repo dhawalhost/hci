@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -20,6 +21,7 @@ import (
 	"github.com/dhawalhost/hci/internal/blog"
 	"github.com/dhawalhost/hci/internal/content"
 	"github.com/dhawalhost/hci/internal/identity"
+	"github.com/dhawalhost/hci/internal/newsletter"
 	"github.com/dhawalhost/hci/internal/publishing"
 )
 
@@ -31,7 +33,12 @@ type form struct {
 	Date                           string // the day readers see, if not the day it was published
 	SearchTitle, SearchDescription string
 	Canonical, SocialImage         string
+
+	Access []string // who may read all of it; empty: everybody
 }
+
+// ForLabels reports whether only members with some label may read it.
+func (f form) ForLabels() bool { return len(f.Access) > 0 && f.Access[0] != content.AccessMembers }
 
 type target struct {
 	ID        identity.ID
@@ -67,13 +74,30 @@ type editorPage struct {
 	Plan     *plan      // set to go out later
 	DraftURL string     // a private link just made; it cannot be shown again
 	Shared   *time.Time // a private link works until then
+
+	CanLimit   bool       // it can be kept for some readers
+	Labels     []audience // labels a reader may need
+	AccountsOn bool
+	As         string // whose view the preview shows
+	Views      []audience
+	Gift       *newsletter.Gift
+	GiftURL    string // a gift link just made
 }
 
 func formFrom(r *http.Request) form {
 	f := func(k string) string { return strings.TrimSpace(r.PostForm.Get(k)) }
 	// The title and summary are one line each, however they were typed.
 	line := func(k string) string { return strings.Join(strings.Fields(f(k)), " ") }
-	return form{Title: line("title"), Slug: f("slug"), Description: line("description"), Tags: f("tags"), Cover: f("cover"),
+	var access []string
+	switch f("for") {
+	case content.AccessMembers:
+		access = []string{content.AccessMembers}
+	case "label":
+		if access = r.PostForm["access"]; len(access) == 0 {
+			access = []string{content.AccessLabel} // no label chosen; preview refuses it
+		}
+	}
+	return form{Access: access, Title: line("title"), Slug: f("slug"), Description: line("description"), Tags: f("tags"), Cover: f("cover"),
 		Body: strings.ReplaceAll(r.PostForm.Get("body"), "\r\n", "\n"),
 		Page: f("page") != "", Date: f("date"), SearchTitle: line("search_title"), SearchDescription: line("search_description"),
 		Canonical: f("canonical_url"), SocialImage: f("social_image")}
@@ -155,8 +179,11 @@ func compose(f form, old string) ([]byte, error) {
 	} else if meta["type"] == content.KindPage {
 		delete(meta, "type")
 	}
-	// A value HCI could not read was never shown, so an empty field must not delete it.
 	was := extras(old)
+	if !slices.Equal(f.Access, was.Access) {
+		set("access", f.Access, len(f.Access) == 0)
+	}
+	// A value HCI could not read was never shown, so an empty field must not delete it.
 	for _, x := range []struct{ key, now, was string }{{"search_title", f.SearchTitle, was.SearchTitle},
 		{"search_description", f.SearchDescription, was.SearchDescription}, {"canonical_url", f.Canonical, was.CanonicalURL},
 		{"social_image", f.SocialImage, was.SocialImage}, {"date", f.Date, day(was.Date)}} {
@@ -194,12 +221,17 @@ func formOf(rev content.Revision, slug string) form {
 	if slug == "" {
 		slug = m.Slug
 	}
-	return form{Title: m.Title, Slug: slug, Description: m.Description, Tags: strings.Join(m.Tags, ", "), Cover: m.Cover, Body: body,
+	return form{Access: more.Access, Title: m.Title, Slug: slug, Description: m.Description, Tags: strings.Join(m.Tags, ", "), Cover: m.Cover, Body: body,
 		Page: more.Kind == content.KindPage, Date: day(more.Date), SearchTitle: more.SearchTitle, SearchDescription: more.SearchDescription,
 		Canonical: more.CanonicalURL, SocialImage: more.SocialImage}
 }
 
+var errNoLabel = errors.New("admin: no label chosen")
+
 func preview(f form, old string) (template.HTML, []string, content.ParsedMarkdown, []byte, error) {
+	if slices.Contains(f.Access, content.AccessLabel) {
+		return "", nil, content.ParsedMarkdown{}, nil, errNoLabel
+	}
 	raw, err := compose(f, old)
 	if err != nil {
 		return "", nil, content.ParsedMarkdown{}, nil, err
@@ -234,6 +266,8 @@ func explain(err error) string {
 	var pv *content.ParseError
 	var busy *publishing.OperationInProgressError
 	switch {
+	case errors.Is(err, errNoLabel):
+		return "Choose at least one label, or let every member read the post."
 	case errors.As(err, &v):
 		return v.Field + ": " + v.Reason + "."
 	case errors.As(err, &pv):
@@ -331,7 +365,12 @@ func (s *server) newPost(w http.ResponseWriter, r *http.Request, sess session) {
 	if page {
 		title = "New page"
 	}
-	s.show(w, sess, http.StatusOK, title, "", &editorPage{Action: "/new", Form: form{Page: page}})
+	e := &editorPage{Action: "/new", Form: form{Page: page}}
+	if err := s.access(r.Context(), e); err != nil {
+		s.fail(w, r, sess, err, "")
+		return
+	}
+	s.show(w, sess, http.StatusOK, title, "", e)
 }
 
 func (s *server) createPost(w http.ResponseWriter, r *http.Request, sess session) {
@@ -340,9 +379,14 @@ func (s *server) createPost(w http.ResponseWriter, r *http.Request, sess session
 		f.Slug = slugify(f.Title)
 	}
 	e := &editorPage{Action: "/new", Form: f}
+	if err := s.access(r.Context(), e); err != nil {
+		s.fail(w, r, sess, err, f.Body)
+		return
+	}
 	html, warns, parsed, raw, err := preview(f, "")
 	if err == nil && r.PostForm.Get("do") == "preview" {
 		e.Preview, e.Warnings = html, warns
+		e.lookAs(parsed.Document, r.PostForm.Get("as"))
 		s.show(w, sess, http.StatusOK, "New post", "", e)
 		return
 	}
@@ -422,7 +466,7 @@ func (s *server) load(ctx context.Context, assetID, rev identity.ID) (content.As
 	} else if e.Mail, err = s.mail(ctx, e.Targets, assetID); err != nil {
 		return asset, head, e, err
 	}
-	return asset, head, e, s.later(ctx, e, assetID)
+	return asset, head, e, errors.Join(s.later(ctx, e, assetID), s.access(ctx, e))
 }
 
 var destinationNames = map[string]string{ownedblog.Kind: "Blog", "devto": "DEV.to", "wordpress": "WordPress", "ghost": "Ghost", "hashnode": "Hashnode"}
@@ -494,6 +538,8 @@ func (s *server) editPost(w http.ResponseWriter, r *http.Request, sess session) 
 		msg = "Set. It goes out by itself at that time."
 	case q.Get("cancelled") != "":
 		msg = "Cancelled. The post will not go out by itself."
+	case q.Get("ungifted") != "":
+		msg = "The gift link no longer works."
 	case q.Get("unshared") != "":
 		msg = "The private link no longer works."
 	}
@@ -512,7 +558,14 @@ func (s *server) savePost(w http.ResponseWriter, r *http.Request, sess session) 
 		return
 	}
 	f.Slug, f.Page = e.Form.Slug, e.Form.Page // a post keeps its address and kind
+	if r.PostForm.Get("limits") == "" {       // the choice was not on the form
+		f.Access = e.Form.Access
+	}
 	e.Form = f
+	if err := s.access(r.Context(), e); err != nil {
+		s.fail(w, r, sess, err, f.Body)
+		return
+	}
 	base, err := identity.Parse(r.PostForm.Get("base"))
 	if err != nil {
 		s.fail(w, r, sess, content.ErrRevisionNotFound, f.Body)
@@ -525,6 +578,7 @@ func (s *server) savePost(w http.ResponseWriter, r *http.Request, sess session) 
 	html, warns, parsed, raw, err := preview(f, old)
 	if err == nil && r.PostForm.Get("do") == "preview" {
 		e.Preview, e.Warnings, e.Base = html, warns, base.String()
+		e.lookAs(parsed.Document, r.PostForm.Get("as"))
 		s.show(w, sess, http.StatusOK, asset.Title, "", e)
 		return
 	}
@@ -609,6 +663,17 @@ func (s *server) deliver(w http.ResponseWriter, r *http.Request, sess session, d
 	if r.PostForm.Get("base") != head.ID.String() {
 		refuse("The post changed after you opened this page. Check the text, then publish.")
 		return
+	}
+	if !down {
+		closed, err := s.closed(r.Context(), head.Document)
+		if err != nil {
+			s.fail(w, r, sess, err, "")
+			return
+		}
+		if closed {
+			refuse(accountsFirst)
+			return
+		}
 	}
 	sort.SliceStable(chosen, func(i, j int) bool { return !chosen[i].Copy && chosen[j].Copy })
 

@@ -68,6 +68,9 @@ func ValidateDocument(doc CanonicalDocument, lim Limits) error {
 	if m.CanonicalURL != "" && !validCanonical(m.CanonicalURL) {
 		return invalid("metadata.canonical_url", "must be an https address")
 	}
+	if err := validAccess(m.Access); err != nil {
+		return invalid("metadata.access", err.Error())
+	}
 	if utf8.RuneCountInString(m.SearchTitle) > lim.MaxTitleRunes {
 		return invalid("metadata.search_title", "too long")
 	}

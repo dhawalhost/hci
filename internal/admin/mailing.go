@@ -159,7 +159,7 @@ func (s *server) letterFor(r *http.Request, p *postMail, chosen newsletter.Plan)
 
 func (s *server) composed(r *http.Request, sess session, p *postMail, chosen newsletter.Plan) (newsletter.Message, error) {
 	n, l, err := s.letterFor(r, p, chosen)
-	return newsletter.Compose(s.mailSite(), n, l).For(sess.Email, sampleName, "sample"), err
+	return newsletter.Compose(s.mailSite(), n, l).Sample(sess.Email, sampleName, "sample"), err
 }
 
 func (s *server) previewPostEmail(w http.ResponseWriter, r *http.Request, sess session) {

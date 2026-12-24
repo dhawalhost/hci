@@ -74,9 +74,26 @@
     <p><a href="{{$p.Editor.Action}}/email">See how it would look</a></p>
     {{else}}<p class="hint">{{.Active}} subscriber{{if gt .Active 1}}s{{end}}. Nothing is sent until you say so on the next page.</p>
     <p><a class="pill" href="{{$p.Editor.Action}}/email">Prepare the email</a></p>{{end}}</div>{{end}}
+    {{if and .Gift $p.CanShare}}<div class="margin" id="gift"><h2>Gift link</h2>
+    {{if .GiftURL}}<p><code class="secret">{{.GiftURL}}</code></p>{{end}}
+    <p class="hint">Anyone with the link can read the whole post. Opened {{.Gift.Opens}} time{{if ne .Gift.Opens 1}}s{{end}}.</p>
+    {{if not .GiftURL}}<form method="post" action="{{.Action}}/gift"><input type="hidden" name="csrf" value="{{$p.CSRF}}"><p><button class="pill">Make a new link</button></p></form>{{end}}
+    <form method="post" action="{{.Action}}/ungift"><input type="hidden" name="csrf" value="{{$p.CSRF}}"><p><button class="pill danger">Stop the link</button></p></form></div>
+    {{else if .CanGift}}<div class="margin" id="gift"><h2>Gift link</h2>
+    <p class="hint">A link that opens this whole post for anyone, without signing in. It works until you stop it.</p>
+    <form method="post" action="{{.Action}}/gift"><input type="hidden" name="csrf" value="{{$p.CSRF}}"><p><button class="pill">Make a link</button></p></form></div>{{end}}
     <div class="margin"><h2>History</h2>
     <ol class="history">{{range .History}}<li><a href="{{$p.Editor.Action}}?rev={{.ID}}">Version {{.Sequence}}</a> <span>{{date .CreatedAt}}</span></li>{{end}}</ol></div>
     {{else}}<div class="margin"><p class="hint">Save the post first. Then you can publish it.</p></div>{{end}}
+    {{if .CanLimit}}{{$f := .Form}}<details class="margin" id="who"{{if .Form.Access}} open{{end}}><summary>Who can read it</summary>
+      <input form="write" type="hidden" name="limits" value="1">
+      <label class="check"><input form="write" type="radio" name="for" value=""{{if not .Form.Access}} checked{{end}}> Everybody</label>
+      <label class="check"><input form="write" type="radio" name="for" value="members"{{if and .Form.Access (not .Form.ForLabels)}} checked{{end}}> Members</label>
+      {{if .Labels}}<label class="check"><input form="write" type="radio" name="for" value="label"{{if .Form.ForLabels}} checked{{end}}> Members with one of these labels</label>
+      <div class="under">{{range .Labels}}<label class="check"><input form="write" type="checkbox" name="access" value="{{.Key}}"{{if .On}} checked{{end}}> {{.Name}}</label>{{end}}</div>{{end}}
+      {{if .AccountsOn}}<p class="hint">Others see the title, the summary and the text above “End of the public part”. Add that line with / where you want it. Save and publish to change who can read it.</p>
+      {{else}}<p class="hint">Readers cannot sign in yet. <a href="/accounts">Turn on accounts</a> before you publish a post for members.</p>{{end}}
+    </details>{{end}}
     <details class="margin"{{if or .Form.SearchTitle .Form.SearchDescription .Form.Canonical .Form.SocialImage .Form.Date}} open{{end}}><summary>Date, search and social</summary>
       <label class="field">Date readers see <input form="write" type="date" name="date" value="{{.Form.Date}}"></label>
       <label class="field">Title for search <input form="write" name="search_title" value="{{.Form.SearchTitle}}" maxlength="300" placeholder="The title" autocomplete="off"></label>
@@ -93,7 +110,8 @@
   </aside>
 </div>
 {{if .Preview}}<section class="preview" id="preview" aria-label="Preview">
-  <p class="column previewing">Preview: this is how readers will see it.</p>
+  <p class="column previewing">Preview: {{if .Views}}this is how it looks for the reader you choose.{{else}}this is how readers will see it.{{end}}</p>
+  {{if .Views}}<p class="column viewas"><label>See it as <select form="write" name="as">{{range .Views}}<option value="{{.Key}}"{{if .On}} selected{{end}}>{{.Name}}</option>{{end}}</select></label> <button form="write" class="pill" name="do" value="preview" formaction="{{.Action}}#preview">Show</button></p>{{end}}
   <article>
     <header class="post">
       <div class="column"><h1>{{.Form.Title}}</h1>{{with .Form.Description}}<p class="standfirst">{{.}}</p>{{end}}</div>

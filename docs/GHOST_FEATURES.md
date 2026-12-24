@@ -1,6 +1,6 @@
 # Ghost, feature by feature, against HCI
 
-Read on 24 December 2026, for Ghost 6.x. The owner approved every phase except 5 (money), which waits. Phases 1 to 3
+Read on 24 December 2026, for Ghost 6.x. The owner approved every phase except 5 (money), which waits. Phases 1 to 4
 are built; the HCI column includes them. How to use what is there: [GUIDE.md](GUIDE.md).
 
 ## How Ghost works
@@ -19,8 +19,8 @@ Around that sit outside services: Stripe for money, Mailgun for bulk email, Tiny
 hosted version ($18 to $199 a month, billed yearly). The code is MIT licensed and can be self-hosted.
 
 **The main difference.** Ghost has one site and one copy of each post. HCI has one post with many copies, and knows
-when they stop matching. Ghost's business rests on members; HCI has email subscribers but no reader accounts yet.
-Reader accounts are therefore the base for about a third of this list.
+when they stop matching. Ghost's business rests on members; HCI has the same reader accounts since
+phase 4, but takes no payments.
 
 ## Reading the tables
 
@@ -36,7 +36,7 @@ Reader accounts are therefore the base for about a third of this list.
 | Images by upload, drag or paste, with alt text | Have | – | – | JPEG, PNG and GIF up to 5 MB |
 | Dividers, quotes, code blocks | Have | – | – | |
 | Version history with restore | Have | – | – | HCI goes further: branches and merge |
-| Post preview | Part | S | 1 | Missing: "as a member" view, and a phone view of the page itself |
+| Post preview | Have | – | – | As a visitor, a member or a member with a label |
 | Private preview link to share a draft | Have | – | – | Works for 14 days; can be stopped |
 | "/" menu to add a block | Have | – | – | |
 | Tables, footnotes, task lists | Part | S | 1 | The blog shows them; the rich editor falls back to Markdown |
@@ -56,10 +56,10 @@ Reader accounts are therefore the base for about a third of this list.
 | Header card for landing pages | No | S | 6 | |
 | HTML card | No | M | Skip | |
 | Sign-up form inside a post | Have | – | – | Can give a label |
-| Call to action, aimed at a group of readers | No | M | 4 | |
+| Call to action, aimed at a group of readers | Have | – | – | A button inside a block for members, visitors or a label |
 | Email-only block, with the reader's name | Have | – | – | Left out of the blog, feeds and copies |
-| Public preview line in a paid post | No | S | 4 | |
-| Show or hide any block by reader type | No | M | 4 | |
+| Public preview line in a paid post | Have | – | – | “End of the public part”; works for members-only posts |
+| Show or hide any block by reader type | Have | – | – | Members, people not signed in, or a label |
 | Snippets (saved blocks) | Have | – | – | |
 | Keyboard shortcuts | Have | – | – | Listed beside the text |
 | Who is editing now | No | M | 6 | Only useful with a team |
@@ -82,7 +82,7 @@ form for places that cannot show it.
 | Change the publish date | Have | – | – | The date readers see; not in the future |
 | Choose a page template | No | M | 6 | |
 | Several authors on a post, author pages | No | M | 6 | Needs a team |
-| Post access: public, members, paid, chosen tiers | No | M | 4 | |
+| Post access: public, members, paid, chosen tiers | Have | – | – | Everybody, members, or members with chosen labels. Paid waits for phase 5 |
 | Delete a post for good | No | S | 1 | Conflicts with "revisions never change"; needs a decision |
 | Content filters, bulk edit | No | M | 6 | Bulk edit is from general knowledge |
 
@@ -95,7 +95,7 @@ form for places that cannot show it.
 | Accent colour, logo, icon, site cover | Have | – | – | A colour too pale to read is refused |
 | Heading and body fonts | Have | – | – | Fonts readers already have, so nothing is downloaded |
 | Navigation menu editor | Have | – | – | |
-| Announcement bar | Have | – | – | By reader type waits for phase 4 |
+| Announcement bar | Have | – | – | For everybody, visitors, members or a label |
 | Redirects | Have | – | – | |
 | Share buttons | Have | – | – | Plain links, no scripts |
 | Theme settings | No | M | 6 | |
@@ -147,12 +147,12 @@ form for places that cannot show it.
 
 | Ghost feature | HCI | Size | Phase | Note |
 | --- | --- | --- | --- | --- |
-| Reader accounts, login by email link or code | No | L | 4 | The base for the rest of this table |
-| Sign-up and account window (Portal) | No | M | 4 | As normal pages, since the blog runs no scripts |
-| Custom fields on members | No | M | 4 | |
-| Member list, search, filters, activity | Part | M | 4 | Subscribers: search, filters, labels and one page each |
-| See the site as a member | No | S | 4 | |
-| Link that opens one paid post for anyone | No | S | 4 | |
+| Reader accounts, login by email link or code | Have | – | – | Off until the owner turns it on. No passwords |
+| Sign-up and account window (Portal) | Have | – | – | As normal pages, since the blog runs no scripts |
+| Custom fields on members | Have | – | – | Up to 10: text, or yes or no; filled in by readers or only by the owner |
+| Member list, search, filters, activity | Have | – | – | Under Subscribers: account, answers, last visit, comments, emails |
+| See the site as a member | Have | – | – | As one person, to look only; or in the preview of a post |
+| Link that opens one paid post for anyone | Have | – | – | Called a gift link; counts how often it was opened |
 | Paid tiers, monthly and yearly | No | L | 5 | |
 | Free trials, complimentary plans | No | M | 5 | |
 | Offers and discounts | No | M | 5 | |
@@ -169,10 +169,10 @@ form for places that cannot show it.
 | Ghost feature | HCI | Size | Phase | Note |
 | --- | --- | --- | --- | --- |
 | Comments with moderation | Have | – | – | Held until approved; the owner can reply |
-| Reader replies, likes, pins, sorting | No | M | 4 | |
-| Report, edit or delete own comment | No | S | 4 | Needs reader accounts |
-| Comments for members or paid members only | No | S | 4 | |
-| Email on a new comment or reply | Part | S | 3 | The owner gets one, at most every ten minutes. Readers get none until phase 4 |
+| Reader replies, likes, pins, sorting | Have | – | – | One level of replies |
+| Report, edit or delete own comment | Have | – | – | Reports go to the owner |
+| Comments for members or paid members only | Have | – | – | Anyone, members or a label. Members’ comments can show at once |
+| Email on a new comment or reply | Have | – | – | The owner at most every ten minutes; members when somebody answers them |
 | Comment figures | Have | – | – | Per post, for the days chosen |
 | Recommend other sites | No | S | 6 | |
 | Ghost Explore directory | No | – | Skip | |
@@ -185,7 +185,7 @@ form for places that cannot show it.
 | Ghost feature | HCI | Size | Phase | Note |
 | --- | --- | --- | --- | --- |
 | Visitors, views, top posts, sources, without cookies | Have | – | – | Counted on our server; no script |
-| Filters by date and reader type | Part | S | 2 | By date, page, source, country and device. Reader type waits for phase 4 |
+| Filters by date and reader type | Have | – | – | By date, page, source, country, device and signed in or not |
 | Countries | Have | – | – | From Cloudflare |
 | Live visitor count | Have | – | – | Last five minutes |
 | Growth of subscribers | Have | – | – | |
@@ -247,6 +247,7 @@ Do not lose these while catching up. Every feature above should work with them.
 Phase 1 is built. Left over from it: tables and footnotes in the rich editor, picture sizes,
 and deleting a post for good, which needs a decision because versions never change.
 Phase 3 is built. Left over from it: files for lead magnets, which come with file storage in phase 6.
+Phase 4 is built. Left over from it: everything about paying, which is phase 5. A label does the work of a tier until then.
 
 ## Decisions needed before some phases
 
@@ -254,7 +255,8 @@ Phase 3 is built. Left over from it: files for lead magnets, which come with fil
    Razorpay with UPI. Its terms for recurring payments, and the tax duties, are not checked.
 2. **Position.** The [roadmap](ROADMAP.md) said "Do not rebuild Ghost". Building all of this changes that. The
    suggestion is to catch up in the order above while keeping the sync board as the reason to choose HCI.
-3. **Reader accounts** mean holding more personal data: a privacy page, deletion on request, and account security.
+3. **Reader accounts** mean holding more personal data. Readers can delete their account themselves. Before turning
+   accounts on, write a page that says what you keep and why.
 4. **Email cost.** Large lists and automations may need a paid plan with our email provider. Not checked.
 
 ## Skip, and why

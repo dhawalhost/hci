@@ -8,6 +8,7 @@ import (
 	"errors"
 	"io"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -24,6 +25,9 @@ type Person struct {
 	LabelIDs, NewsIDs  []int64
 	Emails, More, Less int
 	Automations        int
+	Seen               *time.Time // last on the blog, signed in
+	Comments           int
+	Fields             []Field
 }
 
 var ErrNobody = errors.New("newsletter: there is no such subscriber")
@@ -33,18 +37,22 @@ func (l List) Person(ctx context.Context, ws string, id int64) (p Person, err er
 			ARRAY(SELECT label_id FROM newsletter_labelled WHERE subscriber_id=s.id), ARRAY(SELECT newsletter_id FROM newsletter_members WHERE subscriber_id=s.id),
 			(SELECT count(*) FROM newsletter_deliveries WHERE subscriber_id=s.id AND state='sent'),
 			(SELECT count(*) FROM newsletter_feedback WHERE subscriber_id=s.id AND more), (SELECT count(*) FROM newsletter_feedback WHERE subscriber_id=s.id AND NOT more),
-			(SELECT count(*) FROM newsletter_step_sends WHERE subscriber_id=s.id AND ok)
+			(SELECT count(*) FROM newsletter_step_sends WHERE subscriber_id=s.id AND ok), s.account_at, s.seen_at,
+			(SELECT count(*) FROM comments WHERE subscriber_id=s.id)
 		FROM newsletter_subscribers s WHERE s.workspace_id=$1 AND s.id=$2`, ws, id).
-		Scan(&p.ID, &p.Email, &p.Name, &p.Status, &p.Created, &p.Imported, &p.Confirmed, &p.Left, &p.Path, &p.Source, &p.Consent, &p.LabelIDs, &p.NewsIDs, &p.Emails, &p.More, &p.Less, &p.Automations)
+		Scan(&p.ID, &p.Email, &p.Name, &p.Status, &p.Created, &p.Imported, &p.Confirmed, &p.Left, &p.Path, &p.Source, &p.Consent, &p.LabelIDs, &p.NewsIDs, &p.Emails, &p.More, &p.Less, &p.Automations, &p.Account, &p.Seen, &p.Comments)
 	if errors.Is(err, pgx.ErrNoRows) {
 		err = ErrNobody
+	}
+	if err == nil {
+		p.Fields, err = l.Fields(ctx, ws, id)
 	}
 	return p, err
 }
 
 // SavePerson sets a subscriber's name and labels, and takes them out of the
-// newsletters not listed. The owner cannot sign somebody up: only the reader can.
-func (l List) SavePerson(ctx context.Context, ws string, id int64, name string, labels, letters []int64) error {
+// newsletters not listed. answers are by field. The owner cannot sign somebody up: only the reader can.
+func (l List) SavePerson(ctx context.Context, ws string, id int64, name string, labels, letters []int64, answers map[int64]string) error {
 	name = cutName(name)
 	return pgx.BeginFunc(ctx, l.Pool, func(tx pgx.Tx) error {
 		tag, err := tx.Exec(ctx, `UPDATE newsletter_subscribers SET name=$3 WHERE workspace_id=$1 AND id=$2`, ws, id, name)
@@ -65,6 +73,11 @@ func (l List) SavePerson(ctx context.Context, ws string, id int64, name string, 
 				AND NOT EXISTS (SELECT 1 FROM newsletter_members m WHERE m.subscriber_id=s.id)`, []any{id}},
 		} {
 			if _, err := tx.Exec(ctx, q.sql, q.args...); err != nil {
+				return err
+			}
+		}
+		for field, v := range answers {
+			if err := answer(ctx, tx, ws, field, id, v); err != nil {
 				return err
 			}
 		}
@@ -119,6 +132,10 @@ func (l List) Import(ctx context.Context, ws string, file []byte, consent string
 	}
 	email, name, status, tags := col("email", "e-mail", "email address", "email_address"), col("name", "full name", "first name", "first_name"),
 		col("status", "subscribed_to_emails", "active_subscription"), col("labels", "tags")
+	fields, err := l.Fields(ctx, ws, 0)
+	if err != nil {
+		return out, err
+	}
 	if email < 0 {
 		return out, errors.New("newsletter: the first row must name the columns, and one must be email")
 	}
@@ -178,6 +195,16 @@ func (l List) Import(ctx context.Context, ws string, file []byte, consent string
 				return err
 			} else {
 				out.Added++
+				for _, f := range fields { // a column may be named like a field
+					if v := cell(row, col(strings.ToLower(f.Name))); v != "" {
+						if f.Kind == "yes" && !slices.Contains([]string{"yes", "true", "1"}, strings.ToLower(v)) {
+							continue
+						}
+						if err := answer(ctx, tx, ws, f.ID, id, v); err != nil {
+							return err
+						}
+					}
+				}
 			}
 			mine := slices.Clone(labels)
 			for _, t := range strings.FieldsFunc(cell(row, tags), func(c rune) bool { return c == ',' || c == ';' }) {
@@ -211,22 +238,35 @@ func (l List) Import(ctx context.Context, ws string, file []byte, consent string
 }
 
 // ExportHead names the columns of Export. Import reads them back.
-var ExportHead = []string{"email", "name", "status", "labels", "newsletters", "signed_up", "confirmed", "came_from", "consent"}
+var ExportHead = []string{"email", "name", "status", "labels", "newsletters", "signed_up", "confirmed", "came_from", "consent", "account"}
 
-// Export calls row for each subscriber the filter finds.
+// Export calls row for the heading, then for each subscriber the filter finds.
+// Each field is one more column.
 func (l List) Export(ctx context.Context, ws string, f Filter, row func([]string) error) error {
+	fields, err := l.Fields(ctx, ws, 0)
+	if err != nil {
+		return err
+	}
+	head, more := slices.Clone(ExportHead), ""
+	for _, f := range fields {
+		head = append(head, f.Name)
+		more += `, COALESCE((SELECT value FROM reader_answers WHERE subscriber_id=s.id AND field_id=` + strconv.FormatInt(f.ID, 10) + `),'')`
+	}
+	if err := row(head); err != nil {
+		return err
+	}
 	cond, args := f.where(ws)
 	rows, err := l.Pool.Query(ctx, `SELECT s.email, s.name, s.status,
 			COALESCE((SELECT string_agg(b.name, ', ' ORDER BY lower(b.name)) FROM newsletter_labelled x JOIN newsletter_labels b ON b.id=x.label_id WHERE x.subscriber_id=s.id), ''),
 			COALESCE((SELECT string_agg(n.name, ', ' ORDER BY n.id) FROM newsletter_members x JOIN newsletters n ON n.id=x.newsletter_id WHERE x.subscriber_id=s.id), ''),
-			s.created_at::text, COALESCE(s.confirmed_at::text,''), s.joined_source, s.consent
+			s.created_at::text, COALESCE(s.confirmed_at::text,''), s.joined_source, s.consent, COALESCE(s.account_at::text,'')`+more+`
 		FROM newsletter_subscribers s WHERE s.workspace_id=$1`+cond+` ORDER BY s.id`, args...)
 	if err != nil {
 		return err
 	}
 	defer rows.Close()
 	for rows.Next() {
-		v := make([]string, len(ExportHead))
+		v := make([]string, len(head))
 		to := make([]any, len(v))
 		for i := range v {
 			to[i] = &v[i]

@@ -211,7 +211,7 @@ func (s *Sender) automations(ctx context.Context) error {
 			RETURNING r.automation_id, r.subscriber_id, r.position, r.attempts)
 		SELECT c.automation_id, c.subscriber_id, c.attempts, a.workspace_id, COALESCE(a.newsletter_id,0), s.email, s.name, s.token,
 			COALESCE(t.id,''), COALESCE(t.position,0), COALESCE(t.does,''), COALESCE(t.subject,''), COALESCE(t.body,''), COALESCE(t.label_id,0),
-			EXISTS (SELECT 1 FROM newsletter_step_sends x WHERE x.step_id=t.id AND x.subscriber_id=c.subscriber_id)
+			EXISTS (SELECT 1 FROM newsletter_step_sends x WHERE x.step_id=t.id AND x.subscriber_id=c.subscriber_id), reader_keys(s.id)
 		FROM claimed c JOIN newsletter_automations a ON a.id=c.automation_id JOIN newsletter_subscribers s ON s.id=c.subscriber_id
 		LEFT JOIN LATERAL (SELECT * FROM newsletter_steps WHERE automation_id=c.automation_id AND position>c.position ORDER BY position LIMIT 1) t ON true`, batch)
 	if err != nil {
@@ -228,6 +228,7 @@ func (s *Sender) automations(ctx context.Context) error {
 		Does, Subject, Body    string
 		Label                  int64
 		Tried                  bool // recorded as sent already
+		Keys                   []string
 	}
 	list, err := pgx.CollectRows(rows, pgx.RowToStructByPos[due])
 	if err != nil {
@@ -264,7 +265,7 @@ func (s *Sender) automations(ctx context.Context) error {
 			if err := record(true); err != nil {
 				return err
 			}
-			if err := s.Mail.Send(ctx, draft.For(d.Email, d.Name, d.Token)); err != nil {
+			if err := s.Mail.Send(ctx, draft.For(d.Email, d.Name, d.Token, d.Keys)); err != nil {
 				s.Log.WarnContext(ctx, "automation email not sent", "subscriber", d.Subscriber, "step", d.Step, "attempt", d.Attempts)
 				if d.Attempts < maxAttempts {
 					if _, err := s.Pool.Exec(ctx, `WITH x AS (DELETE FROM newsletter_step_sends WHERE step_id=$3 AND subscriber_id=$2)

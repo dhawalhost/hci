@@ -210,7 +210,7 @@ func TestPublicPages(t *testing.T) {
 	if _, body, _ := get("/posts/live"); strings.Contains(body, `id="comments"`) {
 		t.Error("comment form shown while closed")
 	}
-	if code, _ := say("live", "Ada", "Too early.", ""); code != 503 || count() != 0 {
+	if code, _ := say("live", "Ada", "Too early.", ""); code != 403 || count() != 0 {
 		t.Errorf("closed: %d, %d kept", code, count())
 	}
 	exec(`INSERT INTO site_keys (workspace_id, name, value) VALUES ($1,'comments','on')`, ws)
@@ -223,7 +223,7 @@ func TestPublicPages(t *testing.T) {
 	if code, _ := say("live", "Ada", "From elsewhere.", "https://evil.test"); code != 403 {
 		t.Errorf("other origin: %d", code)
 	}
-	if code, _ := say("gone", "Ada", "On a removed post.", ""); code != 404 {
+	if code, _ := say("gone", "Ada", "On a removed post.", ""); code != 410 {
 		t.Errorf("removed post: %d", code)
 	}
 	if code, body := say("live", "", "Words to keep.", ""); code != 400 || !strings.Contains(body, "Words to keep.") {

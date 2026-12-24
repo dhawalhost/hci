@@ -51,7 +51,7 @@ func TestUpgradeKeepsSubscribers(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	old := fstest.MapFS{}
+	old, newer := fstest.MapFS{}, 0
 	for _, f := range files {
 		if b := filepath.Base(f); b < "000026" {
 			data, err := os.ReadFile(f) // #nosec G304 -- our own migrations
@@ -59,6 +59,8 @@ func TestUpgradeKeepsSubscribers(t *testing.T) {
 				t.Fatal(err)
 			}
 			old[b] = &fstest.MapFile{Data: data}
+		} else {
+			newer++
 		}
 	}
 	if _, err := postgres.Migrate(ctx, pool, old); err != nil {
@@ -79,7 +81,7 @@ func TestUpgradeKeepsSubscribers(t *testing.T) {
 			t.Fatalf("%s: %v", sql, err)
 		}
 	}
-	if done, err := postgres.Migrate(ctx, pool, migrations.FS); err != nil || len(done) != 1 {
+	if done, err := postgres.Migrate(ctx, pool, migrations.FS); err != nil || len(done) != newer {
 		t.Fatalf("upgrade: %v %v", done, err)
 	}
 	var members, active int

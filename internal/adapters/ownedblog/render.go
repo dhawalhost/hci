@@ -27,31 +27,31 @@ const maxHighlightBytes = 64 << 10
 // unsupportedInfo marks a fenced block that stands for source we do not interpret.
 const unsupportedInfo = "hci-unsupported:"
 
-// Render turns a canonical document into HTML. Raw HTML is never passed through:
-// the parser does not recognise it, so it appears as text. Links and images are
-// limited to http, https, mailto and relative URLs.
+// Render turns a canonical document into HTML, all of it: a part for some
+// readers is shown with a note of who gets it. See RenderAs for one reader's view.
+// Raw HTML is never passed through: the parser does not recognise it, so it
+// appears as text. Links and images are limited to http, https, mailto and
+// relative URLs.
 func Render(doc content.CanonicalDocument) string {
-	var out bytes.Buffer
-	if err := markdown.Convert([]byte(toMarkdown(doc)), &out); err != nil {
-		// Writing to a buffer does not fail; keep the content visible if it does.
-		return "<pre>" + html.EscapeString(toMarkdown(doc)) + "</pre>\n"
-	}
-	return out.String()
+	return showAll(Marked(doc), len(doc.Metadata.Access) > 0)
 }
 
-// RenderMail is Render for an email: it has the parts meant only for that, each
-// between MailStart and MailEnd.
-func RenderMail(doc content.CanonicalDocument) string { return renderMail(toMarkdown(doc)) }
+// RenderMail is Marked for an email: it also has the parts meant only for that,
+// each between MailStart and MailEnd.
+func RenderMail(doc content.CanonicalDocument) string {
+	return Portable(convert(mailMarkdown, toMarkdown(doc)))
+}
 
 // RenderMailMarkdown is RenderMail for standalone Markdown.
-func RenderMailMarkdown(src string) string { return renderMail(src) }
+func RenderMailMarkdown(src string) string { return Portable(convert(mailMarkdown, src)) }
 
-func renderMail(src string) string {
+func convert(md goldmark.Markdown, src string) string {
 	var out bytes.Buffer
-	if err := mailMarkdown.Convert([]byte(src), &out); err != nil {
-		return "<pre>" + html.EscapeString(src) + "</pre>\n"
+	if err := md.Convert([]byte(src), &out); err != nil {
+		// Writing to a buffer does not fail. If it did, showing nothing is safe.
+		return ""
 	}
-	return Portable(out.String())
+	return out.String()
 }
 
 // RenderMarkdown applies the same safety rules to standalone Markdown.

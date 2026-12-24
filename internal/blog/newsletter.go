@@ -239,7 +239,9 @@ func (s *server) confirmPage(w http.ResponseWriter, r *http.Request) {
 func (s *server) unsubscribePage(w http.ResponseWriter, r *http.Request) {
 	n := notice{Heading: "Unsubscribe", Text: "Press the button to stop getting emails.",
 		Action: "/unsubscribe", Button: "Unsubscribe", Token: r.URL.Query().Get("token"), Letter: r.URL.Query().Get("letter")}
-	if n.Letter != "" {
+	if n.Letter == "replies" {
+		n.Text = "Press the button to stop getting an email when somebody answers your comment."
+	} else if n.Letter != "" {
 		all, _, err := s.site.Subscriptions.Choices(r.Context(), n.Token)
 		if err != nil {
 			s.fail(w, r, err)
@@ -267,6 +269,10 @@ func (s *server) confirm(w http.ResponseWriter, r *http.Request) {
 
 func (s *server) unsubscribe(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, 4<<10)
+	if store, ok := s.store.(readerStore); ok && r.FormValue("letter") == "replies" {
+		s.byToken(w, r, store.Quiet, notice{Heading: "No more emails about replies", Text: "You can turn them on again in your account."})
+		return
+	}
 	letter, _ := strconv.ParseInt(r.FormValue("letter"), 10, 64)
 	s.byToken(w, r, func(ctx context.Context, token string) (bool, error) {
 		return s.site.Subscriptions.Unsubscribe(ctx, token, letter)

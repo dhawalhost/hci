@@ -9,6 +9,9 @@
   {{if $s.Labels}}<label>With label <select name="label"><option value="">Any</option>{{range $s.Labels}}<option value="{{.ID}}"{{if eq .ID $f.Label}} selected{{end}}>{{.Name}}</option>{{end}}</select></label>
   <label>Without label <select name="without"><option value="">None</option>{{range $s.Labels}}<option value="{{.ID}}"{{if eq .ID $f.Without}} selected{{end}}>{{.Name}}</option>{{end}}</select></label>{{end}}
   {{if gt (len $s.Letters) 1}}<label>Newsletter <select name="newsletter"><option value="">Any</option>{{range $s.Letters}}<option value="{{.ID}}"{{if eq .ID $f.Newsletter}} selected{{end}}>{{.Name}}</option>{{end}}</select></label>{{end}}
+  <label>Account <select name="account"><option value="">Any</option><option value="yes"{{if eq .Account "yes"}} selected{{end}}>Has one</option><option value="no"{{if eq .Account "no"}} selected{{end}}>Has none</option></select></label>
+  {{if $s.Fields}}<label>Filled in <select name="field"><option value="">Any</option>{{range $s.Fields}}<option value="{{.ID}}"{{if eq .ID $f.Field}} selected{{end}}>{{.Name}}</option>{{end}}</select></label>
+  <label>with <input name="answer" value="{{.Answer}}" maxlength="100" placeholder="any answer"></label>{{end}}
   <label>Came from <input name="source" value="{{.Source}}" maxlength="100" placeholder="google"></label>
   <label>Signed up from <input type="date" name="from" value="{{.From}}"></label>
   <label>to <input type="date" name="to" value="{{.To}}"></label>{{end}}
@@ -16,7 +19,7 @@
 </form>
 {{if .Items}}<p class="found">{{num .Found}} {{if .Filtered}}found{{else}}in all{{end}}. <a href="/subscribers.csv{{if .Query}}?{{.Query}}{{end}}">Download as CSV</a></p>
 <ul class="cards">{{range .Items}}<li class="subscriber">
-  <span><a href="/subscribers/{{.ID}}">{{.Email}}</a>{{with .Name}} {{.}}{{end}} <span class="state s-{{.Status}}">{{if eq .Status "active"}}confirmed{{else if eq .Status "pending"}}not confirmed{{else}}{{.Status}}{{end}}</span></span>
+  <span><a href="/subscribers/{{.ID}}">{{.Email}}</a>{{with .Name}} {{.}}{{end}} <span class="state s-{{.Status}}">{{if eq .Status "active"}}confirmed{{else if eq .Status "pending"}}not confirmed{{else if .Account}}gets no emails{{else}}{{.Status}}{{end}}</span>{{if and .Account (eq .Status "active")}} <span class="when">has an account</span>{{end}}</span>
   <span class="when">{{range .Labels}}<em>{{.}}</em> {{end}}{{if .Imported}}imported {{end}}{{date .Created}}</span>
 </li>{{end}}</ul>
 {{with .More}}<p><a class="pill" href="{{.}}">Older</a></p>{{end}}
@@ -38,7 +41,7 @@
   <span class="when">{{.Count}}</span> <button class="pill" name="do" value="save">Save</button> <button class="pill danger" name="do" value="delete">Delete</button></form>{{end}}
 <form class="inline" method="post" action="/subscribers/labels">{{template "csrf" $p}}<input name="name" aria-label="Name of a new label" placeholder="New label" required maxlength="60"> <label class="check"><input type="checkbox" name="by_form" value="1"> A sign-up form may give it</label> <button class="pill" name="do" value="save">Add</button></form></details>
 <details class="panel"><summary>Import from a file</summary>
-<p class="hint">A CSV file whose first row names the columns. One must be “email”; “name”, “status” and “labels” are read too. Exports from Ghost, Substack and Mailchimp work. Whoever unsubscribed here stays out.</p>
+<p class="hint">A CSV file whose first row names the columns. One must be “email”; “name”, “status” and “labels” are read too{{if .Fields}}, and columns named like your own fields{{end}}. Exports from Ghost, Substack and Mailchimp work. Whoever unsubscribed here stays out.</p>
 <form method="post" action="/subscribers/import" enctype="multipart/form-data">{{template "csrf" $p}}
   <label class="field">File, up to 2 MB <input type="file" name="file" accept=".csv,text/csv" required></label>
   <label class="field">Where did they agree to get your emails? <input name="consent" required minlength="5" maxlength="300" placeholder="They signed up on my old blog"></label>

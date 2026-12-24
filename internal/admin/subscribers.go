@@ -26,6 +26,9 @@ type subscribersPage struct {
 	Letters       []newsletter.Newsletter
 	Groups        []groupRow
 	Person        *newsletter.Person
+	Fields        []newsletter.Field
+	Look          string // a link to the blog as this person sees it
+	Accounts      bool
 }
 
 type groupRow struct {
@@ -39,17 +42,18 @@ func (s *server) letters() newsletter.List { return *s.svc.Newsletter }
 func filterOf(v url.Values) newsletter.Filter {
 	id := func(k string) int64 { n, _ := strconv.ParseInt(v.Get(k), 10, 64); return n }
 	return newsletter.Filter{Q: v.Get("q"), Status: v.Get("status"), Label: id("label"), Without: id("without"), Newsletter: id("newsletter"),
+		Account: v.Get("account"), Field: id("field"), Answer: v.Get("answer"),
 		Source: v.Get("source"), From: v.Get("from"), To: v.Get("to")}.Tidy()
 }
 
 func queryOf(f newsletter.Filter) string {
 	q := url.Values{}
-	for k, v := range map[string]string{"q": f.Q, "status": f.Status, "source": f.Source, "from": f.From, "to": f.To} {
+	for k, v := range map[string]string{"q": f.Q, "status": f.Status, "source": f.Source, "from": f.From, "to": f.To, "account": f.Account, "answer": f.Answer} {
 		if v != "" {
 			q.Set(k, v)
 		}
 	}
-	for k, v := range map[string]int64{"label": f.Label, "without": f.Without, "newsletter": f.Newsletter} {
+	for k, v := range map[string]int64{"label": f.Label, "without": f.Without, "newsletter": f.Newsletter, "field": f.Field} {
 		if v != 0 {
 			q.Set(k, strconv.FormatInt(v, 10))
 		}
@@ -82,13 +86,14 @@ func (s *server) showSubscribers(w http.ResponseWriter, r *http.Request, sess se
 	ctx, ws, list := r.Context(), s.ws.String(), s.letters()
 	below, _ := strconv.ParseInt(r.URL.Query().Get("below"), 10, 64)
 	p := &subscribersPage{Filter: f, Query: queryOf(f), Filtered: f != newsletter.Filter{}}
-	var err1, err2, err3, err4, err5 error
+	var err1, err2, err3, err4, err5, err6 error
 	p.Items, p.Found, err1 = list.Subscribers(ctx, ws, f, below)
 	p.Active, err2 = list.Active(ctx, ws)
 	p.Labels, err3 = list.Labels(ctx, ws)
 	p.Letters, err4 = list.Newsletters(ctx, ws)
 	groups, err5 := list.Segments(ctx, ws)
-	if err := errors.Join(err1, err2, err3, err4, err5); err != nil {
+	p.Fields, err6 = list.Fields(ctx, ws, 0)
+	if err := errors.Join(err1, err2, err3, err4, err5, err6); err != nil {
 		s.fail(w, r, sess, err, "")
 		return
 	}
@@ -117,15 +122,12 @@ func (s *server) subscribersCSV(w http.ResponseWriter, r *http.Request, sess ses
 	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
 	w.Header().Set("Content-Disposition", `attachment; filename="subscribers-`+time.Now().UTC().Format(time.DateOnly)+`.csv"`)
 	c := csv.NewWriter(w)
-	err := c.Write(newsletter.ExportHead)
-	if err == nil {
-		err = s.letters().Export(r.Context(), s.ws.String(), filterOf(r.URL.Query()), func(row []string) error {
-			for i := range row {
-				row[i] = cellText(row[i])
-			}
-			return c.Write(row)
-		})
-	}
+	err := s.letters().Export(r.Context(), s.ws.String(), filterOf(r.URL.Query()), func(row []string) error {
+		for i := range row {
+			row[i] = cellText(row[i])
+		}
+		return c.Write(row)
+	})
 	if c.Flush(); err != nil {
 		s.log.Error("subscriber export cut short", "err", err.Error())
 		panic(http.ErrAbortHandler) // half a list must not look like a whole one
@@ -242,6 +244,10 @@ func (s *server) saveLabel(w http.ResponseWriter, r *http.Request, sess session)
 
 func (s *server) person(w http.ResponseWriter, r *http.Request, sess session) {
 	id, _ := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	s.showPerson(w, r, sess, id, "")
+}
+
+func (s *server) showPerson(w http.ResponseWriter, r *http.Request, sess session, id int64, look string) {
 	ctx, ws, list := r.Context(), s.ws.String(), s.letters()
 	who, err := list.Person(ctx, ws, id)
 	if errors.Is(err, newsletter.ErrNobody) {
@@ -250,20 +256,25 @@ func (s *server) person(w http.ResponseWriter, r *http.Request, sess session) {
 	}
 	labels, err2 := list.Labels(ctx, ws)
 	letters, err3 := list.Newsletters(ctx, ws)
-	if err := errors.Join(err, err2, err3); err != nil {
+	on, err4 := s.accountsOn(ctx)
+	if err := errors.Join(err, err2, err3, err4); err != nil {
 		s.fail(w, r, sess, err, "")
 		return
 	}
 	// The owner can take somebody out of a newsletter, not sign them up for one.
 	letters = slices.DeleteFunc(letters, func(n newsletter.Newsletter) bool { return !slices.Contains(who.NewsIDs, n.ID) })
 	p := s.mailPage(who.Email, "people", sess, told(r, map[string]string{"saved": "Saved."}))
-	p.Subscribers = &subscribersPage{Person: &who, Labels: labels, Letters: letters}
+	p.Subscribers = &subscribersPage{Person: &who, Labels: labels, Letters: letters, Look: look, Accounts: on}
 	s.render(w, http.StatusOK, "person", p)
 }
 
 func (s *server) savePerson(w http.ResponseWriter, r *http.Request, sess session) {
 	id, _ := strconv.ParseInt(r.PathValue("id"), 10, 64)
-	err := s.letters().SavePerson(r.Context(), s.ws.String(), id, r.PostForm.Get("name"), ids(r.PostForm["label"]), ids(r.PostForm["letter"]))
+	answers := map[int64]string{}
+	for _, f := range ids(r.PostForm["field"]) {
+		answers[f] = r.PostForm.Get("answer-" + strconv.FormatInt(f, 10))
+	}
+	err := s.letters().SavePerson(r.Context(), s.ws.String(), id, r.PostForm.Get("name"), ids(r.PostForm["label"]), ids(r.PostForm["letter"]), answers)
 	s.wake()
 	s.done(w, r, sess, err, "/subscribers/"+strconv.FormatInt(id, 10)+"?did=saved")
 }

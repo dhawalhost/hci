@@ -1,7 +1,7 @@
 {{define "body"}}{{$p := .}}<div class="wrap page narrow">{{with .Subscribers}}{{$s := .}}{{with .Person}}{{$who := .}}
 <p class="up"><a href="/subscribers">Subscribers</a></p>
 <h1 class="heading long">{{.Email}}</h1>
-<p><span class="state s-{{.Status}}">{{if eq .Status "active"}}confirmed{{else if eq .Status "pending"}}has not confirmed{{else}}{{.Status}}{{end}}</span></p>
+<p><span class="state s-{{.Status}}">{{if eq .Status "active"}}confirmed{{else if eq .Status "pending"}}has not confirmed{{else if .Account}}gets no emails{{else}}{{.Status}}{{end}}</span></p>
 <dl>
   <dt>{{if .Imported}}Imported{{else}}Signed up{{end}}</dt><dd>{{date .Created}}</dd>
   {{if not .Imported}}{{with .Confirmed}}<dt>Confirmed</dt><dd>{{date .}}</dd>{{end}}{{end}}
@@ -10,6 +10,9 @@
   {{with .Path}}<dt>Signed up on</dt><dd>{{.}}</dd>{{end}}
   {{with .Source}}<dt>Came from</dt><dd>{{.}}</dd>{{end}}
   <dt>Emails</dt><dd>{{.Emails}} posts{{if .Automations}}, {{.Automations}} from automations{{end}}</dd>
+  {{with .Account}}<dt>Account</dt><dd>since {{date .}}</dd>{{end}}
+  {{with .Seen}}<dt>Last here</dt><dd>{{date .}}</dd>{{end}}
+  {{if .Comments}}<dt>Comments</dt><dd><a href="/comments?of={{.ID}}">{{.Comments}}</a></dd>{{end}}
   {{if or .More .Less}}<dt>Feedback</dt><dd>{{.More}} more like this, {{.Less}} less like this</dd>{{end}}
 </dl>
 <form class="panel" method="post" action="/subscribers/{{.ID}}">{{template "csrf" $p}}
@@ -17,7 +20,14 @@
   {{if $s.Labels}}<fieldset><legend>Labels</legend>{{range $s.Labels}}<label class="check"><input type="checkbox" name="label" value="{{.ID}}"{{if has $who.LabelIDs .ID}} checked{{end}}> {{.Name}}</label>{{end}}</fieldset>{{end}}
   {{if $s.Letters}}<fieldset><legend>Gets</legend>{{range $s.Letters}}<label class="check"><input type="checkbox" name="letter" value="{{.ID}}" checked> {{.Name}}</label>{{end}}
   <p class="hint">You can take somebody out of a newsletter. Only they can sign up for one.</p></fieldset>{{end}}
+  {{range .Fields}}<input type="hidden" name="field" value="{{.ID}}">{{if eq .Kind "yes"}}<label class="check"><input type="checkbox" name="answer-{{.ID}}" value="yes"{{if .Value}} checked{{end}}> {{.Name}}</label>
+  {{else}}<label class="field">{{.Name}} <input name="answer-{{.ID}}" value="{{.Value}}" maxlength="300" autocomplete="off"></label>{{end}}{{end}}
   <p><button class="pill hot">Save</button></p>
 </form>
+{{if $s.Accounts}}<section class="panel"><h2>See the blog as this person</h2>
+{{if $s.Look}}<p><a class="pill hot" href="{{$s.Look}}" target="_blank" rel="noreferrer">Open the blog</a></p>
+<p class="hint">Works once, in the next 20 minutes. If you are signed in to the blog yourself, this replaces it. To stop, choose Sign out there.</p>
+{{else}}<p class="hint">You see the posts they can read. You cannot comment or change anything for them, and they are not told.</p>
+<form method="post" action="/subscribers/{{.ID}}/look">{{template "csrf" $p}}<button class="pill">Make a link</button></form>{{end}}</section>{{end}}
 <form class="panel" method="post" action="/subscribers/{{.ID}}/remove">{{template "csrf" $p}}<p class="hint">Deletes the address and everything known about it. If they unsubscribed, that is forgotten too.</p><button class="pill danger">Delete this subscriber</button></form>
 {{end}}{{end}}</div>{{end}}

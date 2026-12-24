@@ -26,10 +26,11 @@
 <body class="theme-{{.Theme}}">
 <a class="skip" href="#main">Skip to content</a>
 {{if eq .Type "article"}}<div class="progress" aria-hidden="true"></div>
-{{end}}{{with .Look.Announcement}}{{if .Label}}<p class="announce">{{if .URL}}<a href="{{.URL}}">{{.Label}}</a>{{else}}{{.Label}}{{end}}</p>
+{{end}}{{with .Reader}}{{if .Viewer}}<form class="announce draft" method="post" action="/sign-out">You see the blog as {{.Email}} does. Nothing you do here counts. <button>Stop</button></form>
+{{end}}{{end}}{{with .Look.Announcement}}{{if .Label}}<p class="announce">{{if .URL}}<a href="{{.URL}}">{{.Label}}</a>{{else}}{{.Label}}{{end}}</p>
 {{end}}{{end}}<header class="site">
   <a class="name" href="/">{{if .Look.Logo}}<img src="{{.Look.Logo}}" alt="{{.Site.Title}}">{{else}}{{.Site.Title}}{{end}}</a>
-  <nav aria-label="Main">{{if .Look.Menu}}{{range .Look.Menu}}<a href="{{.URL}}">{{.Label}}</a>{{end}}{{else}}<a href="/">Writing</a><a href="/archive">Archive</a><a href="/about">About</a><a href="/search">Search</a>{{if .Site.Subscriptions}}<a href="/subscribe">Subscribe</a>{{else}}<a href="/feed.xml">Feed</a>{{end}}{{end}}</nav>
+  <nav aria-label="Main">{{if .Look.Menu}}{{range .Look.Menu}}<a href="{{.URL}}">{{.Label}}</a>{{end}}{{else}}<a href="/">Writing</a><a href="/archive">Archive</a><a href="/about">About</a><a href="/search">Search</a>{{if .Site.Subscriptions}}<a href="/subscribe">Subscribe</a>{{else}}<a href="/feed.xml">Feed</a>{{end}}{{end}}{{if .Accounts}}{{if .Reader}}<a href="/account">Account</a>{{else}}<a href="/sign-in">Sign in</a>{{end}}{{end}}</nav>
 </header>
 <main id="main">
 {{template "main" .}}

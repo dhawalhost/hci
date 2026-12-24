@@ -68,6 +68,10 @@ func (s *server) showAppearance(w http.ResponseWriter, r *http.Request, sess ses
 	if typed != nil {
 		site.Redirects = redirects
 	}
+	if site.Who, err = s.audiences(ctx, []audience{{Name: "Everybody"}, {Key: blog.AudienceVisitors, Name: "People who are not signed in"}}, v.AnnouncementFor); err != nil {
+		s.fail(w, r, sess, err, "")
+		return
+	}
 	s.render(w, status, "appearance", page{Title: "Appearance", Email: sess.Email, CSRF: sess.CSRF, Section: "appearance", Message: msg,
 		Appearance: &appearancePage{Themes: blog.Themes, Current: current, Site: site}})
 }

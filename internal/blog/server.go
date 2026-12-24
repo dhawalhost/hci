@@ -13,10 +13,12 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/dhawalhost/hci/internal/adapters/ownedblog"
+	"github.com/dhawalhost/hci/internal/content"
 )
 
 //go:embed templates/*.html static/style.css static/themes.css static/bricolage-1.ttf static/OFL.txt
@@ -38,6 +40,7 @@ type server struct {
 	about        template.HTML
 	limit        limiter
 	commentLimit limiter
+	signInLimit  limiter
 	count        counter
 }
 
@@ -70,11 +73,18 @@ type page struct {
 	Talk        *talk
 
 	Look   look
-	Hidden bool // a draft behind a private link
-	Data   any  // schema.org description, for search engines
-	Shares []Link
-	About  TopicInfo
-	Feed   string // a feed of just these posts
+	Hidden bool // not for search engines or caches: a draft behind a private link, an account
+	Gift   bool // opened with a gift link
+
+	Accounts bool    // readers can sign in
+	Reader   *Reader // who is
+	Gate     *gate   // there is more, which this reader cannot read
+	SignIn   *signIn
+	Account  *accountPage
+	Data     any // schema.org description, for search engines
+	Shares   []Link
+	About    TopicInfo
+	Feed     string // a feed of just these posts
 }
 
 // NewHandler serves the site. ping may be nil; otherwise it backs /readyz.
@@ -95,8 +105,15 @@ func NewHandler(site Site, store Store, log *slog.Logger, ping func(context.Cont
 	funcs := template.FuncMap{
 		"date":    func(t time.Time) string { return t.UTC().Format("2 January 2006") },
 		"minutes": minutes,
-		"short":   func(t time.Time) string { return t.UTC().Format("2 Jan") },
-		"iso10":   func(t time.Time) string { return t.UTC().Format(time.DateOnly) },
+		"said":    func(p page, c Comment) commentView { return commentView{c, p} },
+		"lasts": func(p Post) string {
+			if len(p.Access) > 0 { // how long all of it is, the public page does not know
+				return "For members"
+			}
+			return strconv.Itoa(minutes(p.HTML)) + " min read"
+		},
+		"short": func(t time.Time) string { return t.UTC().Format("2 Jan") },
+		"iso10": func(t time.Time) string { return t.UTC().Format(time.DateOnly) },
 		"initial": func(name string) string {
 			for _, r := range name {
 				return strings.ToUpper(string(r))
@@ -113,7 +130,7 @@ func NewHandler(site Site, store Store, log *slog.Logger, ping func(context.Cont
 			return a.UTC().Format(time.DateOnly) == b.UTC().Format(time.DateOnly)
 		},
 	}
-	for _, name := range []string{"home", "post", "about", "missing", "search", "subscribe", "archive", "series"} {
+	for _, name := range []string{"home", "post", "about", "missing", "search", "subscribe", "archive", "series", "signin", "account"} {
 		t, err := template.New("layout.html").Funcs(funcs).ParseFS(files, "templates/layout.html", "templates/cards.html", "templates/signup.html", "templates/"+name+".html")
 		if err != nil {
 			return nil, err
@@ -127,6 +144,8 @@ func NewHandler(site Site, store Store, log *slog.Logger, ping func(context.Cont
 	}
 	mux.HandleFunc("GET /posts/{slug}", s.post)
 	mux.HandleFunc("POST /posts/{slug}/comments", s.comment)
+	mux.HandleFunc("POST /posts/{slug}/comments/{id}", s.commentAct)
+	mux.HandleFunc("GET /gift/{token}", s.gift)
 	mux.HandleFunc("GET /topics/{topic}", s.topic)
 	mux.HandleFunc("GET /topics/{topic}/feed.xml", s.topicFeed)
 	mux.HandleFunc("GET /preview/{token}", s.draft)
@@ -149,6 +168,15 @@ func NewHandler(site Site, store Store, log *slog.Logger, ping func(context.Cont
 		mux.HandleFunc("POST /unsubscribe", s.unsubscribe)
 		mux.HandleFunc("GET /email", s.choices)
 		mux.HandleFunc("POST /email", s.choose)
+		mux.HandleFunc("GET /sign-in", s.signInPage)
+		mux.HandleFunc("POST /sign-in", s.signInAsk)
+		mux.HandleFunc("POST /sign-in/code", s.signInCode)
+		mux.HandleFunc("GET /sign-in/link", s.signInLinkPage)
+		mux.HandleFunc("POST /sign-in/link", s.signInLink)
+		mux.HandleFunc("POST /sign-out", s.signOut)
+		mux.HandleFunc("GET /account", s.accountPage)
+		mux.HandleFunc("POST /account", s.saveAccount)
+		mux.HandleFunc("POST /account/delete", s.deleteAccount)
 		mux.HandleFunc("GET /feedback", s.feedbackPage)
 		mux.HandleFunc("POST /feedback", s.feedback)
 	}
@@ -190,7 +218,7 @@ func NewHandler(site Site, store Store, log *slog.Logger, ping func(context.Cont
 		_, _ = w.Write([]byte("ready\n"))
 	})
 	mux.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request) { s.missing(w, r, http.StatusNotFound) })
-	return secure(mux), nil
+	return secure(s.withReader(mux)), nil
 }
 
 // secure sets headers that hold even if the renderer were to let markup through:
@@ -210,6 +238,11 @@ func (s *server) render(w http.ResponseWriter, r *http.Request, status int, name
 	p.Site, p.CSSVersion = s.site, s.cssVersion
 	p.Theme, p.Preview = s.theme(r)
 	p.Look = s.look(r.Context())
+	p.Reader = readerOf(r)
+	_, p.Accounts = s.accounts(r.Context())
+	if !inAudience(p.Look.AnnouncementFor, p.Reader) {
+		p.Look.Announcement = Link{}
+	}
 	if p.Image == "" {
 		p.Image = s.absolute(p.Look.SocialImage)
 	}
@@ -225,7 +258,9 @@ func (s *server) render(w http.ResponseWriter, r *http.Request, status int, name
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	// A page dressed for one reader must not be handed to the next.
 	w.Header().Set("Vary", "Cookie")
-	if status == http.StatusOK {
+	if s.session(r) != "" {
+		w.Header().Set("Cache-Control", "private, no-store")
+	} else if status == http.StatusOK {
 		if _, err := r.Cookie(appearanceCookie); p.Hidden {
 			w.Header().Set("Cache-Control", "no-store")
 		} else if err == nil || p.Preview {
@@ -345,18 +380,14 @@ func (s *server) showPost(w http.ResponseWriter, r *http.Request, status int, sl
 		http.Redirect(w, r, p.Path(), http.StatusMovedPermanently)
 		return
 	}
+	gate, err := s.forReader(r, &p)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
 	var section *talk
-	if store, ok := s.store.(commentStore); ok {
-		list, open, err := store.Comments(r.Context(), slug)
-		if err != nil {
-			// The post still reads without its comments.
-			s.log.WarnContext(r.Context(), "comments unavailable", "err", err)
-		} else if open {
-			if section = draft; section == nil {
-				section = &talk{Sent: r.URL.Query().Get("commented") == "1"}
-			}
-			section.List = list
-		}
+	if gate == nil {
+		section = s.section(r, p, draft)
 	}
 	all, err := s.store.List(r.Context(), listLimit)
 	if err != nil {
@@ -366,7 +397,7 @@ func (s *server) showPost(w http.ResponseWriter, r *http.Request, status int, sl
 	older, newer := neighbours(p, all)
 	v := s.article(p)
 	v.Contents, v.Related, v.Parts, v.Older, v.Newer, v.Talk = contents(p.HTML), related(p, all, 3), inSeries(p, all), older, newer, section
-	v.Shares = shares(p.Title, s.at(p))
+	v.Shares, v.Gate = shares(p.Title, s.at(p)), gate
 	s.render(w, r, status, "post", v)
 }
 
@@ -392,6 +423,9 @@ func (s *server) article(p Post) page {
 		"publisher": map[string]any{"@type": "Organization", "name": s.site.Title, "url": s.site.BaseURL + "/"}}
 	if v.Description != "" {
 		data["description"] = v.Description
+	}
+	if len(p.Access) > 0 {
+		data["isAccessibleForFree"] = false
 	}
 	if v.Image != "" {
 		data["image"] = v.Image
@@ -431,8 +465,19 @@ func (s *server) page(w http.ResponseWriter, r *http.Request) {
 	case !p.Page:
 		http.Redirect(w, r, p.Path(), http.StatusMovedPermanently)
 	default:
-		s.render(w, r, http.StatusOK, "about", s.article(p))
+		s.showPage(w, r, p)
 	}
+}
+
+func (s *server) showPage(w http.ResponseWriter, r *http.Request, p Post) {
+	gate, err := s.forReader(r, &p)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	v := s.article(p)
+	v.Gate = gate
+	s.render(w, r, http.StatusOK, "about", v)
 }
 
 // draft shows an unpublished post to someone holding its private link.
@@ -466,7 +511,7 @@ func (s *server) absolute(u string) string {
 func (s *server) aboutPage(w http.ResponseWriter, r *http.Request) {
 	// A page the owner published as "about" replaces the text from the settings file.
 	if p, err := s.store.Get(r.Context(), "about"); err == nil && p.Page {
-		s.render(w, r, http.StatusOK, "about", s.article(p))
+		s.showPage(w, r, p)
 		return
 	}
 	s.render(w, r, http.StatusOK, "about", page{Title: "About · " + s.site.Title, Description: s.site.Tagline,
@@ -538,6 +583,9 @@ func (s *server) writeFeed(w http.ResponseWriter, title, home, self string, list
 			Summary: p.Description}
 		// Feed readers need whole addresses.
 		e.Content.Type, e.Content.Body = "html", strings.ReplaceAll(ownedblog.Portable(p.HTML), `src="/media/`, `src="`+s.site.BaseURL+`/media/`)
+		if len(p.Access) > 0 {
+			e.Content.Body += "<p>" + content.RestNote(p.Access) + "</p>\n"
+		}
 		f.Entries = append(f.Entries, e)
 	}
 	f.Updated = newest.UTC().Format(time.RFC3339)

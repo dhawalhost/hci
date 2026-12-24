@@ -32,6 +32,7 @@
     <p class="lede tight">A line at the top of every page. Leave it empty to hide it.</p>
     <label class="field">Text <input name="announcement" value="{{.Announcement.Label}}" maxlength="200"></label>
     <label class="field">Link (optional) <input name="announcement_url" value="{{.Announcement.URL}}" placeholder="/posts/news or https://"></label>
+    <label class="field">Who sees it <select name="announcement_for">{{range .Who}}<option value="{{.Key}}"{{if .On}} selected{{end}}>{{.Name}}</option>{{end}}</select></label>
   </section>
   <section class="panel"><h2>Sharing</h2>
     <label class="check"><input type="checkbox" name="share" value="1" {{if .Share}}checked{{end}}> Show share links under each post</label>

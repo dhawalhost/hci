@@ -32,7 +32,7 @@ func (s Span) before() Span {
 }
 
 // ReaderFilter narrows a report. An empty field means all.
-type ReaderFilter struct{ Path, Source, Country, Device string }
+type ReaderFilter struct{ Path, Source, Country, Device, Who string }
 
 // notKnown is how a filter names an empty source or country.
 const notKnown = "unknown"
@@ -51,10 +51,11 @@ type Day struct {
 
 const visitFilter = ` v.workspace_id=$1 AND v.day BETWEEN $2 AND $3 AND ($4='' OR v.path=$4)
 	AND ($5='' OR v.source=CASE $5 WHEN 'unknown' THEN '' ELSE $5 END)
-	AND ($6='' OR v.country=CASE $6 WHEN 'unknown' THEN '' ELSE $6 END) AND ($7='' OR v.device=$7) `
+	AND ($6='' OR v.country=CASE $6 WHEN 'unknown' THEN '' ELSE $6 END) AND ($7='' OR v.device=$7)
+	AND ($8='' OR v.member=($8='members')) `
 
 func visitArgs(ws identity.ID, s Span, f ReaderFilter) []any {
-	return []any{ws.String(), s.From, s.To, f.Path, f.Source, f.Country, f.Device}
+	return []any{ws.String(), s.From, s.To, f.Path, f.Source, f.Country, f.Device, f.Who}
 }
 
 // VisitDays gives every day of the span, empty ones too.
@@ -70,11 +71,15 @@ func (q Queries) VisitDays(ctx context.Context, ws identity.ID, s Span, f Reader
 
 // VisitShares splits the visits of a span by one column. A person counts once a day.
 func (q Queries) VisitShares(ctx context.Context, ws identity.ID, s Span, f ReaderFilter, by string) ([]Share, error) {
-	if !slices.Contains([]string{"path", "source", "country", "device"}, by) {
+	if !slices.Contains([]string{"path", "source", "country", "device", "who"}, by) {
 		return nil, fmt.Errorf("admin: cannot split visits by %q", by)
 	}
-	rows, err := q.Pool.Query(ctx, `SELECT v.`+by+`, count(DISTINCT (v.day, v.visitor)), sum(v.views) FROM visits v
-		WHERE `+visitFilter+` GROUP BY 1 ORDER BY 2 DESC, 3 DESC, 1 LIMIT 10`, visitArgs(ws, s, f)...) // #nosec G202 -- by is one of four words
+	column := "v." + by
+	if by == "who" {
+		column = "CASE WHEN v.member THEN 'members' ELSE 'visitors' END"
+	}
+	rows, err := q.Pool.Query(ctx, `SELECT `+column+`, count(DISTINCT (v.day, v.visitor)), sum(v.views) FROM visits v
+		WHERE `+visitFilter+` GROUP BY 1 ORDER BY 2 DESC, 3 DESC, 1 LIMIT 10`, visitArgs(ws, s, f)...) // #nosec G202 -- one of five columns
 	if err != nil {
 		return nil, err
 	}
@@ -445,7 +450,10 @@ func (s *server) readers(w http.ResponseWriter, r *http.Request, sess session) {
 
 func (s *server) report(ctx context.Context, q url.Values) (*readersPage, error) {
 	days, n, problem := span(q, time.Now())
-	f := ReaderFilter{Path: q.Get("path"), Source: q.Get("source"), Country: q.Get("country"), Device: q.Get("device")}
+	f := ReaderFilter{Path: q.Get("path"), Source: q.Get("source"), Country: q.Get("country"), Device: q.Get("device"), Who: q.Get("who")}
+	if f.Who != "members" && f.Who != "visitors" {
+		f.Who = ""
+	}
 	p := &readersPage{Range: n, Filter: f, Problem: problem, HasMail: s.svc.Newsletter != nil}
 	if n == 0 {
 		p.From, p.To = days.From.Format(time.DateOnly), days.To.Format(time.DateOnly)
@@ -453,7 +461,7 @@ func (s *server) report(ctx context.Context, q url.Values) (*readersPage, error)
 	// link keeps the choices made so far and changes one.
 	link := func(key, value string) string {
 		v := url.Values{}
-		for k, now := range map[string]string{"path": f.Path, "source": f.Source, "country": f.Country, "device": f.Device, "from": p.From, "to": p.To} {
+		for k, now := range map[string]string{"path": f.Path, "source": f.Source, "country": f.Country, "device": f.Device, "who": f.Who, "from": p.From, "to": p.To} {
 			if now != "" {
 				v.Set(k, now)
 			}
@@ -502,6 +510,8 @@ func (s *server) report(ctx context.Context, q url.Values) (*readersPage, error)
 			return key
 		case kind == "country":
 			return regionName(key)
+		case kind == "who":
+			return map[string]string{"members": "Members", "visitors": "Not signed in"}[key]
 		}
 		return strings.ToUpper(key[:1]) + key[1:]
 	}
@@ -512,7 +522,7 @@ func (s *server) report(ctx context.Context, q url.Values) (*readersPage, error)
 		}
 		p.Ranges = append(p.Ranges, chip{label, link("days", strconv.Itoa(d)), d == n})
 	}
-	for _, c := range [][2]string{{"path", f.Path}, {"source", f.Source}, {"country", f.Country}, {"device", f.Device}} {
+	for _, c := range [][2]string{{"path", f.Path}, {"source", f.Source}, {"country", f.Country}, {"device", f.Device}, {"who", f.Who}} {
 		if c[1] != "" {
 			p.Chips = append(p.Chips, chip{Name: name(c[0], c[1]), URL: link(c[0], "")})
 		}
@@ -558,17 +568,20 @@ func (s *server) report(ctx context.Context, q url.Values) (*readersPage, error)
 		return out
 	}
 	for _, l := range []struct{ kind, title, first string }{{"path", "Pages", "Page"}, {"source", "Where they came from", "Place"},
-		{"country", "Countries", "Country"}, {"device", "Devices", "Device"}} {
+		{"country", "Countries", "Country"}, {"device", "Devices", "Device"}, {"who", "Members", "Reader"}} {
 		shares, err := data.VisitShares(ctx, ws, days, f, l.kind)
 		if err != nil {
 			return nil, err
 		}
-		if l.kind == "path" && f.Path != "" || l.kind == "source" && f.Source != "" || l.kind == "country" && f.Country != "" || l.kind == "device" && f.Device != "" {
+		if l.kind == "path" && f.Path != "" || l.kind == "source" && f.Source != "" || l.kind == "country" && f.Country != "" || l.kind == "device" && f.Device != "" || l.kind == "who" && f.Who != "" {
 			continue // one line saying what was already chosen
+		}
+		if l.kind == "who" && (len(shares) == 0 || len(shares) == 1 && shares[0].Key == "visitors") {
+			continue // no members read yet
 		}
 		p.Lists = append(p.Lists, shareList{Title: l.title, First: l.first, Views: true, Rows: fill(l.kind, shares)})
 	}
-	if p.HasMail && f.Source == "" && f.Country == "" && f.Device == "" {
+	if p.HasMail && f.Source == "" && f.Country == "" && f.Device == "" && f.Who == "" {
 		if f.Path == "" {
 			grown, err := data.SubscriberDays(ctx, ws, days)
 			if err != nil {
@@ -600,7 +613,7 @@ func (s *server) report(ctx context.Context, q url.Values) (*readersPage, error)
 			return nil, err
 		}
 	}
-	if f.Source == "" && f.Country == "" && f.Device == "" {
+	if f.Source == "" && f.Country == "" && f.Device == "" && f.Who == "" {
 		counts, err := data.CommentCounts(ctx, ws, days, f.Path)
 		if err != nil {
 			return nil, err

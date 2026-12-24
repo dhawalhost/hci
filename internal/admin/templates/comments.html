@@ -1,12 +1,16 @@
 {{define "comment"}}<li>
-  <p class="account">{{.C.Name}} on <a href="{{.Blog}}/posts/{{.C.Slug}}" target="_blank" rel="noreferrer">{{.C.Title}}</a>, {{day .C.At}}</p>
+  <p class="account">{{if .C.Person}}<a href="/subscribers/{{.C.Person}}">{{.C.Name}}</a>{{else}}{{.C.Name}}{{end}} on <a href="{{.Blog}}/posts/{{.C.Slug}}" target="_blank" rel="noreferrer">{{.C.Title}}</a>, {{day .C.At}}{{if .C.Edited}}, edited{{end}}{{if .C.Likes}}, {{.C.Likes}} like{{if gt .C.Likes 1}}s{{end}}{{end}}{{if .C.Pinned}}, pinned{{end}}</p>
+  {{if .C.ToBody}}<blockquote class="answers">{{.C.To}}: {{.C.ToBody}}</blockquote>{{end}}
   <p class="said">{{.C.Body}}</p>
+  {{if .C.Reports}}<p class="problem">Reported by {{.C.Reports}} reader{{if gt .C.Reports 1}}s{{end}}.</p>{{end}}
   <form method="post" action="/comments/{{.C.ID}}">
     <input type="hidden" name="csrf" value="{{.CSRF}}">
     <label class="visually-hidden" for="reply-{{.C.ID}}">Your reply to {{.C.Name}}</label>
     <textarea id="reply-{{.C.ID}}" name="reply" rows="2" maxlength="2000" placeholder="Reply (optional)">{{.C.Reply}}</textarea>
     <div class="actions">
       <button class="pill hot" name="do" value="show">{{if .C.Approved}}Save reply{{else}}Approve{{end}}</button>
+      {{if .C.Reports}}<button class="pill" name="do" value="keep">It is fine</button>{{end}}
+      {{if and .C.Approved .C.Top}}<button class="pill" name="do" value="{{if .C.Pinned}}unpin{{else}}pin{{end}}">{{if .C.Pinned}}Unpin{{else}}Pin to the top{{end}}</button>{{end}}
       <button class="pill danger" name="do" value="delete">Delete</button>
     </div>
   </form>
@@ -20,10 +24,18 @@
     {{else}}<button class="pill hot" name="open" value="1">Open comments</button>{{end}}
   </form>
 </div>
-<p class="lede">{{if .Comments.Open}}Readers can comment under each post. Nothing shows until you approve it.{{else}}Comments are closed. No form or comment shows on the blog.{{end}}</p>
+<p class="lede">{{if .Comments.Open}}Readers can comment under each post. {{if .Comments.Trust}}What a member writes shows at once. The rest waits for you.{{else}}Nothing shows until you approve it.{{end}}{{else}}Comments are closed. No form or comment shows on the blog.{{end}}</p>
+{{if and .Comments.Open .Comments.Accounts}}<details class="panel"><summary>Who can comment</summary>
+<form method="post" action="/comments"><input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="open" value="1"><input type="hidden" name="rules" value="1">
+  <label class="field">Who can comment <select name="who">{{range .Comments.Who}}<option value="{{.Key}}"{{if .On}} selected{{end}}>{{.Name}}</option>{{end}}</select></label>
+  <label class="check"><input type="checkbox" name="trust" value="1"{{if .Comments.Trust}} checked{{end}}> Show what members write at once, without waiting for me</label>
+  <p><button class="pill">Save</button></p></form></details>{{end}}
+{{with .Comments.Of}}<p class="chips">Only: <a class="pill" href="/comments">{{.}} <span aria-hidden="true">×</span><span class="visually-hidden">, remove</span></a></p>{{end}}
 {{with .Comments.Waiting}}<h2>Waiting for you</h2>
+<ul class="cards comments">{{range .}}{{template "comment" (dict "C" . "CSRF" $.CSRF "Blog" $.BlogURL)}}{{end}}</ul>{{end}}
+{{with .Comments.Reported}}<h2>Reported by readers</h2>
 <ul class="cards comments">{{range .}}{{template "comment" (dict "C" . "CSRF" $.CSRF "Blog" $.BlogURL)}}{{end}}</ul>{{end}}
 {{with .Comments.Shown}}<h2>On the blog</h2>
 <ul class="cards comments">{{range .}}{{template "comment" (dict "C" . "CSRF" $.CSRF "Blog" $.BlogURL)}}{{end}}</ul>{{end}}
-{{if not (or .Comments.Waiting .Comments.Shown)}}<p class="empty">No comments yet.</p>{{end}}
+{{if not (or .Comments.Waiting .Comments.Reported .Comments.Shown)}}<p class="empty">No comments yet.</p>{{end}}
 </div>{{end}}

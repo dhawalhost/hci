@@ -205,7 +205,7 @@ func target(t publishing.Target) WireTarget {
 
 func publish(req publishing.PublishRequest) WirePublish {
 	return WirePublish{Target: target(req.Target), AssetID: req.AssetID.String(), RemoteID: req.RemoteID, OperationRef: req.OperationRef,
-		Title: req.Title, Slug: req.Slug, Document: req.Document, ContentHash: req.ContentHash, CanonicalURL: req.CanonicalURL,
+		Title: req.Title, Slug: req.Slug, Document: req.Document.Copy(), ContentHash: req.ContentHash, CanonicalURL: req.CanonicalURL,
 		Draft: req.Draft, ExpectedVersionToken: req.ExpectedVersionToken}
 }
 

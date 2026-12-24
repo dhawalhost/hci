@@ -470,3 +470,20 @@ Items marked **[review]** need an owner ruling; they are not blocking.
 144. **Previews of emails are pages of their own**, in a sandboxed frame with their own policy, because emails need styles
      written into them and the editor allows none.
 145. **A reader's name is refused if it looks like a web address**, so a sign-up cannot be used to send somebody a link.
+146. **A member is a subscriber who can sign in**, not a second list. One address has one row, one set of labels and one page
+     for the owner. Somebody may have an account and get no emails.
+147. **Readers sign in with a link or an eight-digit code, both made by the worker** when it sends the email, so neither
+     the blog nor a queue ever holds them. Only hashes are stored. Both work once and end after 20 minutes; guesses at a
+     code are limited. The page says the same whether or not the address is known.
+148. **What only some readers may see is stored apart, in `owned_blog_members`**, which the blog's role cannot read. The
+     table it can read holds the public part, so search, feeds, the Markdown view and social previews cannot leak the
+     rest by mistake. One function gives the rest, after checking the reader's session itself.
+149. **Who may read a post is part of the post** (`access` in its frontmatter), so it has versions, merges and travels with
+     Git. A value HCI cannot read is an error, not "everybody". Copies in other places get the public part only.
+150. **A label does the work of a paid tier** until there are payments.
+151. **Accounts are off by default, and a post for members cannot be published while they are off**, because nobody could
+     read it. If they are turned off later, the post shows its public part.
+152. **Seeing the blog as a member is a session that can only look.** It cannot comment or change the account, is not
+     counted as a visit, and starts from a link that works once.
+153. **A deleted comment that was answered keeps its place without its words**, so the answers still make sense.
+154. **Pages for a signed-in reader are never cached** (`private, no-store`). Everybody else's pages are as before.

@@ -166,6 +166,15 @@ func (s *server) setTime(w http.ResponseWriter, r *http.Request, sess session) {
 		refuse("An email links to the post on your blog, so tick the blog too.")
 		return
 	}
+	closed, err := s.closed(r.Context(), head.Document)
+	if err != nil {
+		s.fail(w, r, sess, err, "")
+		return
+	}
+	if closed {
+		refuse(accountsFirst)
+		return
+	}
 	if err := s.book().Put(r.Context(), item); err != nil {
 		s.fail(w, r, sess, err, "")
 		return

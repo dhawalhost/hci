@@ -17,7 +17,7 @@
     <div>
       <h2><a href="{{.Path}}">{{.Title}}</a></h2>
       {{with .Description}}<p class="summary">{{.}}</p>{{end}}
-      <p class="meta"><time datetime="{{iso .Published}}">{{date .Published}}</time><span>{{minutes .HTML}} min read</span>{{with seriesOf .}}<span>{{.}}</span>{{end}}</p>
+      <p class="meta"><time datetime="{{iso .Published}}">{{date .Published}}</time><span>{{lasts .}}</span>{{with seriesOf .}}<span>{{.}}</span>{{end}}</p>
     </div>
     <img src="/covers/{{.Slug}}.svg" alt="" loading="lazy">
   </li>{{else}}{{template "card" .}}{{end}}{{end}}
@@ -52,7 +52,7 @@
     <div>
       <h2><a href="{{.Path}}">{{.Title}}</a></h2>
       {{with .Description}}<p class="summary">{{.}}</p>{{end}}
-      <p class="meta"><span>{{minutes .HTML}} min</span>{{range labels .Tags}}<span>#{{.}}</span>{{end}}</p>
+      <p class="meta"><span>{{if .Access}}{{lasts .}}{{else}}{{minutes .HTML}} min{{end}}</span>{{range labels .Tags}}<span>#{{.}}</span>{{end}}</p>
     </div>
   </li>{{end}}</ol>
 </div>{{end}}
@@ -65,7 +65,7 @@
 <div class="home column">
   {{template "topics" .}}
   <ol class="feed letters">{{range .Posts}}<li>
-    <p class="meta"><time datetime="{{iso .Published}}">{{date .Published}}</time><span>{{minutes .HTML}} min read</span></p>
+    <p class="meta"><time datetime="{{iso .Published}}">{{date .Published}}</time><span>{{lasts .}}</span></p>
     <h2><a href="{{.Path}}">{{.Title}}</a></h2>
     {{if .Cover}}<img src="{{.Cover}}" alt="" loading="lazy">{{end}}
     {{with .Description}}<p class="summary">{{.}}</p>{{end}}

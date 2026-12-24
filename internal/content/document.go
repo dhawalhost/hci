@@ -31,6 +31,8 @@ type DocumentMetadata struct {
 	SearchTitle       string `json:"search_title,omitempty"`
 	SearchDescription string `json:"search_description,omitempty"`
 	SocialImage       string `json:"social_image,omitempty"` // as Cover
+	// Access says who may read all of it; see AccessMembers. Empty: everybody.
+	Access []string `json:"access,omitempty"`
 }
 
 // KindPage marks a document that stands on its own, such as "Now" or "Contact".

@@ -1,0 +1,21 @@
+{{define "body"}}{{$p := .}}<div class="wrap page people">
+<h1 class="heading">Subscribers</h1>
+{{template "mailnav" .}}
+{{with .Accounts}}<section class="panel"><h2>Reader accounts</h2>
+{{if .On}}<p>Readers can sign in on your blog. {{if .Count}}<a href="/subscribers?account=yes">{{num .Count}} {{if eq .Count 1}}has{{else}}have{{end}} an account</a>.{{else}}Nobody has an account yet.{{end}}</p>
+<p class="hint">They sign in with a link or a code sent to their email address. There are no passwords. On their page they choose their name and which emails they get.</p>
+{{if .Limited}}<p class="notice">{{num .Limited}} published {{if eq .Limited 1}}post is{{else}}posts are{{end}} not for everybody. If you turn accounts off, nobody can read {{if eq .Limited 1}}it{{else}}them{{end}} in full on the blog.</p>{{end}}
+<form method="post" action="/accounts">{{template "csrf" $p}}<button class="pill" name="on" value="0">Turn accounts off</button></form>
+{{else}}<p>Accounts are off. Your blog looks and works as before.</p>
+<p class="hint">When they are on, readers can sign in with a link or a code sent to their email address. Then you can keep a post, or part of one, for members, and readers can answer and like comments. Whoever gets your emails is a member already.</p>
+<form method="post" action="/accounts">{{template "csrf" $p}}<button class="pill hot" name="on" value="1">Turn accounts on</button></form>{{end}}</section>
+<section class="panel"><h2>More about readers</h2>
+<p class="hint">Fields for things you want to know, such as a city or a company. Up to 10. Readers fill in the ones you let them. The others only you see.</p>
+{{range .Fields}}<form class="inline" method="post" action="/accounts/fields">{{template "csrf" $p}}<input type="hidden" name="id" value="{{.ID}}">
+  <input name="name" value="{{.Name}}" aria-label="Name of the field {{.Name}}" required maxlength="60"> <span class="when">{{if eq .Kind "yes"}}Yes or no{{else}}Text{{end}}</span> <label class="check"><input type="checkbox" name="asked" value="1"{{if .Asked}} checked{{end}}> Readers fill it in</label>
+  <button class="pill" name="do" value="save">Save</button> <button class="pill danger" name="do" value="delete">Delete</button></form>{{end}}
+{{if lt (len .Fields) 10}}<form class="inline" method="post" action="/accounts/fields">{{template "csrf" $p}}<input name="name" aria-label="Name of a new field" placeholder="New field" required maxlength="60">
+  <label class="check">Kind <select name="kind"><option value="text">Text</option><option value="yes">Yes or no</option></select></label>
+  <label class="check"><input type="checkbox" name="asked" value="1" checked> Readers fill it in</label> <button class="pill" name="do" value="save">Add</button></form>{{end}}
+{{if .Fields}}<p class="hint">Deleting a field deletes everybody’s answers to it.</p>{{end}}</section>{{end}}
+</div>{{end}}

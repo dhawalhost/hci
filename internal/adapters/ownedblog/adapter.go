@@ -38,6 +38,8 @@ func (a *Adapter) Capabilities(context.Context) (publishing.Capabilities, error)
 		UnsupportedBlocks: "escaped_pre"}, nil
 }
 
+// post is what is stored. For a post that is not the same for everybody, html is
+// what a visitor may see and the rest is kept apart, in some.
 type post struct {
 	id      string
 	slug    string
@@ -47,6 +49,51 @@ type post struct {
 	version int64
 	removed bool
 	htmlSHA string
+	some    *some
+}
+
+// some is a row of owned_blog_members, which the public process cannot read.
+type some struct {
+	access     []string
+	lead, rest string
+	sha        string
+}
+
+func (m some) hash() string {
+	return htmlHash(strings.Join(m.access, ",") + "\x00" + m.lead + "\x00" + m.rest)
+}
+
+// fill renders the document into the post, and returns the document everybody
+// may read. doc stays all of it: that is what verification hashes.
+func (p *post) fill(doc content.CanonicalDocument) (public []byte, err error) {
+	if p.doc, err = json.Marshal(doc); err != nil {
+		return nil, err
+	}
+	public, p.some = p.doc, nil
+	marked := Marked(doc)
+	if doc.ForSome() {
+		m := some{access: append([]string{}, doc.Metadata.Access...)} // never NULL
+		m.lead, m.rest = Split(marked, m.access)
+		m.sha = m.hash()
+		p.some, marked = &m, Resolve(m.lead, nil)
+		if public, err = json.Marshal(doc.Public()); err != nil {
+			return nil, err
+		}
+	}
+	p.html = strings.ReplaceAll(marked, previewEnd+"\n", "")
+	p.htmlSHA = htmlHash(p.html)
+	return public, nil
+}
+
+func (a *Adapter) saveSome(ctx context.Context, tx pgx.Tx, ws string, p post) error {
+	if p.some == nil {
+		_, err := tx.Exec(ctx, `DELETE FROM owned_blog_members WHERE workspace_id=$1 AND post_id=$2`, ws, p.id)
+		return err
+	}
+	_, err := tx.Exec(ctx, `INSERT INTO owned_blog_members (workspace_id, post_id, access, lead, rest, document, sha256) VALUES ($1,$2,$3,$4,$5,$6,$7)
+		ON CONFLICT (workspace_id, post_id) DO UPDATE SET access=EXCLUDED.access, lead=EXCLUDED.lead, rest=EXCLUDED.rest, document=EXCLUDED.document, sha256=EXCLUDED.sha256`,
+		ws, p.id, p.some.access, p.some.lead, p.some.rest, p.doc, p.some.sha)
+	return err
 }
 
 func token(v int64) string { return strconv.FormatInt(v, 10) }
@@ -86,6 +133,9 @@ func storedHash(p post) string {
 	if got := htmlHash(p.html); got != p.htmlSHA {
 		return "html-mismatch:" + got
 	}
+	if p.some != nil && p.some.hash() != p.some.sha {
+		return "html-mismatch:" + p.some.hash()
+	}
 	return h
 }
 
@@ -100,13 +150,20 @@ func dbErr(err error) error {
 }
 
 func (a *Adapter) loadPost(ctx context.Context, q pgx.Tx, t publishing.Target, id string, forUpdate bool) (post, error) {
-	sql := `SELECT id, slug, title, html, document, version, removed_at IS NOT NULL, html_sha256 FROM owned_blog_posts
-		WHERE workspace_id=$1 AND destination_id=$2 AND id=$3`
+	sql := `SELECT p.id, p.slug, p.title, p.html, COALESCE(m.document, p.document), p.version, p.removed_at IS NOT NULL, p.html_sha256,
+			COALESCE(m.access, '{}'), COALESCE(m.lead, ''), COALESCE(m.rest, ''), COALESCE(m.sha256, '')
+		FROM owned_blog_posts p LEFT JOIN owned_blog_members m ON m.workspace_id=p.workspace_id AND m.post_id=p.id
+		WHERE p.workspace_id=$1 AND p.destination_id=$2 AND p.id=$3`
 	if forUpdate {
-		sql += ` FOR UPDATE`
+		sql += ` FOR UPDATE OF p`
 	}
 	var p post
-	err := q.QueryRow(ctx, sql, t.WorkspaceID.String(), t.DestinationID.String(), id).Scan(&p.id, &p.slug, &p.title, &p.html, &p.doc, &p.version, &p.removed, &p.htmlSHA)
+	var m some
+	err := q.QueryRow(ctx, sql, t.WorkspaceID.String(), t.DestinationID.String(), id).
+		Scan(&p.id, &p.slug, &p.title, &p.html, &p.doc, &p.version, &p.removed, &p.htmlSHA, &m.access, &m.lead, &m.rest, &m.sha)
+	if m.sha != "" {
+		p.some = &m
+	}
 	if errors.Is(err, pgx.ErrNoRows) {
 		return p, publishing.NewAdapterError(publishing.ClassNotFound, "not_found", "post not found")
 	}
@@ -162,10 +219,6 @@ func (a *Adapter) Create(ctx context.Context, req publishing.PublishRequest) (pu
 	if !slugRe.MatchString(slug) || len(slug) > 200 {
 		return publishing.RemotePublication{}, publishing.NewAdapterError(publishing.ClassTerminal, "invalid_slug", "slug is not publishable")
 	}
-	docJSON, err := json.Marshal(req.Document)
-	if err != nil {
-		return publishing.RemotePublication{}, publishing.NewAdapterError(publishing.ClassTerminal, "invalid_document", err.Error())
-	}
 	return a.tx(ctx, func(tx pgx.Tx) (publishing.RemotePublication, error) {
 		if p, _, found, err := a.appliedPost(ctx, tx, req.Target, req.OperationRef); err != nil {
 			return publishing.RemotePublication{}, err
@@ -173,14 +226,20 @@ func (a *Adapter) Create(ctx context.Context, req publishing.PublishRequest) (pu
 			return a.remote(p), nil // same operation again: no duplicate
 		}
 		now := a.Clock().UTC()
-		p := post{id: a.IDs.New().String(), slug: slug, title: req.Title, html: Render(req.Document), doc: docJSON, version: 1}
-		p.htmlSHA = htmlHash(p.html)
-		_, err := tx.Exec(ctx, `INSERT INTO owned_blog_posts (id, workspace_id, destination_id, slug, title, html, document, version, created_at, updated_at, html_sha256)
-			VALUES ($1,$2,$3,$4,$5,$6,$7,1,$8,$8,$9)`, p.id, req.Target.WorkspaceID.String(), req.Target.DestinationID.String(), p.slug, p.title, p.html, p.doc, now, p.htmlSHA)
+		p := post{id: a.IDs.New().String(), slug: slug, title: req.Title, version: 1}
+		public, err := p.fill(req.Document)
+		if err != nil {
+			return publishing.RemotePublication{}, publishing.NewAdapterError(publishing.ClassTerminal, "invalid_document", err.Error())
+		}
+		_, err = tx.Exec(ctx, `INSERT INTO owned_blog_posts (id, workspace_id, destination_id, slug, title, html, document, version, created_at, updated_at, html_sha256)
+			VALUES ($1,$2,$3,$4,$5,$6,$7,1,$8,$8,$9)`, p.id, req.Target.WorkspaceID.String(), req.Target.DestinationID.String(), p.slug, p.title, p.html, public, now, p.htmlSHA)
 		if err != nil {
 			if pe := pgErrCode(err); pe == "23505" {
 				return publishing.RemotePublication{}, publishing.NewAdapterError(publishing.ClassTerminal, "slug_taken", "a live post already uses this slug")
 			}
+			return publishing.RemotePublication{}, err
+		}
+		if err := a.saveSome(ctx, tx, req.Target.WorkspaceID.String(), p); err != nil {
 			return publishing.RemotePublication{}, err
 		}
 		if err := a.recordOp(ctx, tx, req.Target, req.OperationRef, p.id, "create", 1, now); err != nil {
@@ -197,10 +256,6 @@ func (a *Adapter) recordOp(ctx context.Context, tx pgx.Tx, t publishing.Target, 
 }
 
 func (a *Adapter) Update(ctx context.Context, req publishing.PublishRequest) (publishing.RemotePublication, error) {
-	docJSON, err := json.Marshal(req.Document)
-	if err != nil {
-		return publishing.RemotePublication{}, publishing.NewAdapterError(publishing.ClassTerminal, "invalid_document", err.Error())
-	}
 	return a.tx(ctx, func(tx pgx.Tx) (publishing.RemotePublication, error) {
 		p, err := a.loadPost(ctx, tx, req.Target, req.RemoteID, true)
 		if err != nil {
@@ -219,10 +274,16 @@ func (a *Adapter) Update(ctx context.Context, req publishing.PublishRequest) (pu
 				"remote version "+token(p.version)+" differs from expected "+req.ExpectedVersionToken)
 		}
 		now := a.Clock().UTC()
-		p.title, p.html, p.doc, p.version = req.Title, Render(req.Document), docJSON, p.version+1
-		p.htmlSHA = htmlHash(p.html)
+		p.title, p.version = req.Title, p.version+1
+		public, err := p.fill(req.Document)
+		if err != nil {
+			return publishing.RemotePublication{}, publishing.NewAdapterError(publishing.ClassTerminal, "invalid_document", err.Error())
+		}
 		if _, err := tx.Exec(ctx, `UPDATE owned_blog_posts SET title=$2, html=$3, document=$4, version=$5, updated_at=$6, html_sha256=$7 WHERE id=$1`,
-			p.id, p.title, p.html, p.doc, p.version, now, p.htmlSHA); err != nil {
+			p.id, p.title, p.html, public, p.version, now, p.htmlSHA); err != nil {
+			return publishing.RemotePublication{}, err
+		}
+		if err := a.saveSome(ctx, tx, req.Target.WorkspaceID.String(), p); err != nil {
 			return publishing.RemotePublication{}, err
 		}
 		if err := a.recordOp(ctx, tx, req.Target, req.OperationRef, p.id, "update", p.version, now); err != nil {

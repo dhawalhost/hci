@@ -139,7 +139,7 @@ test('a comment shows only after the owner approves it', async ({ page }) => {
   await page.getByLabel('Add a comment').fill('We split too early and paid for it.');
   await page.getByLabel('Your name').fill('Ada');
   await page.getByRole('button', { name: 'Send comment' }).click();
-  await expect(page.getByText('Your comment appears once Dhawal has read it.')).toBeVisible();
+  await expect(page.getByText('Your comment appears once the author has read it.')).toBeVisible();
   await expect(page.locator('.talk li')).toHaveCount(0);
 
   await page.goto(editor + '/comments');

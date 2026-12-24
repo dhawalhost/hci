@@ -24,6 +24,7 @@ import (
 	"github.com/dhawalhost/hci/internal/content"
 	"github.com/dhawalhost/hci/internal/identity"
 	"github.com/dhawalhost/hci/internal/importer"
+	"github.com/dhawalhost/hci/internal/newsletter"
 )
 
 const (
@@ -277,13 +278,26 @@ func (s *server) writeExport(ctx context.Context, z *zip.Writer, posts []exporte
 			return err
 		}
 	}
-	if err := s.table(ctx, z, "subscribers.csv", []string{"email", "name", "status", "labels", "signed_up", "confirmed", "consent"},
-		`SELECT s.email, s.name, s.status, COALESCE((SELECT string_agg(b.name, ', ' ORDER BY lower(b.name)) FROM newsletter_labelled x JOIN newsletter_labels b ON b.id=x.label_id WHERE x.subscriber_id=s.id),''), s.created_at::text, COALESCE(s.confirmed_at::text,''), s.consent FROM newsletter_subscribers s WHERE s.workspace_id=$1 ORDER BY s.id`); err != nil {
+	f, err := z.Create("subscribers.csv")
+	if err != nil {
 		return err
 	}
-	if err := s.table(ctx, z, "comments.csv", []string{"post", "name", "comment", "reply", "approved", "written"},
-		`SELECT p.slug, c.name, c.body, c.reply, c.approved::text, c.created_at::text FROM comments c
-		 JOIN owned_blog_posts p ON p.workspace_id=c.workspace_id AND p.id=c.post_id WHERE c.workspace_id=$1 ORDER BY c.id`); err != nil {
+	people := csv.NewWriter(f)
+	list := newsletter.List{Pool: s.svc.Data.Pool}
+	if err := list.Export(ctx, s.ws.String(), newsletter.Filter{}, func(row []string) error {
+		for i := range row {
+			row[i] = cellText(row[i])
+		}
+		return people.Write(row)
+	}); err != nil {
+		return err
+	}
+	if people.Flush(); people.Error() != nil {
+		return people.Error()
+	}
+	if err := s.table(ctx, z, "comments.csv", []string{"id", "answers", "post", "name", "comment", "reply", "approved", "written"},
+		`SELECT c.id::text, COALESCE(c.answers_id::text,''), p.slug, c.name, c.body, c.reply, c.approved::text, c.created_at::text FROM comments c
+		 JOIN owned_blog_posts p ON p.workspace_id=c.workspace_id AND p.id=c.post_id WHERE c.workspace_id=$1 AND NOT c.gone ORDER BY c.id`); err != nil {
 		return err
 	}
 	snippets, err := s.savedSnippets(ctx)

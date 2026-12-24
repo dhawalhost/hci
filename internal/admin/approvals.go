@@ -199,6 +199,13 @@ func (s *server) decide(w http.ResponseWriter, r *http.Request, sess session) {
 
 // publishApproved sends exactly the revision that was approved.
 func (s *server) publishApproved(r *http.Request, sess session, v publishing.Request) (string, bool, error) {
+	rev, err := s.svc.Content.GetRevision(r.Context(), s.ws, v.AssetID, v.RevisionID)
+	if err != nil {
+		return "", false, err
+	}
+	if closed, err := s.closed(r.Context(), rev.Document); err != nil || closed {
+		return accountsFirst, false, err
+	}
 	targets, err := s.targets(r.Context(), v.AssetID, v.RevisionID)
 	if err != nil {
 		return "", false, err

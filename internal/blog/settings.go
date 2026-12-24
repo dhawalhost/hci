@@ -15,6 +15,8 @@ import (
 	"strconv"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/dhawalhost/hci/internal/content"
 )
 
 // SettingsKey is the site_keys name the owner's settings are published under.
@@ -26,17 +28,19 @@ const RedirectsKey = "redirects"
 // Settings are the owner's choices about the site, beyond its theme. The zero
 // value is a site nobody has touched.
 type Settings struct {
-	Accent       string               `json:"accent,omitempty"` // #rrggbb
-	Logo         string               `json:"logo,omitempty"`   // picture addresses
-	Icon         string               `json:"icon,omitempty"`
-	SocialImage  string               `json:"social_image,omitempty"`
-	HeadFont     string               `json:"head_font,omitempty"` // a key of Fonts
-	BodyFont     string               `json:"body_font,omitempty"`
-	Menu         []Link               `json:"menu,omitempty"`
-	Announcement Link                 `json:"announcement,omitzero"`
-	Share        bool                 `json:"share,omitempty"`
-	Topics       map[string]TopicInfo `json:"topics,omitempty"`
-	Redirects    []Redirect           `json:"-"` // stored under RedirectsKey
+	Accent       string `json:"accent,omitempty"` // #rrggbb
+	Logo         string `json:"logo,omitempty"`   // picture addresses
+	Icon         string `json:"icon,omitempty"`
+	SocialImage  string `json:"social_image,omitempty"`
+	HeadFont     string `json:"head_font,omitempty"` // a key of Fonts
+	BodyFont     string `json:"body_font,omitempty"`
+	Menu         []Link `json:"menu,omitempty"`
+	Announcement Link   `json:"announcement,omitzero"`
+	// AnnouncementFor is who sees it; see AudienceVisitors.
+	AnnouncementFor string               `json:"announcement_for,omitempty"`
+	Share           bool                 `json:"share,omitempty"`
+	Topics          map[string]TopicInfo `json:"topics,omitempty"`
+	Redirects       []Redirect           `json:"-"` // stored under RedirectsKey
 }
 
 // Link is words with an address. The address may be empty for an announcement.
@@ -148,6 +152,9 @@ func (s Settings) Check() error {
 	}
 	if u := s.Announcement.URL; u != "" && !validAddress(u) {
 		return errors.New("the announcement's address must start with / or https://")
+	}
+	if a := s.AnnouncementFor; a != "" && a != AudienceVisitors && a != content.AccessMembers && !strings.HasPrefix(a, content.AccessLabel) {
+		return errors.New("choose who sees the announcement from the list")
 	}
 	for name, t := range s.Topics {
 		if utf8.RuneCountInString(t.About) > 500 {

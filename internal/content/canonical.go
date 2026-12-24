@@ -55,6 +55,16 @@ func CanonicalJSON(doc CanonicalDocument, ver int) ([]byte, error) {
 			b.WriteByte(',')
 		}
 	}
+	if len(doc.Metadata.Access) > 0 {
+		b.WriteString(`"access":[`)
+		for i, k := range doc.Metadata.Access {
+			if i > 0 {
+				b.WriteByte(',')
+			}
+			writeString(&b, k)
+		}
+		b.WriteString(`],`)
+	}
 	optional("canonical_url", doc.Metadata.CanonicalURL)
 	optional("cover", doc.Metadata.Cover)
 	optional("date", doc.Metadata.Date)

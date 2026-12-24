@@ -15,11 +15,12 @@ and never overwrites anything in silence. HCI is a working name. Current release
 | **Blog** | Four themes, your colours and menu, search, series, RSS, redirects; no scripts and no tracking cookies |
 | **Email** | Several newsletters with their own design, groups, import and export, automations, previews and tests |
 | **Know** | Visitors, sources, countries, sign-ups and email clicks, counted on your own server |
-| **Talk** | Comments that wait for your approval |
+| **Members** | Sign-in by email, posts or parts for members or a label, gift links, your own fields |
+| **Talk** | Comments with replies and likes, shown after your approval or at once for members |
 | **Move** | Import from Ghost, WordPress, Medium and Substack; export everything in one file |
 | **Connect** | Git repositories, plugins, webhooks, and AI assistants that can draft but not publish |
 
-Not yet: reader accounts, more than one author, payments. See [the build order](docs/GHOST_FEATURES.md#build-order).
+Not yet: more than one author, payments. See [the build order](docs/GHOST_FEATURES.md#build-order).
 
 ## Documents
 

@@ -386,3 +386,12 @@ a.cell.picked { border: 2px solid var(--ink); }
   .admin .wrap.page.sidebyside { display: grid; grid-template-columns: minmax(0, 24rem) minmax(0, 1fr); gap: 3rem; max-width: 76rem; }
   .sidebyside .look { padding-top: 3.25rem; }
 }
+
+/* Members: who a post, or part of one, is for. */
+.under { padding-left: 1.6rem; }
+.viewas { display: flex; flex-wrap: wrap; gap: .5rem .75rem; align-items: end; margin-top: .5rem; margin-bottom: 0; font-size: .875rem; }
+.viewas select { padding: .4rem .6rem; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--ink); font: 400 .925rem/1.4 var(--sans); }
+.answers { margin: 0 0 .75rem; padding-left: .75rem; border-left: 2px solid var(--line); color: var(--soft); font-size: .9rem; overflow-wrap: anywhere; }
+.ProseMirror blockquote:is([data-block=members], [data-block=visitors], [data-block=label]) { background: transparent; border-left: 3px dashed var(--line); border-radius: 0; }
+.ProseMirror blockquote[data-block=previewend] { padding: .5rem 0 0; background: transparent; border-top: 2px dashed var(--line); border-radius: 0; }
+.ProseMirror blockquote[data-block=previewend] p:first-child::after { content: " Everybody can read up to here"; color: var(--soft); font: .85rem var(--sans); }

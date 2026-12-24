@@ -33,6 +33,10 @@ Type `/` on an empty line to add a block:
 | Callout (note, tip, important, warning, caution) | `> [!TIP] Title` | a quote |
 | Toggle | `> [!TOGGLE] Question` | a quote |
 | Text only in emails | `> [!EMAIL]` | nothing; the blog leaves it out too |
+| Only for members | `> [!MEMBERS]` | nothing |
+| Only for members with a label | `> [!LABEL] Name, Other name` | nothing |
+| Only for people not signed in | `> [!VISITORS]` | nothing |
+| End of the public part | `> [!PREVIEWEND]` | the post stops here, with a line that says so |
 | Sign-up form | `[Subscribe](/subscribe "signup")` | nothing |
 | Button | `[Text](https://… "button")` | a link |
 | Link preview | `[Title](https://… "bookmark: about it")` | a link |
@@ -52,7 +56,7 @@ kept under More, Snippets.
   and the address of the original if the post first appeared elsewhere.
 
 In a Markdown file the same settings are frontmatter: `title`, `slug`, `description`, `tags`, `cover`, `date`,
-`type: page`, `search_title`, `search_description`, `social_image` and `canonical_url`.
+`type: page`, `access` (`members`, or a list such as `["label:Friends"]`), `search_title`, `search_description`, `social_image` and `canonical_url`.
 
 ## Publishing
 
@@ -92,11 +96,12 @@ Under More, Appearance:
 - **Theme:** Studio (a lead story over a grid), Journal (a quiet contents page by year), Notebook (dates, topics and series
   at a glance) or Dispatch (sign-up first). Preview one without choosing it.
 - **Brand:** colour, fonts, logo, icon and cover. A colour too pale to read is refused.
-- **Menu, announcement line, share links, topic pages and redirects.** A redirect works only where no page exists.
+- **Menu, announcement line (for everybody or some readers), share links, topic pages and redirects.** A redirect works only where no page exists.
 
 Readers get search, an archive, topic and series pages, light and dark colours, a larger text size, RSS for the whole blog
 and for each topic, and a Markdown view of each post. Search engines get a sitemap, structured data and social previews;
 AI tools get `llms.txt`. The blog sends no scripts and sets no counting cookies.
+Only a reader who signs in gets a cookie, to stay signed in.
 
 ## Newsletters
 
@@ -139,17 +144,48 @@ An automation is off until you turn it on, and then only reaches people who come
 The page shows how many started, finished, left and clicked. To hand out a file, link to where it is kept: HCI stores
 pictures only.
 
+## Members
+
+A member is a reader who can sign in. Accounts are off until you turn them on under Subscribers, Accounts, and they need the
+email account. Before you do, write a page that says what you keep about readers and why.
+
+**Signing in.** Readers type their address and get a link and a code by email. Both work once, for 20 minutes. There are no
+passwords. Whoever already gets your emails is a member with the same address. On their account page readers choose their
+name, their newsletters and whether to hear of answers to their comments, sign out everywhere, or delete everything.
+
+**A post for members.** In the editor, under **Who can read it**, choose members, or members with one of your labels. Put
+**End of the public part** where everybody should stop. Without it, others see only the title and summary. Search, feeds, the
+Markdown view and copies in other places get the public part only. Publish again after changing who can read a post.
+Members get the whole post by email.
+
+**A part for some readers.** The blocks in the table above show or hide a part in any post. To aim a call to action at a
+group, put a button in one. **Preview** can show the post as a visitor, a member or a member with a label.
+
+**A gift link** opens one post in full for anyone. Make it beside the text of a published post for members. It is shown once,
+counts how often it was opened, and works until you stop it.
+
+**About each person.** Add up to 10 fields, such as a city, and choose whether readers fill them in or only you do. Filter by
+them, find who has an account, and import and export them. **See the blog as this person** opens the blog with their rights,
+to look only.
+
+If you turn accounts off, posts for members show only their public part.
+
 ## Readers and comments
 
 **Readers** shows visitors, page views, pages, sources, countries, devices, who is reading now, growth of subscribers, which
-page and site brought each sign-up, and clicks in emails. Choose the days and filter by any row.
+page and site brought each sign-up, and clicks in emails. Choose the days and filter by any row, or by who is
+signed in.
 
 How it counts: on your own server, when a page is served. A person counts once a day, because the key that recognises them
 is destroyed daily. Addresses are not stored. Robots that name themselves are left out. Opened emails are not counted, since
 mail programs load pictures by themselves. Days are in UTC and figures are kept for two years. You can turn counting off.
 
 **Comments** are closed until you open them. Then readers can comment under posts without an account, and nothing shows until
-you approve it. You can reply.
+you approve it. You can reply, and pin a comment to the top.
+
+With accounts on, members can also answer each other, like, report, and edit or delete what they wrote. You can keep comments
+for members or a label, and let what members write show at once. A member gets an email when you or somebody else answers.
+Reported comments are listed on their own. Deleting a comment that was answered removes its words and keeps the answers.
 
 ## Import and export
 
@@ -177,7 +213,6 @@ must run on the same computer as HCI. To connect one, see [P4_PLAN.md](P4_PLAN.m
 
 ## What HCI does not do yet
 
-- Reader accounts, posts only for members, replies and likes on comments (next).
 - More than one author, roles, following from Mastodon, your own themes, a public read API.
 - Payments of any kind.
 - Audio, video and other files; picture compression.

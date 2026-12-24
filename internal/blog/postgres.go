@@ -25,12 +25,12 @@ type PostgresStore struct {
 	DestinationID string
 }
 
-const metaCols = `slug, title, COALESCE(document->'metadata', '{}'), created_at, updated_at`
+const metaCols = `id, slug, title, COALESCE(document->'metadata', '{}'), created_at, updated_at`
 
 func scanPost(row pgx.Row, extra ...any) (Post, error) {
 	var p Post
 	var meta []byte
-	if err := row.Scan(append([]any{&p.Slug, &p.Title, &meta, &p.Published, &p.Updated}, extra...)...); err != nil {
+	if err := row.Scan(append([]any{&p.ID, &p.Slug, &p.Title, &meta, &p.Published, &p.Updated}, extra...)...); err != nil {
 		return p, err
 	}
 	var m struct {
@@ -44,12 +44,14 @@ func scanPost(row pgx.Row, extra ...any) (Post, error) {
 		SearchTitle       string    `json:"search_title"`
 		SearchDescription string    `json:"search_description"`
 		SocialImage       string    `json:"social_image"`
+		Access            []string  `json:"access"`
 	}
 	if err := json.Unmarshal(meta, &m); err != nil {
 		return p, err
 	}
 	p.Description, p.Tags, p.Cover = m.Description, m.Tags, m.Cover
 	p.Page, p.Original, p.SocialImage = m.Kind == content.KindPage, m.CanonicalURL, m.SocialImage
+	p.Access = m.Access
 	p.SearchTitle, p.SearchDescription = m.SearchTitle, m.SearchDescription
 	if !m.Date.IsZero() {
 		p.Published = m.Date
@@ -164,7 +166,7 @@ func (s PostgresStore) VisitKey(ctx context.Context) (key []byte, err error) {
 }
 
 func (s PostgresStore) Visit(ctx context.Context, v Visit) error {
-	_, err := s.Pool.Exec(ctx, `SELECT blog_visit($1,$2,$3,$4,$5,$6)`, s.WorkspaceID, v.Who, v.Path, v.Source, v.Country, v.Device)
+	_, err := s.Pool.Exec(ctx, `SELECT blog_visit($1,$2,$3,$4,$5,$6,$7)`, s.WorkspaceID, v.Who, v.Path, v.Source, v.Country, v.Device, v.Member)
 	return err
 }
 
