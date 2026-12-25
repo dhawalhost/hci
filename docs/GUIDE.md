@@ -207,6 +207,10 @@ labels to everybody found, or save the filter as a **group** you can email. A gr
 people agreed to get your emails; that is kept with each of them. An import sends nothing and starts no automation, and
 whoever unsubscribed here stays out.
 
+**When emails fail.** The Posts page says so, and Subscribers shows since when, why, what the mail server answered and how
+many emails are stuck. After three tries HCI gives up on an email. Once the mail server works again, press **Send them
+again** there. An address that does not exist is not counted. Emails of automations that failed are skipped, not kept.
+
 **Alerts.** HCI can email you about new comments and subscribers, at most every ten minutes and without anybody's address.
 
 ## Automations

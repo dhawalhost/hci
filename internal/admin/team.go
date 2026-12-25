@@ -445,7 +445,7 @@ var did = map[string]string{
 	"desk.scheduled": "set a time for", "desk.unscheduled": "cancelled the time of", "desk.shared": "made a private link to", "desk.unshared": "stopped the private link to",
 	"desk.gift": "made a gift link to", "desk.ungift": "stopped the gift link to", "desk.emailed": "emailed", "desk.email_link": "changed a link in the email of",
 	"desk.subscriber": "changed a subscriber", "desk.subscriber_removed": "deleted a subscriber", "desk.looked_as": "looked at the blog as a subscriber",
-	"desk.subscribers_imported": "imported subscribers", "desk.subscribers_marked": "changed several subscribers", "desk.groups": "changed a saved group", "desk.labels": "changed a label",
+	"desk.subscribers_imported": "imported subscribers", "desk.subscribers_marked": "changed several subscribers", "desk.mail_retried": "tried sending emails again", "desk.groups": "changed a saved group", "desk.labels": "changed a label",
 	"desk.newsletter": "changed a newsletter", "desk.newsletter_removed": "removed a newsletter", "desk.sign_up_rules": "changed the sign-up settings",
 	"desk.automation": "changed an automation", "desk.automation_removed": "removed an automation", "desk.accounts": "changed the settings of accounts",
 	"desk.social": "changed the blog’s account on the social web", "desk.social_server": "changed the blocked servers", "desk.note": "wrote a note on the social web",

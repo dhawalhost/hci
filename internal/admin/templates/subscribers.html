@@ -1,6 +1,14 @@
 {{define "body"}}{{$p := .}}<div class="wrap page people">
 <h1 class="heading">Subscribers</h1>
 {{with .Subscribers}}{{$s := .}}{{template "mailnav" $p}}
+{{with .Mail}}{{if or .Down .Stuck}}<section class="panel trouble" aria-labelledby="trouble">
+  <h2 id="trouble">{{if .Down}}Emails are not going out{{else}}Some emails did not go out{{end}}</h2>
+  {{if .Down}}<p>{{.Why}} {{.Fix}}</p>
+  {{with .Said}}<p class="hint">Its answer: “{{.}}”</p>{{end}}
+  <p class="hint">Failing since {{date .Since}}, last tried {{date .Tried}}.{{with .Worked}} An email last went out {{date .}}.{{end}}</p>{{else}}<p>Email works again, but these were given up on before that.</p>{{end}}
+  {{if .Stuck}}<ul>{{if .SignUps}}<li>{{num .SignUps}} {{if eq .SignUps 1}}person{{else}}people{{end}} signed up and got no email to confirm it</li>{{end}}{{if .Posts}}<li>{{num .Posts}} {{if eq .Posts 1}}copy of a post is{{else}}copies of posts are{{end}} still to be sent</li>{{end}}</ul>{{end}}
+  <form method="post" action="/subscribers/retry">{{template "csrf" $p}}<button class="pill hot">{{if .Stuck}}Send {{if eq .Stuck 1}}it{{else}}them{{end}} again{{else}}Send me a test{{end}}</button></form>
+</section>{{end}}{{end}}
 <p class="lede">{{.Active}} confirmed. Only confirmed addresses get email.</p>
 {{if .Groups}}<p class="chips">Saved groups: {{range .Groups}}<a class="pill" href="{{.URL}}"{{if .Current}} aria-current="true"{{end}}>{{.Name}}</a> {{end}}</p>{{end}}
 <form class="sift" method="get" action="/subscribers">{{with .Filter}}{{$f := .}}

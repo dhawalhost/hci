@@ -194,6 +194,7 @@ var deeds = map[string]string{
 	"POST /subscribers/{id}/remove":   "desk.subscriber_removed",
 	"POST /subscribers/{id}/look":     "desk.looked_as",
 	"POST /subscribers/import":        "desk.subscribers_imported",
+	"POST /subscribers/retry":         "desk.mail_retried",
 	"POST /subscribers/mark":          "desk.subscribers_marked",
 	"POST /subscribers/groups":        "desk.groups",
 	"POST /subscribers/labels":        "desk.labels",

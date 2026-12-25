@@ -587,3 +587,8 @@ input.short { width: 7rem; padding: .3rem .6rem; border: 1px solid var(--edge); 
 .events .check { break-inside: avoid; }
 .events code { display: block; color: var(--soft); font-size: .8rem; }
 .panel p > code { overflow-wrap: anywhere; }
+
+/* Email trouble, above the list of subscribers. */
+.trouble { border-color: var(--danger); }
+.trouble h2 { margin-top: 0; color: var(--danger); }
+.trouble ul { margin: 0 0 1rem; padding-left: 1.2rem; }

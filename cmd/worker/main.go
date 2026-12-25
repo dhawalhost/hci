@@ -85,12 +85,13 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	watched := newsletter.Watched{Mailer: smtp, Pool: db.Pool, Log: log}
 	if mailOn {
 		title := os.Getenv("HCI_BLOG_TITLE")
 		if title == "" {
 			title = "Blog"
 		}
-		sender := &newsletter.Sender{Pool: db.Pool, Mail: smtp, BlogBaseURL: cfg.BlogBaseURL, Title: title, Log: log, Wake: mailWake.C()}
+		sender := &newsletter.Sender{Pool: db.Pool, Mail: watched, BlogBaseURL: cfg.BlogBaseURL, Title: title, Log: log, Wake: mailWake.C()}
 		every := max(cfg.WorkerPoll, 5*time.Second)
 		done := make(chan struct{})
 		go func() { defer close(done); sender.Run(ctx, every) }()
@@ -104,7 +105,7 @@ func run() error {
 	disp := &plugins.Dispatcher{Deliveries: deliveries, Plugins: postgres.PluginStore{DB: db}, Secrets: sec,
 		HTTP: plugins.NewClient(), Clock: time.Now, Log: log, Wake: hookWake.C(), Posts: postgres.Posts{Pool: db.Pool}}
 	if mailOn {
-		disp.Mail = app.PluginMailer{Mail: smtp}
+		disp.Mail = app.PluginMailer{Mail: watched}
 	}
 	hooksDone := make(chan struct{})
 	go func() { defer close(hooksDone); disp.Run(ctx, max(cfg.WorkerPoll, 5*time.Second)) }()

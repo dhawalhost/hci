@@ -652,3 +652,8 @@ Items marked **[review]** need an owner ruling; they are not blocking.
      what counts is the number of trips made one after another. The first setting asked for brings all of them, and the posts
      and authors are read alongside. Nothing is kept after the request, so a change still shows on the next one, with any
      number of copies of the blog running. A test counts the trips.
+213. **Whether email works is one row for the whole installation**, because all workspaces share one mail server. It holds a
+     reason, the server's answer without addresses, and times. It is written with each email, so it never says more than the
+     last try showed. A refusal of one reader's address is not trouble with the server, and is neither shown nor sent again.
+214. **What was given up on waits for a person.** When email works again the owner presses a button. HCI does not send days-old
+     posts by itself, and does not offer an email whose last answer was that the reader's address is wrong.

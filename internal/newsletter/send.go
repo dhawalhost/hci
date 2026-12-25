@@ -124,7 +124,7 @@ func (s *Sender) link(path, token string) string {
 }
 
 func (s *Sender) confirmations(ctx context.Context) error {
-	rows, err := s.Pool.Query(ctx, `UPDATE newsletter_subscribers SET confirm_due=false, confirm_attempts=confirm_attempts+1, confirm_sent_at=now()
+	rows, err := s.Pool.Query(ctx, `UPDATE newsletter_subscribers SET confirm_due=false, confirm_failed=false, confirm_attempts=confirm_attempts+1, confirm_sent_at=now()
 		WHERE id IN (SELECT id FROM newsletter_subscribers WHERE confirm_due AND status='pending' ORDER BY id LIMIT $1 FOR UPDATE SKIP LOCKED)
 		RETURNING id, email, token, confirm_attempts`, batch)
 	if err != nil {
@@ -148,7 +148,7 @@ func (s *Sender) confirmations(ctx context.Context) error {
 		if err != nil {
 			// Addresses stay out of the log.
 			s.Log.WarnContext(ctx, "confirmation not sent", "subscriber", d.ID, "attempt", d.Attempts)
-			if _, err := s.Pool.Exec(ctx, `UPDATE newsletter_subscribers SET confirm_due=($2::int < $3::int) WHERE id=$1`, d.ID, d.Attempts, maxAttempts); err != nil {
+			if _, err := s.Pool.Exec(ctx, `UPDATE newsletter_subscribers SET confirm_due=($2::int < $3::int), confirm_failed=($2::int >= $3::int AND NOT $4) WHERE id=$1`, d.ID, d.Attempts, maxAttempts, aboutReader(err)); err != nil {
 				return err
 			}
 		}
@@ -191,7 +191,7 @@ func (s *Sender) posts(ctx context.Context) error {
 	}
 	drafts, news := map[string]Draft{}, s.newsletters() // by post
 	for _, d := range list {
-		state := "sent"
+		state, undelivered := "sent", false
 		if d.Removed || d.Status != "active" {
 			state = "failed" // taken down or unsubscribed since it was queued
 		} else {
@@ -210,14 +210,14 @@ func (s *Sender) posts(ctx context.Context) error {
 			}
 			if err := s.Mail.Send(ctx, draft.For(d.Email, d.Name, d.Token, d.Keys)); err != nil {
 				s.Log.WarnContext(ctx, "post not sent", "subscriber", d.Subscriber, "post", d.Post, "attempt", d.Attempts)
-				state = "failed"
+				state, undelivered = "failed", !aboutReader(err)
 				if d.Attempts < maxAttempts {
-					state = "queued"
+					state, undelivered = "queued", false
 				}
 			}
 		}
-		if _, err := s.Pool.Exec(ctx, `UPDATE newsletter_deliveries SET state=$4, next_at=now() + make_interval(mins => 5*attempts)
-			WHERE workspace_id=$1 AND post_id=$2 AND subscriber_id=$3`, d.Workspace, d.Post, d.Subscriber, state); err != nil {
+		if _, err := s.Pool.Exec(ctx, `UPDATE newsletter_deliveries SET state=$4, undelivered=$5, next_at=now() + make_interval(mins => 5*attempts)
+			WHERE workspace_id=$1 AND post_id=$2 AND subscriber_id=$3`, d.Workspace, d.Post, d.Subscriber, state, undelivered); err != nil {
 			return err
 		}
 	}

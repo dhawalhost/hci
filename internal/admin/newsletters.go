@@ -54,6 +54,7 @@ func (s *server) mailRoutes(mux *http.ServeMux) {
 	for path, h := range map[string]handler{
 		"GET /subscribers.csv":                    s.subscribersCSV,
 		"POST /subscribers/import":                s.importSubscribers,
+		"POST /subscribers/retry":                 s.retryMail,
 		"POST /subscribers/mark":                  s.markSubscribers,
 		"POST /subscribers/groups":                s.saveGroup,
 		"POST /subscribers/labels":                s.saveLabel,

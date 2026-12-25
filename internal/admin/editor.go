@@ -424,6 +424,20 @@ func (s *server) showBoard(w http.ResponseWriter, r *http.Request, sess session,
 			return
 		}
 	}
+	if s.svc.Newsletter != nil && sess.Who.Role >= staff.Administrator {
+		mail, err := s.letters().Health(r.Context(), s.ws.String())
+		if err != nil {
+			s.fail(w, r, sess, err, "")
+			return
+		}
+		what := "did not all go out"
+		if mail.Down() {
+			what = "are not going out"
+		}
+		if mail.Down() || mail.Stuck() > 0 {
+			p.Home.Todo = append([]Todo{{Kind: "mail", Title: "Emails", What: what, URL: "/subscribers"}}, p.Home.Todo...)
+		}
+	}
 	s.render(w, status, "home", p)
 }
 

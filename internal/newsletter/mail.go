@@ -59,13 +59,13 @@ func SMTPFromEnv(getenv func(string) string) (s SMTP, ok bool, err error) {
 func (s SMTP) Send(ctx context.Context, m Message) error {
 	raw, err := s.compose(m)
 	if err != nil {
-		return err
+		return &SendError{Kind: Reader, Said: "the address or the email is not valid"}
 	}
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 	conn, err := (&net.Dialer{}).DialContext(ctx, "tcp", net.JoinHostPort(s.Host, s.Port))
 	if err != nil {
-		return err
+		return failed(Reach, err)
 	}
 	deadline, _ := ctx.Deadline()
 	_ = conn.SetDeadline(deadline)
@@ -76,38 +76,38 @@ func (s SMTP) Send(ctx context.Context, m Message) error {
 	c, err := smtp.NewClient(conn, s.Host)
 	if err != nil {
 		_ = conn.Close()
-		return err
+		return failed(Reach, err)
 	}
 	defer c.Close()
 	if s.Port != "465" {
 		if ok, _ := c.Extension("STARTTLS"); ok {
 			if err := c.StartTLS(secure); err != nil {
-				return err
+				return failed(Reach, err)
 			}
 		} else if s.Host != "localhost" && s.Host != "127.0.0.1" {
-			return errors.New("newsletter: the mail server does not offer TLS")
+			return &SendError{Kind: Reach, Said: "the mail server does not offer TLS"}
 		}
 	}
 	if s.Username != "" {
 		if err := c.Auth(smtp.PlainAuth("", s.Username, s.Password, s.Host)); err != nil {
-			return err
+			return failed(Login, err)
 		}
 	}
 	if err := c.Mail(s.From.Address); err != nil {
-		return err
+		return failed(From, err)
 	}
 	if err := c.Rcpt(m.To); err != nil {
-		return err
+		return failed(Reader, err)
 	}
 	w, err := c.Data()
 	if err != nil {
-		return err
+		return failed(Refused, err)
 	}
 	if _, err := w.Write(raw); err != nil {
-		return err
+		return failed(Refused, err)
 	}
 	if err := w.Close(); err != nil {
-		return err
+		return failed(Refused, err)
 	}
 	_ = c.Quit() // the message is already accepted
 	return nil

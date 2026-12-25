@@ -29,6 +29,7 @@ type subscribersPage struct {
 	Fields        []newsletter.Field
 	Look          string // a link to the blog as this person sees it
 	Accounts      bool
+	Mail          newsletter.Health
 }
 
 type groupRow struct {
@@ -79,21 +80,23 @@ func (s *server) subscribers(w http.ResponseWriter, r *http.Request, sess sessio
 		s.render(w, http.StatusOK, "subscribers", s.mailPage("Subscribers", "people", sess, ""))
 		return
 	}
-	s.showSubscribers(w, r, sess, http.StatusOK, told(r, map[string]string{"saved": "Saved.", "deleted": "Deleted.", "marked": "Label given to %.", "unmarked": "Label taken from %."}), filterOf(r.URL.Query()))
+	s.showSubscribers(w, r, sess, http.StatusOK, told(r, map[string]string{"saved": "Saved.", "deleted": "Deleted.", "marked": "Label given to %.", "unmarked": "Label taken from %.",
+		"retried": "Sending % again. Look here in a minute to see whether it worked.", "tested": "A test email to you is on its way. Look here in a minute to see whether it worked."}), filterOf(r.URL.Query()))
 }
 
 func (s *server) showSubscribers(w http.ResponseWriter, r *http.Request, sess session, status int, msg string, f newsletter.Filter) {
 	ctx, ws, list := r.Context(), s.ws.String(), s.letters()
 	below, _ := strconv.ParseInt(r.URL.Query().Get("below"), 10, 64)
 	p := &subscribersPage{Filter: f, Query: queryOf(f), Filtered: f != newsletter.Filter{}}
-	var err1, err2, err3, err4, err5, err6 error
+	var err1, err2, err3, err4, err5, err6, err7 error
 	p.Items, p.Found, err1 = list.Subscribers(ctx, ws, f, below)
 	p.Active, err2 = list.Active(ctx, ws)
 	p.Labels, err3 = list.Labels(ctx, ws)
 	p.Letters, err4 = list.Newsletters(ctx, ws)
 	groups, err5 := list.Segments(ctx, ws)
 	p.Fields, err6 = list.Fields(ctx, ws, 0)
-	if err := errors.Join(err1, err2, err3, err4, err5, err6); err != nil {
+	p.Mail, err7 = list.Health(ctx, ws)
+	if err := errors.Join(err1, err2, err3, err4, err5, err6, err7); err != nil {
 		s.fail(w, r, sess, err, "")
 		return
 	}
@@ -179,6 +182,20 @@ func (s *server) importSubscribers(w http.ResponseWriter, r *http.Request, sess 
 }
 
 // markSubscribers gives or takes a label for everybody the list shows.
+// retryMail sends what is stuck again, or a test if nothing is.
+func (s *server) retryMail(w http.ResponseWriter, r *http.Request, sess session) {
+	n, err := s.letters().Retry(r.Context(), s.ws.String())
+	to := "/subscribers?did=retried&n=" + strconv.Itoa(n)
+	if err == nil && n == 0 {
+		to = "/subscribers?did=tested"
+		err = s.letters().Test(r.Context(), s.ws.String(), newsletter.Message{To: sess.Email, Subject: "Test: email works", Text: "Your blog can send email.\n"})
+	}
+	if err == nil {
+		s.wake()
+	}
+	s.done(w, r, sess, err, to)
+}
+
 func (s *server) markSubscribers(w http.ResponseWriter, r *http.Request, sess session) {
 	q, _ := url.ParseQuery(r.PostForm.Get("filter"))
 	f, on := filterOf(q), r.PostForm.Get("do") != "take"

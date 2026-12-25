@@ -231,12 +231,15 @@ func TestE2EServer(t *testing.T) {
 
 	// Mail goes to a mailbox the tests can read, instead of a mail server.
 	box := &mailbox{}
-	sender := &newsletter.Sender{Pool: db.Runtime.Pool, Mail: box, BlogBaseURL: blogURL, Title: "Dhawal Host", Log: quiet}
+	server := &switched{Mailer: box}
+	sender := &newsletter.Sender{Pool: db.Runtime.Pool, Mail: newsletter.Watched{Mailer: server, Pool: db.Runtime.Pool, Log: quiet}, BlogBaseURL: blogURL, Title: "Dhawal Host", Log: quiet}
 	sent := make(chan struct{})
 	go func() { defer close(sent); sender.Run(ctx, 100*time.Millisecond) }()
 	defer func() { stop(); <-sent }()
 	aside := http.NewServeMux()
 	aside.Handle("/", box)
+	// The mail server refuses the key until it is told to stop.
+	aside.HandleFunc("POST /mail/{does}", func(_ http.ResponseWriter, r *http.Request) { server.refuses.Store(r.PathValue("does") == "refuse") })
 	// Says who signs in next. Without an address it is the owner again.
 	aside.HandleFunc("POST /as", func(_ http.ResponseWriter, r *http.Request) {
 		idp.claims = nil
@@ -354,6 +357,18 @@ func hills(t *testing.T, seed int) []byte {
 		t.Fatal(err)
 	}
 	return out.Bytes()
+}
+
+type switched struct {
+	newsletter.Mailer
+	refuses atomic.Bool
+}
+
+func (s *switched) Send(ctx context.Context, m newsletter.Message) error {
+	if s.refuses.Load() {
+		return &newsletter.SendError{Kind: newsletter.Login, Said: "535 Authentication credentials invalid"}
+	}
+	return s.Mailer.Send(ctx, m)
 }
 
 type mailbox struct {
