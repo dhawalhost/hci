@@ -25,7 +25,7 @@ live, behind, failed or not sent. **Readers** has the figures, **Subscribers** t
 ## Writing
 
 Press **Write**. Type in the rich editor, or switch to Markdown. A post with something the rich editor would change, such
-as a table or HTML, opens as Markdown so nothing is lost.
+as HTML or a task list, opens as Markdown so nothing is lost.
 
 Type `/` on an empty line to add a block:
 
@@ -49,6 +49,8 @@ Type `/` on an empty line to add a block:
 | Gallery, up to 9 | several pictures together | the pictures |
 | Sound or video with a player | `[Title](address "audio")` or `"video"` | a link |
 | File to download | `[Title](address "file: PDF, 2 MB")` | a link |
+| Table | `\| a \| b \|` | a table |
+| Footnote (**a¹** in the toolbar) | `[^1]`, and `[^1]: The note` on a line of its own | what that place makes of it |
 
 The menu also has headings, lists, quotes, code blocks, dividers and your **snippets**: text you use again and again,
 kept under More, Snippets.
@@ -56,6 +58,14 @@ kept under More, Snippets.
 - **Product and header:** what you write inside belongs to the card. The first picture on a line of its own becomes the
   product's picture, or goes behind the header's words. Add a button inside the same way as anywhere else. For a landing
   page, make a page, start it with a header, and choose the layout under Layout.
+- **Tables:** inside one, the toolbar adds and deletes rows and columns and aligns a column. Tab goes to the next cell and
+  makes a row at the end; Enter goes down, and out of the table from the last row. The first row is the header. A cell holds
+  one line. Tables pasted from a web page or a spreadsheet work, without merged cells.
+- **Footnotes:** press **a¹** or Ctrl/⌘ Alt F after the word, write the note, and press Enter to go back. Typing `[^1]` works
+  too. Readers see numbers in the order of the text. Clicking a number opens its note, and Backspace in an empty note
+  removes it. A note mentioned only in a part for some readers is for those readers only. In a post for members, readers of
+  the public part see the numbers but not the notes. A note of several paragraphs, or inside a list or quote, opens as
+  Markdown.
 - **Pictures:** upload, drag or paste JPEG, PNG, GIF or WebP, up to 5 MB each. The browser makes larger photos smaller
   first. Select a picture and choose **Crop** to cut it, turn it or make it black and white. Phones get smaller copies;
   pictures uploaded before December 2026 need uploading again for that.

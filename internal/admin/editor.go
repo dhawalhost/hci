@@ -252,8 +252,8 @@ func preview(f form, old string) (template.HTML, []string, content.ParsedMarkdow
 		return "", nil, parsed, raw, err
 	}
 	var warns []string
-	if len(parsed.Warnings) > 0 {
-		warns = append(warns, "Some parts, such as tables or HTML, are not supported yet and will appear as plain source.")
+	if slices.ContainsFunc(parsed.Warnings, func(w content.ParseWarning) bool { return w.Kind != "table" }) {
+		warns = append(warns, "Some parts, such as HTML, are not supported yet and will appear as plain source.")
 	}
 	// The renderer drops raw HTML and unsafe links, so its output is safe to embed.
 	return template.HTML(ownedblog.Render(parsed.Document)), warns, parsed, raw, nil // #nosec G203
@@ -300,10 +300,31 @@ func (s *server) fail(w http.ResponseWriter, r *http.Request, sess session, err 
 	s.message(w, r, http.StatusInternalServerError, sess, "Something went wrong", "Nothing was changed. Try again.", text)
 }
 
+var (
+	codeRe = regexp.MustCompile("`[^`\n]*`")
+	tagRe  = regexp.MustCompile(`<[A-Za-z/!]`)
+	// taskRe finds an item with a box, which the rich editor would drop.
+	taskRe = regexp.MustCompile(`(?m)^[ \t>]*(?:[-*+]|\d+[.)])[ \t]+\[[ xX]\][ \t]`)
+	// oddNoteRe finds a footnote inside a list or quote, or one that goes on after
+	// an empty line. The rich editor knows only those of one paragraph.
+	oddNoteRe = regexp.MustCompile(`(?m)^[ \t>*+-]+\[\^[^\]\n]+\]:|^\[\^[^\]\n]+\]:.*(?:\n.*\S.*)*\n(?:[ \t]*\n)+(?: {4}|\t)[ \t]*\S`)
+)
+
 // plain reports whether the text holds things the rich editor cannot keep.
 func plain(f form) bool {
-	parsed, err := content.ParseMarkdown([]byte(f.Body), content.DefaultLimits())
-	return err != nil || len(parsed.Warnings) > 0
+	body := strings.ReplaceAll(f.Body, "\r\n", "\n")
+	parsed, err := content.ParseMarkdown([]byte(body), content.DefaultLimits())
+	if err != nil || oddNoteRe.MatchString(body) || taskRe.MatchString(body) {
+		return true
+	}
+	return slices.ContainsFunc(parsed.Warnings, func(w content.ParseWarning) bool {
+		if w.Kind != "table" {
+			return true
+		}
+		// A table is fine, but not with HTML in its cells.
+		i := slices.IndexFunc(parsed.Document.Blocks, func(b content.Block) bool { return b.ID == w.BlockID })
+		return i < 0 || tagRe.MatchString(codeRe.ReplaceAllString(parsed.Document.Blocks[i].Text, ""))
+	})
 }
 
 func (s *server) show(w http.ResponseWriter, sess session, status int, title, msg string, e *editorPage) {

@@ -87,7 +87,7 @@ func newMarkdown(mail bool) goldmark.Markdown {
 				util.Prioritized(parser.NewEmphasisParser(), 500),
 			),
 			parser.WithParagraphTransformers(parser.DefaultParagraphTransformers()...),
-			parser.WithASTTransformers(util.Prioritized(safeURLs{}, 1000), util.Prioritized(blocks{}, 1100)),
+			parser.WithASTTransformers(util.Prioritized(safeURLs{}, 1000), util.Prioritized(blocks{}, 1100), util.Prioritized(partNotes{mail}, 1200)),
 			parser.WithAutoHeadingID(),
 		)),
 		goldmark.WithExtensions(

@@ -6,6 +6,8 @@ import Image from "@tiptap/extension-image";
 import { Markdown } from "@tiptap/markdown";
 import { Plugin } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
+import * as table from "./tables.js";
+import { addFootnote, canAddFootnote, footnotes } from "./footnotes.js";
 
 const $ = (s) => document.querySelector(s);
 const body = $("#body");
@@ -278,6 +280,14 @@ const icons = {
   Divider: "M4 12h16",
   "Add a picture": "M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15 9h.01",
   "Add a block": "M12 5v14M5 12h14",
+  "Row above": "M4 13h16v7H4zM12 3v6M9 6h6",
+  "Row below": "M4 4h16v7H4zM12 15v6M9 18h6",
+  "Column before": "M13 4h7v16h-7zM3 12h6M6 9v6",
+  "Column after": "M4 4h7v16H4zM15 12h6M18 9v6",
+  "Align the column": "M4 6h16M7 12h10M4 18h16",
+  "Delete the row": "M4 8h16v8H4zM10 10l4 4M14 10l-4 4",
+  "Delete the column": "M8 4h8v16H8zM10 10l4 4M14 10l-4 4",
+  "Delete the table": "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13",
   Undo: "M9 7L4 12l5 5M4 12h10a6 6 0 0 1 6 6",
   Redo: "M15 7l5 5-5 5M20 12H10a6 6 0 0 0-6 6",
 };
@@ -391,6 +401,8 @@ function setUpRichText() {
       Markdown,
       FlatLists,
       Blocks,
+      ...table.tables,
+      ...footnotes,
     ],
     content: body.value,
     contentType: "markdown",
@@ -446,7 +458,16 @@ function setUpRichText() {
     menu.forget();
     status(res?.ok ? "Snippet saved" : "The snippet could not be saved", !res?.ok);
   };
-  const direct = new Set([link, describe, caption, wide, crop, keep]);
+  const footnote = () => { addFootnote(editor); };
+  const direct = new Set([link, describe, caption, wide, crop, keep, footnote]);
+  const inTable = () => table.isInTable(editor.state);
+  const tableButton = (title, command) => {
+    const act = () => { command(editor.state, editor.view.dispatch); editor.commands.focus(); };
+    direct.add(act);
+    return [title, title, act, null, inTable];
+  };
+  // A cell and a footnote hold a line of text, and nothing else.
+  const lineOnly = () => inTable() || editor.isActive("footnote");
   const onPicture = () => editor.isActive("image");
   const buttons = [
     ["+", "Add a block", () => menu.open()],
@@ -460,6 +481,7 @@ function setUpRichText() {
     ["S", "Strikethrough", (c) => c.toggleStrike(), () => editor.isActive("strike")],
     ["Code", "Inline code", (c) => c.toggleCode(), () => editor.isActive("code")],
     ["Link", "Link", link, () => editor.isActive("link")],
+    ["a¹", "Footnote", footnote],
     null,
     ["• —", "Bulleted list", (c) => c.toggleBulletList(), () => editor.isActive("bulletList")],
     ["1.", "Numbered list", (c) => c.toggleOrderedList(), () => editor.isActive("orderedList")],
@@ -471,12 +493,22 @@ function setUpRichText() {
     ["Caption", "Caption of the selected picture", caption, null, onPicture],
     ["Wide", "Wider than the text", wide, isWide, onPicture],
     ["Crop", "Crop or turn the picture", crop, null, () => onPicture() && canCrop(editor.getAttributes("image").src)],
-    ["Keep", "Save the selected text as a snippet", keep, null, () => !editor.state.selection.empty && !onPicture()],
+    ["Keep", "Save the selected text as a snippet", keep, null, () => !editor.state.selection.empty && !onPicture() && !inTable()],
     null,
+    tableButton("Row above", table.addRowBefore),
+    tableButton("Row below", table.addRowAfter),
+    tableButton("Column before", table.addColumnBefore),
+    tableButton("Column after", table.addColumnAfter),
+    tableButton("Align the column", table.alignColumn),
+    tableButton("Delete the row", table.deleteRow),
+    tableButton("Delete the column", table.deleteColumn),
+    tableButton("Delete the table", table.deleteTable),
     ["↶", "Undo", (c) => c.undo()],
     ["↷", "Redo", (c) => c.redo()],
   ];
+  const blockButtons = new Set(["Normal text", "Heading", "Small heading", "Bulleted list", "Numbered list", "Quote", "Code block", "Divider"]);
   const updates = [];
+  let rich = true;
   for (const b of buttons) {
     if (!b) { toolbar.append(el("span", { className: "gap" })); continue; }
     const [label, title, action, active, visible] = b;
@@ -484,14 +516,16 @@ function setUpRichText() {
     button.addEventListener("click", () => (direct.has(action) || label === "Picture" || label === "+" ? action() : run(action)));
     toolbar.append(button);
     if (active) updates.push(() => button.setAttribute("aria-pressed", String(active())));
+    if (visible === inTable) button.className = "tabletool";
     if (visible) updates.push(() => { button.hidden = !visible(); });
+    if (blockButtons.has(title)) updates.push(() => { button.disabled = !rich || lineOnly(); });
+    if (action === footnote) updates.push(() => { button.disabled = !rich || !canAddFootnote(editor); });
   }
   function refresh() { for (const u of updates) u(); }
 
   // Switch between the rich editor and the Markdown behind it.
   const mode = el("button", { type: "button", className: "mode", textContent: "Markdown" });
   toolbar.append(mode);
-  let rich = true;
   mode.addEventListener("click", () => {
     rich = !rich;
     if (rich) editor.commands.setContent(body.value, { contentType: "markdown", emitUpdate: false });
@@ -499,6 +533,7 @@ function setUpRichText() {
     body.hidden = rich;
     mode.textContent = rich ? "Markdown" : "Rich text";
     for (const b of toolbar.querySelectorAll("button:not(.mode)")) b.disabled = !rich;
+    refresh();
   });
   body.hidden = true;
   mount.classList.toggle("empty", editor.isEmpty);
@@ -529,6 +564,7 @@ function slashMenu(editor, mount, insertPictures, insertFiles) {
     ["Numbered list", "", () => editor.chain().focus().toggleOrderedList().run()],
     ["Quote", "", () => editor.chain().focus().toggleBlockquote().run()],
     ["Code block", "", () => editor.chain().focus().toggleCodeBlock().run()],
+    ["Table", "Rows and columns", () => table.insertTable(editor)],
     ["Divider", "", () => editor.chain().focus().setHorizontalRule().run()],
     ["Note", "A callout for something extra", aside("NOTE", "What to know.")],
     ["Tip", "A callout for good advice", aside("TIP", "What helps.")],

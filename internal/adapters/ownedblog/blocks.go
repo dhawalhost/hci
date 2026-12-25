@@ -326,6 +326,7 @@ func (b blockRenderer) RegisterFuncs(reg renderer.NodeRendererFuncRegisterer) {
 	})
 	reg.Register(kindCard, renderCard)
 	reg.Register(kindFigure, renderFigure)
+	reg.Register(kindPartNote, renderPartNote)
 }
 
 // put writes markup, escaping every value.
@@ -527,6 +528,6 @@ func Elsewhere(doc content.CanonicalDocument) content.CanonicalDocument {
 		}
 		kept = append(kept, b)
 	}
-	doc.Blocks = kept
+	doc.Blocks = content.OwnNotes(kept, doc.Blocks)
 	return doc
 }

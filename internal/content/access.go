@@ -143,8 +143,121 @@ func (d CanonicalDocument) Public() CanonicalDocument {
 		}
 		kept = append(kept, Block{ID: end.ID, Type: end.Type, Text: "[!PREVIEWEND]"})
 	}
-	d.Blocks, d.Extensions = kept, nil
+	d.Blocks, d.Extensions = OwnNotes(kept, d.Blocks), nil
 	return d
+}
+
+var (
+	noteRe    = regexp.MustCompile(`^\[\^([^\]\n]+)\]:`)
+	mentionRe = regexp.MustCompile(`\[\^([^\]\n]+)\]`)
+)
+
+// OwnNotes makes the footnotes of what was kept from a document fit it. They
+// stand apart from the text they belong to, so one that only a part left out
+// mentions would still be there to read, and a mention can lose its footnote.
+func OwnNotes(kept, all []Block) []Block {
+	before, after := noteUse{}, noteUse{}
+	before.look(all)
+	after.look(kept)
+	mentioned := after.reached()
+	return cleanNotes(kept,
+		func(id string) bool { return before.anywhere(id) && !mentioned[id] },
+		func(id string) bool { return before.written(id) && (!after.written(id) || !mentioned[id]) })
+}
+
+// noteUse has what each footnote mentions, and under "" what the text does.
+type noteUse map[string][]string
+
+func (u noteUse) look(blocks []Block) {
+	for _, b := range blocks {
+		if b.Type == "code" {
+			continue
+		}
+		eachNoteLine(b.Text, func(line, id string, first bool) {
+			if first {
+				u[id] = append(u[id], "") // so that it is there, even with no mentions
+				line = strings.TrimPrefix(line, noteRe.FindString(line))
+			}
+			for _, m := range mentionRe.FindAllStringSubmatch(line, -1) {
+				u[id] = append(u[id], m[1])
+			}
+		})
+		u.look(b.Children)
+	}
+}
+
+func (u noteUse) written(id string) bool { _, ok := u[id]; return ok && id != "" }
+
+func (u noteUse) anywhere(id string) bool {
+	for _, ids := range u {
+		if slices.Contains(ids, id) {
+			return true
+		}
+	}
+	return false
+}
+
+// reached lists the footnotes the text leads to, also by way of another.
+func (u noteUse) reached() map[string]bool {
+	seen := map[string]bool{"": true}
+	for next := []string{""}; len(next) > 0; {
+		id := next[0]
+		next = next[1:]
+		for _, to := range u[id] {
+			if !seen[to] {
+				seen[to] = true
+				next = append(next, to)
+			}
+		}
+	}
+	return seen
+}
+
+func cleanNotes(blocks []Block, dropNote, dropMention func(id string) bool) []Block {
+	out := make([]Block, 0, len(blocks))
+	for _, b := range blocks {
+		if b.Type != "code" && strings.Contains(b.Text, "[^") {
+			var lines []string
+			eachNoteLine(b.Text, func(line, id string, first bool) {
+				if id != "" && dropNote(id) {
+					return
+				}
+				start := ""
+				if first {
+					start = noteRe.FindString(line)
+				}
+				lines = append(lines, start+mentionRe.ReplaceAllStringFunc(line[len(start):], func(m string) string {
+					if dropMention(m[2 : len(m)-1]) {
+						return ""
+					}
+					return m
+				}))
+			})
+			if len(lines) == 0 {
+				continue
+			}
+			b.Text = strings.Join(lines, "\n")
+		}
+		if len(b.Children) > 0 {
+			b.Children = cleanNotes(b.Children, dropNote, dropMention)
+		}
+		out = append(out, b)
+	}
+	return out
+}
+
+// eachNoteLine goes through a block's lines, with the footnote each belongs to.
+func eachNoteLine(text string, do func(line, id string, first bool)) {
+	id := ""
+	for _, line := range strings.Split(text, "\n") {
+		m := noteRe.FindStringSubmatch(line)
+		if m != nil {
+			id = m[1]
+		} else if strings.TrimSpace(line) == "" {
+			id = ""
+		}
+		do(line, id, m != nil)
+	}
 }
 
 // Copy is Public for a place outside the blog: words in place of the mark, and

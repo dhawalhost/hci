@@ -25,7 +25,7 @@
       <label>Topics <input form="write" name="tags" value="{{.Form.Tags}}" placeholder="go, notes" autocomplete="off"></label>
       <label>Address <input form="write" id="slug" name="slug" value="{{.Form.Slug}}" pattern="[a-z0-9]+(-[a-z0-9]+)*" placeholder="made from the title" autocomplete="off" {{if .ID}}readonly{{end}}></label>
     </div>
-    {{if .Plain}}<p class="notice">This post has parts the rich editor would change, such as tables or HTML, so you are editing its Markdown.</p>{{end}}
+    {{if .Plain}}<p class="notice">This post has parts the rich editor would change, such as HTML or a task list, so you are editing its Markdown.</p>{{end}}
     <label class="visually-hidden" for="body">Text (Markdown)</label>
     <textarea form="write" id="body" name="body" rows="22" placeholder="Start writing." {{if .Plain}}data-plain{{end}}>
 {{.Form.Body}}</textarea>
@@ -123,7 +123,7 @@
       <table class="keys"><tr><td>Add a block</td><td>/</td></tr><tr><td>Save</td><td>Ctrl or ⌘ S</td></tr><tr><td>Preview</td><td>Ctrl or ⌘ P</td></tr>
       <tr><td>Bold</td><td>Ctrl or ⌘ B</td></tr><tr><td>Italic</td><td>Ctrl or ⌘ I</td></tr><tr><td>Heading</td><td>Ctrl or ⌘ Alt 2</td></tr>
       <tr><td>Bulleted list</td><td>Ctrl or ⌘ Shift 8</td></tr><tr><td>Numbered list</td><td>Ctrl or ⌘ Shift 7</td></tr><tr><td>Quote</td><td>Ctrl or ⌘ Shift B</td></tr>
-      <tr><td>Undo</td><td>Ctrl or ⌘ Z</td></tr></table>
+      <tr><td>Footnote</td><td>Ctrl or ⌘ Alt F</td></tr><tr><td>Undo</td><td>Ctrl or ⌘ Z</td></tr></table>
     </details>
   </aside>
 </div>

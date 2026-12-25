@@ -239,3 +239,154 @@ test('delete a post for good, after taking it down', async ({ page }, info) => {
   problems.length = 0; // a refusal while they are told is an error to the console
   expect((await page.goto(editor + address)).status()).toBe(404);
 });
+
+// through puts Markdown into the rich editor, touches the text and returns what came out.
+async function through(page, markdown) {
+  const source = page.locator('#body');
+  await page.getByRole('button', { name: 'Markdown', exact: true }).click();
+  await source.fill(markdown);
+  await page.getByRole('button', { name: 'Rich text', exact: true }).click();
+  await page.getByRole('textbox', { name: 'Text' }).press('ControlOrMeta+End');
+  await page.keyboard.type(' ');
+  await page.keyboard.press('Backspace');
+  return (await source.inputValue()).trim();
+}
+
+test('write a table and footnotes, and publish them', async ({ page }, info) => {
+  const problems = watch(page);
+  const text = await start(page, `Table and notes ${info.project.name}`);
+  const source = page.locator('#body');
+  const type = (words) => page.keyboard.type(words);
+  const press = (key) => page.keyboard.press(key);
+  const tool = (name) => page.getByRole('button', { name, exact: true });
+
+  await expect(tool('Row below')).toBeHidden();
+  await type('Go is fast');
+  await tool('Footnote').click();
+  await type('Mostly.');
+  await expect(page.locator('[data-footnote]')).toHaveAttribute('data-number', '1');
+  await press('Enter'); // back to the text
+  await type(', and small.');
+  await expect(source).toHaveValue(/^Go is fast\[\^1\], and small\.\n\n\[\^1\]: Mostly\./);
+  await press('Enter');
+  await add(page, 'table');
+  await expect(tool('Row below')).toBeVisible();
+  await expect(tool('Quote')).toBeDisabled();
+  for (const word of ['Name', 'Size', 'Note', 'a|b', '12', 'x']) { await type(word); await press('Tab'); }
+  await type('c');
+  await press('Shift+Tab');
+  await press('Shift+Tab');
+  await tool('Align the column').click();
+  await tool('Align the column').click();
+  await tool('Column after').click();
+  await tool('Delete the column').click();
+  await expect(source).toHaveValue(/\| Name \| {2}\| Note \|\n\| --- \| --- \| --- \|\n\| a\\\|b \| {2}\| x \|\n\| c \| {2}\| {2}\|/);
+  await press('ControlOrMeta+z');
+  await expect(source).toHaveValue(/\| Name \| Size \| {2}\| Note \|\n\| --- \| --: \| --- \| --- \|/);
+  await press('ControlOrMeta+z');
+  await expect(source).toHaveValue(/\| Name \| Size \| Note \|\n\| --- \| --: \| --- \|/);
+
+  await page.screenshot({ path: info.outputPath('table-tools.png') });
+
+  // Tab in the last cell makes a row, Enter goes down and out.
+  await page.locator('.ProseMirror td').last().click();
+  await press('Tab');
+  await type('d');
+  await expect(page.locator('.ProseMirror tr')).toHaveCount(4);
+  await press('Enter');
+  await type('After the table.');
+  await expect(page.locator('.ProseMirror > table + p')).toHaveText('After the table.');
+  await tool('Footnote').click();
+  await type('Second, with a [bracket].');
+  await expect(source).toHaveValue(/After the table\.\[\^2\]\n\n\[\^1\]: Mostly\.\n\n\[\^2\]: Second/);
+
+  // The header stays one, whatever is deleted.
+  await page.locator('.ProseMirror th').first().click();
+  await tool('Row above').click();
+  await expect(page.locator('.ProseMirror tr')).toHaveCount(5);
+  await expect(page.locator('.ProseMirror th')).toHaveCount(3);
+  await page.locator('.ProseMirror th').first().click();
+  await tool('Delete the row').click();
+  await expect(page.locator('.ProseMirror th').first()).toHaveText('Name');
+
+  // A footnote nobody mentions says so. An empty one goes with its number.
+  await page.locator('.ProseMirror > p').first().click({ position: { x: 1, y: 8 } });
+  await tool('Footnote').click();
+  await expect(page.locator('sup[data-note="3"]')).toHaveAttribute('data-number', '1');
+  await expect(page.locator('sup[data-note="1"]')).toHaveAttribute('data-number', '2');
+  await press('Backspace');
+  await expect(page.locator('sup[data-note="3"]')).toHaveCount(0);
+  await expect(page.locator('[data-footnote="3"]')).toHaveCount(0);
+  await type('So ');
+  await expect(source).toHaveValue(/^So Go is fast/);
+  await page.screenshot({ path: info.outputPath('table.png'), fullPage: true });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.locator('.ProseMirror td').first().click();
+  await noSidewaysScroll(page);
+  await expect(tool('Row above')).toBeInViewport(); // without searching for it
+  await page.screenshot({ path: info.outputPath('table-phone.png') });
+  await page.setViewportSize({ width: 1280, height: 800 });
+
+  // Saved and opened again it is still the rich editor, and readers see it.
+  await page.getByRole('button', { name: 'Save', exact: false }).first().click();
+  await expect(text).toBeVisible();
+  await expect(page.locator('.ProseMirror table')).toBeVisible();
+  await expect(page.locator('[data-footnote]')).toHaveCount(2);
+  await press('ControlOrMeta+p');
+  const preview = page.getByRole('region', { name: 'Preview' });
+  await expect(preview.locator('table td').first()).toHaveText('a|b');
+  await expect(preview.locator('td[align=right]').first()).toHaveText('12');
+  await expect(preview.locator('.footnotes li')).toHaveCount(2);
+  await expect(preview.locator('.notice')).toHaveCount(0);
+  await page.screenshot({ path: info.outputPath('table-preview.png'), fullPage: true });
+  expect(problems).toEqual([]);
+});
+
+test('tables and footnotes keep their Markdown', async ({ page }) => {
+  const problems = watch(page);
+  await start(page, 'Round trip');
+  for (const markdown of [
+    '| a | b |\n| --- | :-: |\n| 1 | **two** |\n| `x\\|y` | [link](https://example.com) |',
+    '| a |\n| --- |\n| 1 |',
+    '|  |  |\n| --- | --- |\n|  |  |',
+    '> [!NOTE]\n>\n> | a | b |\n> | --- | --- |\n> | C:\\\\ | \\*no\\* |',
+    '# Head[^h]\n\n- item[^1]\n- **bold**[^1]\n\n[^h]: Over\ntwo lines.\n\n[^1]: With *style*, `code` and [a link](https://example.com).',
+    'Text.[^long name]\n\n[^long name]: Named.',
+    'A class `[^a-z]` and [^a-z] with no note.',
+  ]) expect(await through(page, markdown)).toBe(markdown);
+  // Written another way, it comes out the usual way and says the same.
+  expect(await through(page, 'Intro.\n[^1]: One.\n[^2]: Two.\n\na | b\n:-- | --:\n1 | 2 | 3\n4')).toBe('Intro.\n\n[^1]: One.\n\n[^2]: Two.\n\n| a | b |\n| :-- | --: |\n| 1 | 2 |\n| 4 |  |');
+  expect(problems).toEqual([]);
+});
+
+test('paste into tables, and type a footnote', async ({ page }) => {
+  const problems = watch(page);
+  const text = await start(page, 'Pasting');
+  const source = page.locator('#body');
+  const paste = (type, data) => text.evaluate((node, [type, data]) => {
+    const clipboardData = new DataTransfer();
+    clipboardData.setData(type, data);
+    node.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }));
+  }, [type, data]);
+  await paste('text/html', '<table><caption>No</caption><tr><td><p>One</p><p>more</p></td><td style="text-align:right">Two</td></tr><tr><td colspan="2"><b>Wide</b><br>cell</td></tr></table>');
+  await expect(source).toHaveValue(/\| One more \| Two \|\n\| --- \| --: \|\n\| \*\*Wide\*\* cell \|  \|/);
+  await page.locator('.ProseMirror td').last().click();
+  await paste('text/plain', 'first\nsecond\n\nthird');
+  await expect(source).toHaveValue(/cell \| first second third \|/);
+  await page.keyboard.press('Shift+Enter');
+  await page.keyboard.type('Below[^7]');
+  await expect(page.locator('sup[data-note="7"]')).toHaveAttribute('data-number', '1');
+  await page.keyboard.type(' goes on.');
+  await expect(source).toHaveValue(/\n\nBelow\[\^7\] goes on\.\n\n\[\^7\]: /);
+  // Making a heading or picture-like block of a cell must not break the table.
+  await page.locator('.ProseMirror td').first().click();
+  await page.keyboard.press('ControlOrMeta+Alt+2');
+  await page.keyboard.press('ControlOrMeta+Shift+8');
+  await page.keyboard.press('ControlOrMeta+Shift+b');
+  await expect(page.locator('.ProseMirror table')).toHaveCount(1);
+  await expect(page.locator('.ProseMirror table :is(h2, ul, blockquote)')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Delete the table', exact: true }).click();
+  await expect(page.locator('.ProseMirror table')).toHaveCount(0);
+  // The browser reports the style that came with the pasted text, and leaves it out.
+  expect(problems.filter((p) => !p.includes('inline style'))).toEqual([]);
+});

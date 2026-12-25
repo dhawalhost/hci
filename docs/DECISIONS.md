@@ -612,3 +612,10 @@ Items marked **[review]** need an owner ruling; they are not blocking.
 199. **Pictures are cached for a day, no longer for a year.** The year was safe while a picture could never go. After a day a
      browser asks again and gets a short "not changed". This changes decision 74: a picture stays at its address only until
      it is deleted. Copies cached under the old rule stay until Cloudflare's cache is cleared.
+200. **The rich editor makes only tables that Markdown can keep:** one header row, one line in a cell, one alignment for a column,
+     no merged cells. What is pasted is made to fit. HTML in a cell still opens the post as Markdown. The parser still stores
+     a table word for word, so no saved version changes.
+201. **A footnote belongs to the text that mentions it.** They are printed at the end of a post, so one mentioned only in a part
+     for members was shown to everybody. Now it has the marks of that part, and copies and the public Markdown leave it out.
+     One that text for everybody also mentions stays public. The page of a post published before this changes when the post
+     is published again.

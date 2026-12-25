@@ -174,7 +174,7 @@ body:has(.signin) { overflow-x: clip; }
 .preview header.post { padding-top: 2rem; }
 .preview header.post h1 { margin-bottom: 1rem; }
 .preview header.post .standfirst { padding-bottom: 1.5rem; border-bottom: 1px solid var(--line); }
-@media (max-width: 40rem) { .details label { flex-basis: 100%; } .toolbar { flex-wrap: nowrap; overflow-x: auto; } .toolbar button { flex: none; } .toolbar .mode { margin-left: 0; }
+@media (max-width: 40rem) { .details label { flex-basis: 100%; } .toolbar { flex-wrap: nowrap; overflow-x: auto; } .toolbar button { flex: none; } .toolbar .tabletool { order: -1; } .toolbar .mode { margin-left: 0; }
   .actionbar .wrap { flex-wrap: nowrap; gap: .4rem; padding-left: 1rem; padding-right: 1rem; } .actionbar .back { margin-right: .25rem; white-space: nowrap; } .actionbar .status { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: .8rem; } .actionbar .pill { padding: .4rem .65rem; } }
 
 /* Management pages. */
@@ -211,7 +211,7 @@ body:has(.signin) { overflow-x: clip; }
 
 /* Over a picture the cover buttons need their own background; the toolbar stays on one line on a desk. */
 .coverbox img + .coveractions .pill { background: var(--bg); }
-@media (min-width: 48rem) { .toolbar { gap: 0; } .toolbar button { min-width: 1.85rem; padding: 0 .2rem; } .toolbar .gap { margin: 0 .25rem; } }
+@media (min-width: 48rem) { .toolbar { gap: 0; } .toolbar button { min-width: 1.8rem; padding: 0 .2rem; } .toolbar .gap { margin: 0 .12rem; } }
 
 /* Every page starts on the same left edge as the top line. */
 .admin .wrap.page, .admin .wrap.page.narrow { max-width: 72rem; padding-left: 1.5rem; padding-right: 1.5rem; }
@@ -346,6 +346,18 @@ a.cell.picked { border: 2px solid var(--ink); }
 .ProseMirror .marker { color: var(--soft); font: 500 .8rem var(--mono); }
 .ProseMirror p[data-card] { padding: .75rem 1rem; border: 1px solid var(--line); border-radius: 12px; }
 .ProseMirror p[data-card]::before { content: attr(data-card); display: block; color: var(--soft); font: 500 .8rem/1.5 var(--sans); }
+.ProseMirror :is(th, td) { position: relative; min-width: 5rem; }
+.ProseMirror .selectedCell { background: color-mix(in oklab, var(--accent) 14%, var(--bg)); }
+.ProseMirror sup[data-number] { color: var(--accent); cursor: pointer; }
+.ProseMirror sup[data-number]::before { content: attr(data-number); }
+.ProseMirror sup[data-number] > span { display: none; }
+.ProseMirror sup:not([data-number]) { font-size: inherit; vertical-align: baseline; }
+.ProseMirror sup.ProseMirror-selectednode { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ProseMirror [data-footnote] { position: relative; margin: 0 0 .5rem; padding-left: 2rem; color: var(--soft); font-size: .95rem; }
+.ProseMirror [data-footnote]::before { content: attr(data-number) "."; position: absolute; left: 0; }
+.ProseMirror :not([data-footnote]) + [data-footnote] { margin-top: 2rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+.ProseMirror [data-unused]::before { content: "–"; }
+.ProseMirror [data-unused]::after { content: " Nothing mentions this footnote, so readers will not see it."; font-family: var(--sans); font-size: .85rem; }
 .keys { width: 100%; border-collapse: collapse; font-size: .85rem; }
 .keys td { padding: .3rem 0; border-bottom: 1px solid var(--line); }
 .keys td:last-child { text-align: right; color: var(--soft); }

@@ -50,6 +50,7 @@ func Opens(access, keys []string) bool {
 }
 
 func shows(mark string, keys []string) bool {
+	mark = strings.TrimPrefix(mark, noteMark)
 	if mark == content.MarkVisitors {
 		return len(keys) == 0
 	}
@@ -69,7 +70,8 @@ func shows(mark string, keys []string) bool {
 
 // Resolve leaves only what a reader with these keys may see.
 func Resolve(post string, keys []string) string {
-	return walkParts(post, func(mark string) (string, string, bool) { return "", "", shows(mark, keys) })
+	post = walkParts(post, func(mark string) (string, string, bool) { return "", "", shows(mark, keys) })
+	return strings.ReplaceAll(post, noNotes, "")
 }
 
 // walkParts replaces each mark, and drops the parts that open says to.
@@ -141,6 +143,9 @@ func showAll(post string, limited bool) string {
 		post = strings.Replace(post, previewEnd+"\n", `<p class="onlyfor cut">Everybody can read up to here</p>`+"\n", 1)
 	}
 	return walkParts(post, func(mark string) (string, string, bool) {
+		if strings.HasPrefix(mark, noteMark) {
+			return "", "", true // the text that mentions it has the words
+		}
 		words := "Only for people who are not signed in"
 		if mark == content.MarkMembers {
 			words = "Only for members"
