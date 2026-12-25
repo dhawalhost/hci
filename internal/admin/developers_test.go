@@ -402,7 +402,11 @@ func TestReadAPIGivesOnlyWhatIsPublic(t *testing.T) {
 	if _, out, _ := get("/posts?q=those+inside&include=html"); out["total"] != 0.0 {
 		t.Errorf("found by what only members may read: %v", out)
 	}
-	d.ok(202, key, "POST", strings.TrimSuffix(path, "publish")+"unpublish", nil)
+	// The blog shows a post a moment before the publication is on record.
+	d.eventually("ready to take down", func() bool {
+		code, _ := d.api(key, "POST", strings.TrimSuffix(path, "publish")+"unpublish", nil)
+		return code == 202
+	})
 	d.eventually("taken down", func() bool { code, _, _ := get("/posts/inside"); return code == 410 })
 	for i, title := range []string{"One", "Two", "Three"} {
 		at, base := d.write("title", title, "slug", strings.ToLower(title), "tags", "go", "body", "Open part.\n\nWords "+title, "date", fmt.Sprintf("2024-01-0%d", i+1))
