@@ -3,6 +3,7 @@ package media_test
 import (
 	"bytes"
 	"context"
+	"errors"
 	"image"
 	"image/png"
 	"net/http"
@@ -45,12 +46,30 @@ func TestStorePerWorkspaceAndBlogRole(t *testing.T) {
 		mux.ServeHTTP(w, httptest.NewRequest("GET", path, nil))
 		return w.Code
 	}
+	w := httptest.NewRecorder()
+	again := httptest.NewRequest("GET", address, nil)
+	again.SetPathValue("name", address[len(media.Prefix):])
+	store.ServeHTTP(w, again)
+	if c := w.Header().Get("Cache-Control"); c != "public, max-age=86400" { // a deleted picture must not stay for a year
+		t.Error("cache", c)
+	}
+	again.Header.Set("If-None-Match", w.Header().Get("ETag"))
+	w = httptest.NewRecorder()
+	if store.ServeHTTP(w, again); w.Code != 304 || w.Body.Len() != 0 {
+		t.Error("sent again", w.Code, w.Body.Len())
+	}
 	if got := get(store, address); got != 200 {
 		t.Fatal("not served", got)
 	}
 	other := media.Store{Pool: db.Runtime.Pool, WorkspaceID: b}
 	if got := get(other, address); got != 404 {
 		t.Fatal("another workspace can read it", got)
+	}
+	if err := other.Remove(ctx, address[len(media.Prefix):]); !errors.Is(err, media.ErrNotFound) {
+		t.Fatal("another workspace can delete it", err)
+	}
+	if err := store.Remove(ctx, address[len(media.Prefix):]); err != nil || get(store, address) != 404 {
+		t.Fatal("not deleted", err)
 	}
 	var read, write bool
 	if err := db.Owner.QueryRow(ctx, `SELECT has_table_privilege('hci_blog','media','SELECT'),

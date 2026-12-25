@@ -83,7 +83,8 @@ form for places that cannot show it.
 | Choose a page template | Have | – | – | Usual, wide, or only the text |
 | Several authors on a post, author pages | Have | – | – | `/authors/name`, with picture, text and website |
 | Post access: public, members, paid, chosen tiers | Have | – | – | Everybody, members, or members with chosen labels. Paid waits for phase 5 |
-| Delete a post for good | Have | – | – | By an owner, once it is taken down everywhere. Pictures and files stay |
+| Delete a post for good | Have | – | – | By an owner, once it is taken down everywhere. Pictures and files are deleted apart from it |
+| Delete uploaded pictures and files | Have | – | – | The page shows where each is used |
 | Content filters, bulk edit | Have | – | – | Topic, author, readers and order. Up to 100 posts at once: topics, readers, author, send new versions |
 
 ## 3. Design and site

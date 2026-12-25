@@ -28,7 +28,7 @@
         <a href="/sites" {{if eq .Section "sites"}}aria-current="page"{{end}}>Recommended sites</a>
         {{if .May "administrator"}}<a href="/appearance" {{if eq .Section "appearance"}}aria-current="page"{{end}}>Appearance</a>{{end}}
         <a href="/snippets" {{if eq .Section "snippets"}}aria-current="page"{{end}}>Snippets</a>
-        {{if .HasFiles}}<a href="/files" {{if eq .Section "files"}}aria-current="page"{{end}}>Files</a>{{end}}
+        {{if .HasFiles}}<a href="/files" {{if eq .Section "files"}}aria-current="page"{{end}}>Files and pictures</a>{{else if .HasPictures}}<a href="/pictures" {{if eq .Section "files"}}aria-current="page"{{end}}>Pictures</a>{{end}}
         <a href="/activity" {{if eq .Section "activity"}}aria-current="page"{{end}}>Activity</a>
         <a href="/sources">Sources</a>{{end}}
         {{if .May "administrator"}}<a href="/transfer" {{if eq .Section "transfer"}}aria-current="page"{{end}}>Import and export</a>
@@ -56,6 +56,7 @@
 {{define "activitynav"}}{{if and .HasTeam (.May "administrator")}}<nav class="parts" aria-label="Activity"><a href="/activity" {{if .Log}}{{else}}aria-current="true"{{end}}>Publishing</a> <a href="/log" {{if .Log}}aria-current="true"{{end}}>What people did</a></nav>{{end}}{{end}}
 {{define "lookNav"}}<nav class="parts" aria-label="Appearance"><a href="/appearance" {{if eq .Part "look"}}aria-current="true"{{end}}>Look</a> <a href="/collections" {{if eq .Part "collections"}}aria-current="true"{{end}}>Collections</a> <a href="/podcast" {{if eq .Part "podcast"}}aria-current="true"{{end}}>Podcast</a> <a href="/language" {{if eq .Part "language"}}aria-current="true"{{end}}>Language</a></nav>{{end}}
 {{define "pic"}}<div class="pick">{{if .At}}<img src="{{.At}}" alt="">{{end}}<label class="field">{{.Label}} <input type="file" name="{{.Name}}" accept="image/jpeg,image/png,image/gif,image/webp"></label>{{if .At}}<label class="check"><input type="checkbox" name="{{.Name}}_remove" value="1"> Remove</label>{{end}}</div>{{end}}
+{{define "filesnav"}}{{if .HasPictures}}<nav class="parts" aria-label="Files and pictures"><a href="/files" {{if ne .Part "pictures"}}aria-current="true"{{end}}>Files</a> <a href="/pictures" {{if eq .Part "pictures"}}aria-current="true"{{end}}>Pictures</a></nav>{{end}}{{end}}
 {{define "csrf"}}<input type="hidden" name="csrf" value="{{.CSRF}}">{{end}}
 {{define "starts"}}{{$a := .One}}<fieldset><legend>It starts when somebody</legend>
   <label class="check"><input type="radio" name="starts" value="joined"{{if ne $a.Starts "label"}} checked{{end}}> confirms a subscription{{if gt (len .All.Items) 1}} to <select name="newsletter" aria-label="Newsletter"><option value="">any newsletter</option>{{range .All.Items}}<option value="{{.ID}}"{{if eq .ID $a.Newsletter}} selected{{end}}>{{.Name}}</option>{{end}}</select>{{end}}</label>

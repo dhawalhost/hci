@@ -182,7 +182,7 @@ func NewHandler(ctx context.Context, c Config, svc Services, log *slog.Logger, c
 			}
 			return string(st)
 		}, "date": func(t time.Time) string { return t.UTC().Format("2 Jan 2006 15:04") + " UTC" }}
-	for _, name := range []string{"signin", "home", "editor", "message", "connections", "activity", "conflicts", "conflict", "sources", "source", "approvals", "approval", "subscribers", "plugins", "plugin", "appearance", "comments", "snippets", "files", "transfer", "readers", "person", "newsletters", "newsletter", "automations", "automation", "email", "accounts", "team", "member", "log", "social", "sites", "theme", "collections", "podcast", "language", "developers", "erase"} {
+	for _, name := range []string{"signin", "home", "editor", "message", "connections", "activity", "conflicts", "conflict", "sources", "source", "approvals", "approval", "subscribers", "plugins", "plugin", "appearance", "comments", "snippets", "files", "pictures", "transfer", "readers", "person", "newsletters", "newsletter", "automations", "automation", "email", "accounts", "team", "member", "log", "social", "sites", "theme", "collections", "podcast", "language", "developers", "erase"} {
 		t, err := template.New("layout.html").Funcs(funcs).ParseFS(bundled, "templates/layout.html", "templates/"+name+".html")
 		if err != nil {
 			return nil, err
@@ -225,6 +225,7 @@ func NewHandler(ctx context.Context, c Config, svc Services, log *slog.Logger, c
 		mux.HandleFunc("GET /media/{name}", s.signedIn(func(w http.ResponseWriter, r *http.Request, _ session) {
 			svc.Media.ServeHTTP(w, r)
 		}))
+		s.pictureRoutes(mux)
 	}
 	if svc.Files != nil {
 		s.fileRoutes(mux)
@@ -449,6 +450,7 @@ type page struct {
 	Plugins     *pluginsPage
 	Snippets    *snippetsPage
 	Files       *filesPage
+	Pictures    *picturesPage
 	Transfer    *transferPage
 	Team        *teamPage
 	Log         *logPage
@@ -458,12 +460,13 @@ type page struct {
 	Developers  *developersPage
 	Erase       *erasePage
 
-	CanShare   bool // drafts can be shown on the blog by a private link
-	HasPlugins bool // the menu shows Plugins
-	HasFiles   bool
-	HasTeam    bool
-	HasSocial  bool
-	Me         staff.Person // who is looking
+	CanShare    bool // drafts can be shown on the blog by a private link
+	HasPlugins  bool // the menu shows Plugins
+	HasFiles    bool
+	HasPictures bool
+	HasTeam     bool
+	HasSocial   bool
+	Me          staff.Person // who is looking
 
 	Waiting, Asking, Clashing, Commented, News int // menu marks
 	BlogURL, Blog                              string
@@ -491,6 +494,7 @@ func (s *server) render(w http.ResponseWriter, status int, name string, p page) 
 			s.badges(&p)
 		}
 		p.HasTeam = s.svc.Data.Pool != nil
+		p.HasPictures = s.svc.Media != nil
 		p.HasPlugins, p.HasFiles, p.HasSocial = s.svc.Plugins != nil, s.svc.Files != nil, s.svc.Social != nil
 	}
 	p.CanShare = s.svc.Data.Pool != nil && s.svc.BlogURL != ""

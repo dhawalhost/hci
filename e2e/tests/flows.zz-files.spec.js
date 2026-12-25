@@ -109,6 +109,26 @@ for (const [size, viewport] of Object.entries({ wide: { width: 1280, height: 800
     await row.getByRole('button', { name: 'Delete it' }).click();
     await expect(page.getByText('Deleted.')).toBeVisible();
     await expect(row).toHaveCount(0);
+
+    // Pictures: the one in the post says so, one that nothing uses can go.
+    await page.getByRole('navigation', { name: 'Files and pictures' }).getByRole('link', { name: 'Pictures' }).click();
+    await expect(page.locator('.shots li', { hasText: `With files ${size}` }).first()).toBeVisible();
+    const spare = await drawn(page, 300 + viewport.width, 200);
+    const token = await page.locator('input[name=csrf]').first().inputValue();
+    const added = await page.request.post(editor + '/media', { headers: { 'X-CSRF-Token': token, Origin: editor }, multipart: { file: { name: 'spare.jpg', mimeType: 'image/jpeg', buffer: spare } } });
+    const { url } = await added.json();
+    await page.getByRole('link', { name: /^Not used/ }).click();
+    const shot = page.locator('.shots li', { has: page.locator(`a[href="${url}"]`) });
+    await expect(shot).toContainText('Not used in anything saved');
+    await noSidewaysScroll(page);
+    await shot.getByText('Delete', { exact: true }).click();
+    await page.screenshot({ path: info.outputPath('pictures.png'), fullPage: true });
+    await shot.getByRole('checkbox').check();
+    await shot.getByRole('button', { name: 'Delete it' }).click();
+    await expect(page.getByText('Deleted.')).toBeVisible();
+    await expect(shot).toHaveCount(0);
+    await page.goto(editor + '/pictures');
+    await page.screenshot({ path: info.outputPath('pictures-all.png'), fullPage: true });
     expect(problems).toEqual([]);
   });
 }

@@ -1,4 +1,5 @@
 {{define "body"}}<div class="wrap page narrow">{{with .Files}}
+{{template "filesnav" $}}
 <h1 class="heading">Files</h1>
 <p class="lede">Sound, video and downloads for posts and emails. Up to {{.Limit}} each{{if not .Bucket}}, kept in the database, where they take {{.Used}} of 250 MB{{end}}. Whoever has a file's address can open it.</p>
 <div id="files" data-max="{{.Max}}"><input type="hidden" name="csrf" value="{{$.CSRF}}"><p class="status" id="status" role="status"></p><noscript><p>Adding files needs JavaScript.</p></noscript></div>

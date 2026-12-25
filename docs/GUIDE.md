@@ -59,8 +59,13 @@ kept under More, Snippets.
 - **Pictures:** upload, drag or paste JPEG, PNG, GIF or WebP, up to 5 MB each. The browser makes larger photos smaller
   first. Select a picture and choose **Crop** to cut it, turn it or make it black and white. Phones get smaller copies;
   pictures uploaded before December 2026 need uploading again for that.
-- **Sound, video and files:** type `/` and choose Sound, Video or File, or drop the file in the text. **More → Files**
-  lists them all, shows where each is used, and deletes them. A file can be 25 MB, or 95 MB if you
+- **Delete a picture:** More → Files and pictures → Pictures shows every uploaded picture and where it is used; **Not used**
+  shows the ones you can let go. Deleting cannot be undone and leaves a gap where the picture was, older versions and
+  emails already sent included. Readers' browsers and Cloudflare may keep a copy for a day. For pictures seen before
+  v0.16.0 that can be up to a year, so also clear the cache in Cloudflare (Caching, Configuration, Purge Everything).
+  Copies other sites have made, and database backups, stay.
+- **Sound, video and files:** type `/` and choose Sound, Video or File, or drop the file in the text. **More → Files
+  and pictures** lists them all, shows where each is used, and deletes them. A file can be 25 MB, or 95 MB if you
   [set up a bucket](../deploy/README.md#files). Whoever has a file's address can open it, so do not rely on
   members-only posts to keep one private.
 - **Topics:** separated by commas. Two are special: `featured` puts the post first on the home page, and `series: Name`
@@ -97,8 +102,8 @@ Add places under More, Connections. Keys are encrypted and never shown again.
 - **Take down** removes a post from a place. The post and its versions stay in HCI.
 - **Delete for good**, under History, is for owners. Take the post down everywhere first. It deletes the text, every version,
   the comments, the email made from it and its links, and cannot be undone. Emails already sent stay with their readers.
-  Pictures and files stay, and so do database backups until they expire. The activity log keeps who did it and when, not the
-  title. Hashnode does not let HCI remove posts: remove the post there and tick the box. If the post is synced with a file,
+  Pictures and files stay until you delete them too, and database backups until they expire. The activity log keeps who
+  did it and when, not the title. Hashnode does not let HCI remove posts: remove the post there and tick the box. If the post is synced with a file,
   remove that file too, or a change to it can bring the post back.
 
 **Several posts at once.** On the Posts page, **Filter and sort** narrows the list by topic, author and readers; the address
@@ -189,7 +194,7 @@ one to edit.
 
 An automation is off until you turn it on, and then only reaches people who come after that. Unsubscribing stops the rest.
 The page shows how many started, finished, left and clicked. To hand out a file, such as
-a checklist for signing up, add it under **More → Files**, then choose it in the step: the email gets a download button.
+a checklist for signing up, add it under **More → Files and pictures**, then choose it in the step: the email gets a download button.
 
 ## Members
 
@@ -326,6 +331,6 @@ must run on the same computer as HCI. To connect one, see [P4_PLAN.md](P4_PLAN.m
 - Emails in another language than English.
 - Showing answers from the social web under a post. You read them in the editor.
 - Payments of any kind.
-- Deleting a single version of a post, or an uploaded picture.
+- Deleting a single version of a post.
 
 The order is in [GHOST_FEATURES.md](GHOST_FEATURES.md#build-order).

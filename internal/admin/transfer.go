@@ -273,7 +273,9 @@ func (s *server) writeExport(ctx context.Context, z *zip.Writer, posts []exporte
 	}
 	for _, name := range pictures { // one at a time: together they may not fit in memory
 		var data []byte
-		if err := s.svc.Data.Pool.QueryRow(ctx, `SELECT data FROM media WHERE workspace_id=$1 AND name=$2`, s.ws.String(), name).Scan(&data); err != nil {
+		if err := s.svc.Data.Pool.QueryRow(ctx, `SELECT data FROM media WHERE workspace_id=$1 AND name=$2`, s.ws.String(), name).Scan(&data); errors.Is(err, pgx.ErrNoRows) {
+			continue // deleted meanwhile
+		} else if err != nil {
 			return err
 		}
 		if err := put(z, "media/"+name, data); err != nil {

@@ -1,0 +1,20 @@
+{{define "body"}}<div class="wrap page narrow">{{with .Pictures}}
+{{if $.HasFiles}}{{template "filesnav" $}}{{end}}
+<h1 class="heading">Pictures</h1>
+<p class="lede">Every picture uploaded for posts, emails and the look of the blog. They take {{.Used}} in the database. Add them while you write.</p>
+{{if .All}}<nav class="parts" aria-label="Which pictures"><a href="/pictures" {{if not .OnlyUnused}}aria-current="true"{{end}}>All {{.All}}</a> <a href="/pictures?show=unused" {{if .OnlyUnused}}aria-current="true"{{end}}>Not used {{.Unused}}</a></nav>{{end}}
+{{if .Items}}<ul class="cards shots">{{$only := .OnlyUnused}}{{range .Items}}<li>
+  <a href="{{.Address}}"><img src="{{.Address}}?w=640" alt="Picture added {{.Created.UTC.Format "2 Jan 2006"}}" loading="lazy"></a>
+  <div>
+  <p>{{if .In}}Used in {{range $i, $l := .In}}{{if $i}}, {{end}}<a href="{{$l.Address}}">{{$l.Title}}</a>{{end}}.{{else}}Not used in anything saved.{{end}}</p>
+  <p class="account">{{.About}}, added {{.Created.UTC.Format "2 Jan 2006"}}</p>
+  <details><summary>Delete</summary>
+    <form method="post" action="/pictures/{{.Name}}/remove"><input type="hidden" name="csrf" value="{{$.CSRF}}">{{if $only}}<input type="hidden" name="show" value="unused">{{end}}
+      <p>This cannot be undone. {{if .In}}It leaves a gap everywhere it is used{{else}}It leaves a gap in older versions of posts that have it{{end}}, and in emails already sent. Copies other sites have made stay with them.</p>
+      <label class="check"><input type="checkbox" name="sure" value="1" required> Delete this picture for good</label>
+      <button class="pill danger">Delete it</button></form></details>
+  </div>
+</li>{{end}}</ul>
+{{if or .Newer .Older}}<p>{{with .Newer}}<a href="{{.}}">Newer</a> {{end}}{{with .Older}}<a href="{{.}}">Older</a>{{end}}</p>{{end}}
+{{else}}<p class="empty">{{if .All}}Every picture is used.{{else}}No pictures yet.{{end}}</p>{{end}}
+{{end}}</div>{{end}}

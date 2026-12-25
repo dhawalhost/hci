@@ -606,3 +606,9 @@ Items marked **[review]** need an owner ruling; they are not blocking.
      longer knows about. For a place without delete, the owner confirms they removed it by hand.
 197. **The log line for a deleted post does not hold its title**, because the title may be what had to go. It is written in the
      same transaction. Pictures stay: they are shared between posts by the hash of their bytes.
+198. **An uploaded picture can be deleted, also while it is in use.** The page names every place that shows it and asks for a tick.
+     Refusing would keep a picture that has to go at once. Older versions are not searched: they are said to lose it. The
+     picture is found in what is saved, so one in text not saved yet counts as not used.
+199. **Pictures are cached for a day, no longer for a year.** The year was safe while a picture could never go. After a day a
+     browser asks again and gets a short "not changed". This changes decision 74: a picture stays at its address only until
+     it is deleted. Copies cached under the old rule stay until Cloudflare's cache is cleared.

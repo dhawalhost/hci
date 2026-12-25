@@ -14,6 +14,8 @@ import (
 	_ "image/png"
 	"net/http"
 	"regexp"
+	"strconv"
+	"time"
 
 	_ "golang.org/x/image/webp"
 
@@ -249,8 +251,38 @@ func (s Store) Save(ctx context.Context, data []byte) (string, error) {
 	})
 }
 
-// ServeHTTP serves /media/{name}, and with ?w= a smaller copy. A name is the hash of its bytes, so it can be
-// cached for good.
+// Picture is what is known of an uploaded picture without opening it.
+type Picture struct {
+	Name          string
+	Size          int64 // with its smaller copies
+	Width, Height int   // 0 if not known
+	Created       time.Time
+}
+
+// Address is where the picture is served.
+func (p Picture) Address() string { return Prefix + p.Name }
+
+// List returns every picture, the newest first.
+func (s Store) List(ctx context.Context) ([]Picture, error) {
+	rows, err := s.Pool.Query(ctx, `SELECT m.name, octet_length(m.data) + COALESCE((SELECT sum(octet_length(z.data)) FROM media_sizes z WHERE z.workspace_id=m.workspace_id AND z.name=m.name), 0),
+		COALESCE(m.width, 0), COALESCE(m.height, 0), m.created_at FROM media m WHERE m.workspace_id=$1 ORDER BY m.created_at DESC, m.name`, s.WorkspaceID)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowToStructByPos[Picture])
+}
+
+// Remove deletes a picture and its smaller copies.
+func (s Store) Remove(ctx context.Context, name string) error {
+	tag, err := s.Pool.Exec(ctx, `DELETE FROM media WHERE workspace_id=$1 AND name=$2`, s.WorkspaceID, name)
+	if err == nil && tag.RowsAffected() == 0 {
+		err = ErrNotFound
+	}
+	return err
+}
+
+// ServeHTTP serves /media/{name}, and with ?w= a smaller copy. Caches keep it
+// for a day, which is how long a deleted picture may still be found.
 func (s Store) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	name := r.PathValue("name")
 	if !nameRe.MatchString(name) {
@@ -277,8 +309,10 @@ func (s Store) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Content-Type", contentType)
-	w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+	// A name never gets other bytes, but the picture can be deleted: ask again after a day.
+	w.Header().Set("Cache-Control", "public, max-age=86400")
+	w.Header().Set("ETag", `"`+name[:32]+"-"+strconv.Itoa(len(data))+`"`)
 	w.Header().Set("Content-Security-Policy", "default-src 'none'")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
-	_, _ = w.Write(data) // #nosec G705 -- an image content type with nosniff
+	http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(data)) // answers 304 to who has it already
 }
