@@ -4,7 +4,9 @@ import (
 	"html"
 	"net/url"
 	"regexp"
+	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/yuin/goldmark/ast"
 	"github.com/yuin/goldmark/parser"
@@ -20,6 +22,8 @@ import (
 //
 //	> [!NOTE] Title            a quote            callout (note, tip, important, warning, caution)
 //	> [!TOGGLE] Question       a quote            opens and closes
+//	> [!PRODUCT] Name ★★★★☆    a quote            a thing with its picture, rating and button
+//	> [!HEADER] Title          a quote            a large opening, over its picture if it has one
 //	> [!EMAIL]                 nothing            only in the emailed copy; {name} is the reader's
 //	> [!MEMBERS]               nothing            only for readers who are signed in
 //	> [!VISITORS]              nothing            only for readers who are not
@@ -45,10 +49,12 @@ var (
 	kindFigure = ast.NewNodeKind("Figure")
 )
 
-// aside is a callout, or a toggle when kind is "toggle".
+// aside is a callout, or what its kind says: a toggle, a product, a header.
 type aside struct {
 	ast.BaseBlock
 	kind, title string
+	stars       int      // a product's rating out of five; 0: not rated
+	picture     *picture // of a product or header
 }
 
 func (*aside) Kind() ast.NodeKind           { return kindAside }
@@ -124,7 +130,7 @@ func asideOf(q *ast.Blockquote, src []byte) *aside {
 	}
 	a := &aside{kind: strings.ToLower(m[1]), title: m[2]}
 	switch a.kind {
-	case "toggle", "email", content.MarkMembers, content.MarkVisitors, content.MarkLabel:
+	case "toggle", "product", "header", "email", content.MarkMembers, content.MarkVisitors, content.MarkLabel:
 	case content.MarkPreviewEnd:
 		if q.Parent() == nil || q.Parent().Kind() != ast.KindDocument {
 			return nil
@@ -147,7 +153,30 @@ func asideOf(q *ast.Blockquote, src []byte) *aside {
 	if p.ChildCount() == 0 {
 		q.RemoveChild(q, p)
 	}
+	if a.kind == "product" || a.kind == "header" {
+		a.picture = takePicture(q, src)
+	}
+	if m := starsRe.FindStringSubmatch(a.title); a.kind == "product" && m != nil && utf8.RuneCountInString(m[2]) <= 5 {
+		a.title, a.stars = m[1], strings.Count(m[2], "★")
+	}
 	return a
+}
+
+var starsRe = regexp.MustCompile(`^(.*?)[ \t]*(★+☆*)$`)
+
+// takePicture removes the first picture that stands alone in q, and returns it.
+func takePicture(q ast.Node, src []byte) *picture {
+	for c := q.FirstChild(); c != nil; c = c.NextSibling() {
+		p, ok := c.(*ast.Paragraph)
+		if !ok {
+			continue
+		}
+		if i, ok := p.FirstChild().(*ast.Image); ok && i.NextSibling() == nil {
+			q.RemoveChild(q, p)
+			return &picture{src: strings.TrimSuffix(string(i.Destination), "#wide"), alt: words(i, src)}
+		}
+	}
+	return nil
 }
 
 func cardOf(p *ast.Paragraph, src []byte) *linkCard {
@@ -321,6 +350,30 @@ func renderAside(w util.BufWriter, _ []byte, n ast.Node, entering bool) (ast.Wal
 		put(w, "<details class=\"toggle\"><summary>§</summary>\n", title)
 	case a.kind == "toggle":
 		put(w, "</details>\n")
+	case a.kind == "product" && entering:
+		put(w, "<section class=\"product\">")
+		renderPicture(w, a.picture, "picture")
+		if a.title != "" {
+			put(w, "<h3>§</h3>\n", a.title)
+		}
+		if a.stars > 0 {
+			put(w, "<p class=\"stars\"><span role=\"img\" aria-label=\"§/5\">§</span></p>\n", strconv.Itoa(a.stars), strings.Repeat("★", a.stars)+strings.Repeat("☆", 5-a.stars))
+		}
+	case a.kind == "header" && entering:
+		class := "opener wide"
+		if a.picture != nil {
+			class += " pictured"
+		}
+		put(w, "<section class=\"§\">", class)
+		renderPicture(w, a.picture, "picture wide")
+		put(w, "<div>")
+		if a.title != "" {
+			put(w, "<h2>§</h2>\n", a.title)
+		}
+	case a.kind == "header":
+		put(w, "</div></section>\n")
+	case a.kind == "product":
+		put(w, "</section>\n")
 	case entering:
 		title := a.title
 		if title == "" {
@@ -331,6 +384,12 @@ func renderAside(w util.BufWriter, _ []byte, n ast.Node, entering bool) (ast.Wal
 		put(w, "</aside>\n")
 	}
 	return ast.WalkContinue, nil
+}
+
+func renderPicture(w util.BufWriter, p *picture, class string) {
+	if p != nil {
+		put(w, "<figure class=\"§\"><img src=\"§\" alt=\"§\"></figure>", class, string(util.URLEscape([]byte(p.src), true)), p.alt)
+	}
 }
 
 func renderCard(w util.BufWriter, _ []byte, n ast.Node, entering bool) (ast.WalkStatus, error) {
@@ -435,7 +494,13 @@ func Whole(text, base string) string {
 	return strings.NewReplacer("](/media/", "]("+base+"/media/", "](/files/", "]("+base+"/files/", `="/media/`, `="`+base+`/media/`, `="/files/`, `="`+base+`/files/`).Replace(text)
 }
 
-var signupRe = regexp.MustCompile(`^\[[^\]]*\]\([^)]*"signup"\)$`)
+var (
+	signupRe = regexp.MustCompile(`^\[[^\]]*\]\([^)]*"signup"\)$`)
+	// innerSignupRe finds one inside a quote, such as a header.
+	innerSignupRe = regexp.MustCompile(`(?m)^\[[^\]\n]*\]\([^)\n]*"signup"\)[ \t]*$\n?`)
+	// showyRe is the first line of a block whose marker would look odd as text.
+	showyRe = regexp.MustCompile(`(?i)^\[!(?:product|header)\][ \t]*(.*?)[ \t]*(★*☆*)[ \t]*(\n|$)`)
+)
 
 // Elsewhere is a document without what only the blog or its emails can use, or
 // only some readers may see. It is what copies on other sites, and readers of the
@@ -447,6 +512,18 @@ func Elsewhere(doc content.CanonicalDocument) content.CanonicalDocument {
 		text := strings.TrimSpace(b.Text)
 		if b.Type == "blockquote" && strings.HasPrefix(strings.ToUpper(text), "[!EMAIL]") || b.Type == "paragraph" && signupRe.MatchString(text) {
 			continue
+		}
+		if b.Type == "blockquote" && showyRe.MatchString(text) {
+			b.Text = showyRe.ReplaceAllStringFunc(innerSignupRe.ReplaceAllString(text, ""), func(line string) string {
+				m := showyRe.FindStringSubmatch(line)
+				if m[1] != "" {
+					m[1] = "**" + m[1] + "**"
+				}
+				return strings.TrimSpace(m[1]+" "+m[2]) + m[3]
+			})
+			if b.Text = strings.TrimSpace(b.Text); b.Text == "" {
+				continue
+			}
 		}
 		kept = append(kept, b)
 	}

@@ -159,6 +159,13 @@
 .theme-line .prose :is(.toggle, a.bookmark, form.signup) { border-color: var(--strand); border-radius: 12px; }
 .theme-line .prose .callout, .theme-line .subscribe { border-radius: 12px; }
 .theme-line .prose .callout { font-size: 1.0625rem; }
+.theme-line .prose .product { border-color: var(--strand); border-radius: 12px; }
+.theme-line .prose .product .stars { color: var(--thread); }
+.theme-line .prose .product h3 { margin-top: 0; }
+.theme-line .prose .opener { border-radius: 12px; }
+.theme-line .prose .opener h2 { margin: 0 0 1rem; font-size: clamp(2.2rem, 6vw, 3.5rem); }
+.theme-line .prose .pictured img { border-radius: 0; }
+.theme-line .prose .pictured a.button { background: #fff; color: #1c1410; }
 .theme-line .prose table { font-size: 1rem; }
 
 .theme-line .turn { display: none; }

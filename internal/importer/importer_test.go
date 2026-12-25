@@ -28,9 +28,11 @@ func TestMarkdown(t *testing.T) {
 		`<a href="javascript:alert(1)">x</a><script>alert(1)</script>`:                              "x",
 		`<table><tr><th>a</th><th>b</th></tr><tr><td>1|2</td></tr></table>`:                         "| a | b |\n| --- | --- |\n| 1\\|2 |  |",
 		`<div class="kg-card kg-callout-card"><div class="kg-callout-emoji">x</div><div class="kg-callout-text">Mind <b>it</b></div></div>`: "> [!NOTE]\n> Mind **it**",
-		`<div class="kg-card kg-button-card"><a href="https://a.b" class="kg-btn">Go</a></div>`:                                             `[Go](https://a.b "button")`,
-		`<details><summary>Why?</summary><p>Because.</p></details>`:                                                                         "> [!TOGGLE] Why?\n> Because.",
-		`<div class="kg-gallery-card"><img src="https://a.b/1.png"><img src="https://a.b/2.png"></div>`:                                     "![](https://a.b/1.png)\n![](https://a.b/2.png)",
+		`<div class="kg-card kg-product-card"><div class="kg-product-card-container"><img src="https://a.b/1.png" class="kg-product-card-image"><h4 class="kg-product-card-title">Lamp</h4><div class="kg-product-card-rating"><span class="kg-product-card-rating-active kg-product-card-rating-star"></span><span class="kg-product-card-rating-star"></span></div><div class="kg-product-card-description"><p>Bright <b>and</b> small.</p></div><a href="https://a.b" class="kg-product-card-button"><span>Get it</span></a></div></div>`: "> [!PRODUCT] Lamp ★☆☆☆☆\n> ![](https://a.b/1.png)\n>\n> Bright **and** small.\n>\n> [Get it](https://a.b \"button\")",
+		`<div class="kg-card kg-header-card kg-v2"><picture><img class="kg-header-card-image" src="https://a.b/1.png"></picture><h2 class="kg-header-card-heading">Hi</h2><p class="kg-header-card-subheading">All of you</p><a href="https://a.b" class="kg-header-card-button">Go</a></div>`:                                                                                                                                                                                                                                               "> [!HEADER] Hi\n> ![](https://a.b/1.png)\n>\n> All of you\n>\n> [Go](https://a.b \"button\")",
+		`<div class="kg-card kg-button-card"><a href="https://a.b" class="kg-btn">Go</a></div>`:         `[Go](https://a.b "button")`,
+		`<details><summary>Why?</summary><p>Because.</p></details>`:                                     "> [!TOGGLE] Why?\n> Because.",
+		`<div class="kg-gallery-card"><img src="https://a.b/1.png"><img src="https://a.b/2.png"></div>`: "![](https://a.b/1.png)\n![](https://a.b/2.png)",
 	} {
 		if got := strings.TrimSpace(Markdown(in)); strings.ReplaceAll(got, "  ", " ") != strings.ReplaceAll(want, "  ", " ") {
 			t.Errorf("%s\n got %q\nwant %q", in, got, want)

@@ -595,3 +595,6 @@ Items marked **[review]** need an owner ruling; they are not blocking.
      nothing, and leave a message until the next poll, 15 minutes later in production.
 193. **A subscriber added through the API is an import.** The caller says how the person agreed, that is kept, and somebody who
      left is not brought back.
+194. **A product's rating is typed as stars, and copies get the card's name in bold instead of its marker.** Both read well in
+     a place that knows nothing of the card. The older markers stay as they are in copies: changing them would make every
+     copy already sent look out of date.

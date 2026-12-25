@@ -338,7 +338,8 @@ a.cell.picked { border: 2px solid var(--ink); }
 .ProseMirror blockquote[data-block] { margin: 0 0 1.5rem; padding: 1rem 1.25rem; border: 0; border-radius: 12px; background: color-mix(in oklab, var(--tone, var(--accent)) 9%, var(--bg)); color: inherit; font-style: normal; }
 .ProseMirror blockquote[data-block=tip] { --tone: var(--ok); }
 .ProseMirror blockquote[data-block=warning], .ProseMirror blockquote[data-block=caution] { --tone: var(--danger); }
-.ProseMirror blockquote[data-block=toggle] { background: transparent; border: 1px solid var(--line); }
+.ProseMirror blockquote[data-block=header] { padding: 2rem 1.25rem; background: var(--panel); text-align: center; }
+.ProseMirror blockquote:is([data-block=toggle], [data-block=product]) { background: transparent; border: 1px solid var(--line); }
 .ProseMirror .marker { color: var(--soft); font: 500 .8rem var(--mono); }
 .ProseMirror p[data-card] { padding: .75rem 1rem; border: 1px solid var(--line); border-radius: 12px; }
 .ProseMirror p[data-card]::before { content: attr(data-card); display: block; color: var(--soft); font: 500 .8rem/1.5 var(--sans); }

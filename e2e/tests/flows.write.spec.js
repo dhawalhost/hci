@@ -73,6 +73,71 @@ test('add blocks from the "/" menu and see them as readers do', async ({ page },
   expect(problems).toEqual([]);
 });
 
+test('open with a header and show a product', async ({ page, browser, baseURL }, info) => {
+  const problems = watch(page);
+  await start(page, 'Cards');
+  const below = async () => {
+    await page.keyboard.press('ControlOrMeta+End');
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Enter');
+  };
+  // A picture with some size, drawn by the page itself.
+  const shot = Buffer.from(await page.evaluate(() => {
+    const c = Object.assign(document.createElement('canvas'), { width: 1200, height: 800 }), p = c.getContext('2d');
+    p.fillStyle = '#f2e6b8'; p.fillRect(0, 0, 1200, 800); p.fillStyle = '#3d7a68'; p.fillRect(300, 200, 600, 400);
+    return c.toDataURL('image/png').split(',')[1];
+  }), 'base64');
+  const picture = async () => {
+    const files = page.waitForEvent('filechooser');
+    await add(page, 'picture');
+    await (await files).setFiles({ name: 'shot.png', mimeType: 'image/png', buffer: shot });
+  };
+
+  await add(page, 'header');
+  await expect(page.locator('blockquote[data-block=header]')).toBeVisible();
+  await page.keyboard.press('ControlOrMeta+End');
+  await page.keyboard.press('Enter');
+  await picture();
+  await expect(page.locator('blockquote[data-block=header] img:not(.ProseMirror-separator)')).toHaveCount(1);
+  await page.keyboard.press('ControlOrMeta+End');
+  await below();
+  await page.keyboard.press('Enter');
+  page.once('dialog', (d) => d.accept('https://example.com/lamp'));
+  await add(page, 'product');
+  await expect(page.locator('blockquote[data-block=product]')).toBeVisible();
+  await page.screenshot({ path: info.outputPath('writing.png'), fullPage: true });
+
+  const source = page.locator('#body');
+  await page.getByRole('button', { name: 'Markdown', exact: true }).click();
+  const typed = await source.inputValue();
+  expect(typed).toMatch(/^> \[!HEADER\] Title\n>\n> One line about it\.\n>\n> !\[shot\]\(\/media\/[^)]+\)/);
+  expect(typed).toMatch(/> \[!PRODUCT\] Name ★★★★☆\n>\n> What it is like\.\n>\n> \[Get it\]\(https:\/\/example\.com\/lamp "button"\)/);
+  const at = typed.match(/\/media\/[^)]+/)[0];
+  await source.fill(typed.replace('> What it is like.', `> ![Lamp](${at})\n>\n> What it is like. It stands on a desk and lights a page without lighting the room.`)
+    .replace('One line about it.', 'One line about it.\n>\n> [Read on](https://example.com "button")') + '\n\n> [!HEADER] Without a picture\n>\n> Only words.\n\nThe rest.');
+
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Publishing' })).toBeVisible();
+  await page.getByRole('button', { name: 'Publish', exact: true }).click();
+  const blog = await (await browser.newContext({ reducedMotion: 'reduce' })).newPage();
+  let n = 0;
+  await expect(async () => {
+    await blog.goto(`${baseURL}/posts/cards?visit=${++n}`);
+    await expect(blog.locator('.prose .opener.pictured h2')).toHaveText('Title', { timeout: 500 });
+  }).toPass({ timeout: 20000 });
+  await expect(blog.getByRole('img', { name: '4/5' })).toBeVisible();
+  for (const [size, width] of [['wide', 1280], ['phone', 390]]) {
+    for (const colorScheme of ['light', 'dark']) {
+      await blog.setViewportSize({ width, height: 900 });
+      await blog.emulateMedia({ colorScheme });
+      await noSidewaysScroll(blog);
+      await blog.screenshot({ path: info.outputPath(`blog-${size}-${colorScheme}.png`), fullPage: true });
+    }
+  }
+  await blog.context().close();
+  expect(problems).toEqual([]);
+});
+
 test('escape closes the "/" menu and leaves the text', async ({ page }) => {
   await start(page, 'x');
   await page.keyboard.type('/zzz');

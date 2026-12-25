@@ -205,6 +205,12 @@ func styled(body string, site Site, d Design) string {
 			case is("callout"):
 				n.Data, n.DataAtom = "div", atom.Div
 				look = "margin:0 0 18px;padding:14px 16px 1px;background:#f4f4f4;border-radius:6px"
+			case is("product"):
+				look = "margin:0 0 18px;padding:14px 16px 1px;border:1px solid #dddddd;border-radius:6px"
+			case is("opener"):
+				look = "margin:0 0 18px;padding:20px 16px 4px;background:#f4f4f4;border-radius:6px;text-align:center"
+			case is("stars"):
+				look = "margin:0 0 10px;letter-spacing:2px;color:" + d.accent()
 			case is("label"):
 				look = "margin:0 0 6px;font-weight:bold"
 			case n.DataAtom == atom.Details: // many mail programs cannot open it, so it is open

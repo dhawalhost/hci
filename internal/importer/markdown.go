@@ -198,6 +198,38 @@ func (c *converter) card(n *html.Node) bool {
 				x.children(kids(t))
 			}
 		}))
+	case hasClass(n, "kg-product-card"):
+		stars := 0
+		for x := range n.Descendants() {
+			if hasClass(x, "kg-product-card-rating-active") {
+				stars++
+			}
+		}
+		title := plainText(byClass(n, "kg-product-card-title"))
+		if stars > 0 && stars <= 5 {
+			title += " " + strings.Repeat("★", stars) + strings.Repeat("☆", 5-stars)
+		}
+		c.block(aside("PRODUCT", title, func(x *converter) {
+			x.block(picture(byTag(n, atom.Img), ""))
+			if t := byClass(n, "kg-product-card-description"); t != nil {
+				x.children(kids(t))
+			}
+			x.button(byClass(n, "kg-product-card-button"))
+		}))
+	case hasClass(n, "kg-header-card"):
+		first := func(names ...string) *html.Node {
+			for _, name := range names {
+				if x := byClass(n, name); x != nil {
+					return x
+				}
+			}
+			return nil
+		}
+		c.block(aside("HEADER", plainText(first("kg-header-card-heading", "kg-header-card-header")), func(x *converter) {
+			x.block(picture(byTag(n, atom.Img), ""))
+			x.block(escape(plainText(first("kg-header-card-subheading", "kg-header-card-subheader"))))
+			x.button(byClass(n, "kg-header-card-button"))
+		}))
 	case hasClass(n, "kg-button-card"), hasClass(n, "wp-block-button"):
 		if a := byTag(n, atom.A); a != nil {
 			c.block(link(plainText(a), attr(a, "href"), "button"))
@@ -221,6 +253,13 @@ func (c *converter) card(n *html.Node) bool {
 		return false
 	}
 	return true
+}
+
+// button adds a, if there is one, as a button.
+func (c *converter) button(a *html.Node) {
+	if a != nil {
+		c.block(link(plainText(a), attr(a, "href"), "button"))
+	}
 }
 
 func (c *converter) figure(n *html.Node) {

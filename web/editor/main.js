@@ -304,7 +304,7 @@ const FlatLists = Extension.create({
 // "> [!TIP] Title" is a callout, [Go](address "button") a button. This draws them
 // as blocks while they are written.
 const markerText = /^\[!([A-Za-z]+)\]/;
-const callouts = ["note", "tip", "important", "warning", "caution", "toggle", "email", "members", "visitors", "label", "previewend"];
+const callouts = ["note", "tip", "important", "warning", "caution", "toggle", "product", "header", "email", "members", "visitors", "label", "previewend"];
 const cards = { button: "Button", bookmark: "Link preview", embed: "Player", signup: "Sign-up form", audio: "Sound", video: "Video", file: "File" };
 
 const Blocks = Extension.create({
@@ -534,6 +534,11 @@ function slashMenu(editor, mount, insertPictures, insertFiles) {
     ["Tip", "A callout for good advice", aside("TIP", "What helps.")],
     ["Warning", "A callout for a risk", aside("WARNING", "What can go wrong.")],
     ["Toggle", "Opens and closes", aside("TOGGLE", "Hidden until it is opened.")],
+    ["Product", "A thing you write about, with stars, a picture and a button", () => {
+      const url = askAddress("Where can readers get it? Cancel to leave out the button.");
+      put(`> [!PRODUCT] Name ★★★★☆\n>\n> What it is like.${url ? `\n>\n> [Get it](${url} "button")` : ""}`);
+    }],
+    ["Header", "A large opening for a page. Add a picture inside to put it behind the words", () => put("> [!HEADER] Title\n>\n> One line about it.")],
     ["Only in emails", "The blog leaves it out; {name} is the reader's name", () => put('> [!EMAIL]\n>\n> Hi {name, "there"},')],
     ["Only for members", "Readers who are signed in", () => put("> [!MEMBERS]\n>\n> What only members see.")],
     ["Only for some members", "Those with a label you name", () => {

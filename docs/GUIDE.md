@@ -33,6 +33,8 @@ Type `/` on an empty line to add a block:
 | --- | --- | --- |
 | Callout (note, tip, important, warning, caution) | `> [!TIP] Title` | a quote |
 | Toggle | `> [!TOGGLE] Question` | a quote |
+| Product, with stars from one to five | `> [!PRODUCT] Name ★★★★☆` | a quote |
+| Header, a large opening | `> [!HEADER] Title` | a quote |
 | Text only in emails | `> [!EMAIL]` | nothing; the blog leaves it out too |
 | Only for members | `> [!MEMBERS]` | nothing |
 | Only for members with a label | `> [!LABEL] Name, Other name` | nothing |
@@ -51,6 +53,9 @@ Type `/` on an empty line to add a block:
 The menu also has headings, lists, quotes, code blocks, dividers and your **snippets**: text you use again and again,
 kept under More, Snippets.
 
+- **Product and header:** what you write inside belongs to the card. The first picture on a line of its own becomes the
+  product's picture, or goes behind the header's words. Add a button inside the same way as anywhere else. For a landing
+  page, make a page, start it with a header, and choose the layout under Layout.
 - **Pictures:** upload, drag or paste JPEG, PNG, GIF or WebP, up to 5 MB each. The browser makes larger photos smaller
   first. Select a picture and choose **Crop** to cut it, turn it or make it black and white. Phones get smaller copies;
   pictures uploaded before December 2026 need uploading again for that.

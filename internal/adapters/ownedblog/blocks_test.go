@@ -29,6 +29,12 @@ func TestBlocks(t *testing.T) {
 		"callout":          {"> [!NOTE]\n> Mind **the** gap.", []string{`<aside class="callout callout-note"><p class="label">Note</p>`, "<strong>the</strong>"}, []string{"[!NOTE]", "blockquote"}},
 		"callout title":    {"> [!warning] Hot <b>\n> Careful.\n>\n> Twice.", []string{`callout-warning`, "Hot &lt;b&gt;", "<p>Careful.</p>", "<p>Twice.</p>"}, []string{"<b>"}},
 		"toggle":           {"> [!TOGGLE] Why?\n> Because.", []string{`<details class="toggle"><summary>Why?</summary>`, "<p>Because.</p>", "</details>"}, nil},
+		"product":          {"> [!PRODUCT] Lamp <b> ★★★★☆\n>\n> ![A lamp](/media/a.png)\n>\n> Bright.\n>\n> - Cheap\n> - Small\n>\n> [Get it](https://a.example \"button\")", []string{`<section class="product"><figure class="picture"><img src="/media/a.png" alt="A lamp"></figure><h3>Lamp &lt;b&gt;</h3>`, `aria-label="4/5">★★★★☆</span>`, "<p>Bright.</p>", "<li>Cheap</li>", `class="button"`, "</section>"}, []string{"<b>", "blockquote", "[!"}},
+		"product, plain":   {"> [!product] Lamp", []string{`<section class="product"><h3>Lamp</h3>`, "</section>"}, []string{"stars", "figure"}},
+		"too many stars":   {"> [!PRODUCT] Lamp ★★★★★★", []string{"<h3>Lamp ★★★★★★</h3>"}, []string{"aria-label"}},
+		"header":           {"> [!HEADER] Hello\n>\n> ![](/media/a.png#wide)\n>\n> Words.", []string{`<section class="opener wide pictured"><figure class="picture wide"><img src="/media/a.png" alt=""></figure><div><h2>Hello</h2>`, "<p>Words.</p>", "</div></section>"}, []string{"#wide", "blockquote"}},
+		"header, plain":    {"> [!HEADER] Hello\n>\n> [Join](/subscribe \"signup\")", []string{`<section class="opener wide"><div><h2>Hello</h2>`, `<form class="signup"`}, []string{"pictured", "figure"}},
+		"bad picture":      {"> [!HEADER] Hello\n>\n> ![x](javascript:alert(1))", nil, []string{"javascript"}},
 		"unknown marker":   {"> [!OTHER]\n> Text", []string{"<blockquote>", "[!OTHER]"}, nil},
 		"quote":            {"> Plain", []string{"<blockquote>"}, []string{"aside"}},
 		"button":           {`[Get it](https://a.example/x?a=1&b=2 "button")`, []string{`<a class="button" href="https://a.example/x?a=1&amp;b=2">Get it</a>`}, nil},
@@ -101,5 +107,17 @@ func TestWhole(t *testing.T) {
 	}
 	if ownedblog.Whole(doc, "") != doc {
 		t.Error("changed without an address")
+	}
+}
+
+// Other places get words in place of a marker they would show as text.
+func TestCardsElsewhere(t *testing.T) {
+	p, err := content.ParseMarkdown([]byte("> [!PRODUCT] Lamp ★★★☆☆\n>\n> Bright.\n\n> [!HEADER] Hello\n>\n> Words.\n>\n> [Join](/subscribe \"signup\")\n\n> [!HEADER]\n>\n> [Join](/subscribe \"signup\")\n\n> [!TIP] Kept"), content.DefaultLimits())
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := strings.ReplaceAll(strings.TrimSpace(ownedblog.Markdown(ownedblog.Elsewhere(p.Document))), "> \n", ">\n")
+	if want := "> **Lamp** ★★★☆☆\n>\n> Bright.\n\n> **Hello**\n>\n> Words.\n\n> [!TIP] Kept"; got != want {
+		t.Errorf("got\n%s\nwant\n%s", got, want)
 	}
 }

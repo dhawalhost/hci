@@ -52,8 +52,8 @@ phase 4, but takes no payments.
 | Audio, video and file | Have | – | – | 25 MB each in the database, 95 MB with a bucket |
 | GIF search | No | S | 6 | Needs an outside service key |
 | Unsplash photos | No | S | 6 | Needs an outside service key |
-| Product card | No | S | 6 | |
-| Header card for landing pages | No | S | 6 | |
+| Product card | Have | – | – | Name, stars, picture, text and button. Written as `> [!PRODUCT] Name ★★★★☆` |
+| Header card for landing pages | Have | – | – | Large words, over a picture if you add one. No choice of colours or sizes |
 | HTML card | No | M | Skip | |
 | Sign-up form inside a post | Have | – | – | Can give a label |
 | Call to action, aimed at a group of readers | Have | – | – | A button inside a block for members, visitors or a label |
@@ -249,7 +249,7 @@ and deleting a post for good, which needs a decision because versions never chan
 Phase 3 is built.
 Phase 4 is built. Left over from it: everything about paying, which is phase 5. A label does the work of a tier until then.
 Phase 6 is built in five slices: files and media, the team, the social web, own themes and site features, and developer APIs.
-Left over from it: the product and header cards. GIF search and Unsplash wait for outside keys.
+Left over from it: GIF search and Unsplash, which wait for outside keys.
 
 ## Decisions needed before some phases
 

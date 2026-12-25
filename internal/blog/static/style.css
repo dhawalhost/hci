@@ -190,6 +190,29 @@ img.avatar { object-fit: cover; }
 .prose .toggle { margin: 0 0 1.5rem; border: 1px solid var(--line); border-radius: 8px; padding: 0 1.25rem; }
 .prose .toggle summary { padding: .85rem 0; font: 600 1.1rem/1.4 var(--sans); cursor: pointer; }
 .prose .toggle[open] summary { margin-bottom: .25rem; }
+.prose .product { margin: 0 0 1.75rem; padding: 1.25rem; border: 1px solid var(--line); border-radius: 8px; container: product / inline-size; }
+.prose .product::after { content: ""; display: block; clear: both; }
+.prose .product h3 { margin: 0 0 .25rem; }
+.prose .product .stars { margin-bottom: .75rem; color: var(--accent); font: 1.15rem/1.4 var(--sans); letter-spacing: .1em; }
+.prose .product .action { margin-bottom: 0; text-align: start; }
+.prose .product > :last-child { margin-bottom: 0; }
+.prose .product img { display: block; width: 100%; max-height: 22rem; object-fit: contain; }
+.prose .product figure { margin-bottom: 1.25rem; }
+@container product (min-width: 32rem) { .prose .product figure { float: inline-end; width: 38%; margin: 0; margin-inline-start: 1.5rem; } }
+.prose .opener { display: grid; margin-bottom: 2.5rem; overflow: hidden; border-radius: 8px; background: var(--panel); text-align: center; }
+.prose .opener > * { grid-area: 1 / 1; min-width: 0; }
+.prose .opener > div { z-index: 1; align-self: center; width: 100%; max-width: 44rem; margin-inline: auto; padding: clamp(2.5rem, 8vw, 5rem) 1.5rem; }
+.prose .opener h2 { margin: 0 0 1rem; font-size: clamp(2rem, 6vw, 3.25rem); line-height: 1.1; text-wrap: balance; }
+.prose .opener > div > :last-child { margin-bottom: 0; }
+.prose .opener form.signup { justify-content: center; border: 0; }
+/* Words over a picture: always light on dark, whatever the picture or the mode. */
+.prose .pictured { background: #1c1410; color: #fff; }
+.prose .pictured figure { position: relative; height: 100%; margin: 0; }
+.prose .pictured figure::after { content: ""; position: absolute; inset: 0; background: rgb(20 12 8 / .62); }
+.prose .pictured img { position: absolute; width: 100%; height: 100%; max-width: none; border-radius: 0; object-fit: cover; }
+.prose .pictured > div { padding-block: clamp(4rem, 12vw, 8rem); }
+.prose .pictured :is(h2, p) { color: #fff; }
+.prose .pictured a.button { background: #fff; color: #1c1410; }
 .prose .action { text-align: center; }
 .prose a.button { display: inline-block; padding: .7rem 1.5rem; border-radius: 8px; background: var(--accent); color: var(--bg); font: 600 1.05rem/1.4 var(--sans); text-decoration: none; }
 .prose a.button:hover { filter: brightness(1.1); }
