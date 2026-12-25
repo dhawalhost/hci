@@ -1,6 +1,6 @@
 # Using HCI
 
-What you can do in the editor and what readers see on the blog. It describes v0.5.0. To install HCI, see the
+What you can do in the editor and what readers see on the blog. It describes the current version. To install HCI, see the
 [README](../README.md#install). To compare with Ghost row by row, see [GHOST_FEATURES.md](GHOST_FEATURES.md).
 
 - [Writing](#writing)
@@ -10,6 +10,7 @@ What you can do in the editor and what readers see on the blog. It describes v0.
 - [Newsletters](#newsletters)
 - [Automations](#automations)
 - [Readers and comments](#readers-and-comments)
+- [Team](#team)
 - [Import and export](#import-and-export)
 - [Plugins](#plugins)
 - [Assistants](#assistants)
@@ -64,7 +65,8 @@ kept under More, Snippets.
   and the address of the original if the post first appeared elsewhere.
 
 In a Markdown file the same settings are frontmatter: `title`, `slug`, `description`, `tags`, `cover`, `date`,
-`type: page`, `access` (`members`, or a list such as `["label:Friends"]`), `search_title`, `search_description`, `social_image` and `canonical_url`.
+`type: page`, `access` (`members`, or a list such as `["label:Friends"]`),
+`authors` (short names from the team, such as `["ada-lovelace"]`), `search_title`, `search_description`, `social_image` and `canonical_url`.
 
 ## Publishing
 
@@ -83,8 +85,8 @@ published. A failed place does not hold up the others; Activity shows why and le
 Add places under More, Connections. Keys are encrypted and never shown again.
 
 - **Publish later:** choose a day and time, in your own time zone, for any set of places and for the email. The plan holds
-  one version. Saving in the editor moves it to the new one; a change by an assistant or a sync does not, and the page
-  says so. HCI tries five times, then tells you on the home page.
+  one version. Saving in the editor moves it to the new one; a change by a contributor, an assistant or a sync does not,
+  and the page says so. HCI tries five times, then tells you on the home page.
 - **Private link:** lets anyone with the link read the last saved version for 14 days, before it is public. You can stop it
   sooner.
 - **Take down** removes a post from a place. The post and its versions stay in HCI.
@@ -195,6 +197,32 @@ With accounts on, members can also answer each other, like, report, and edit or 
 for members or a label, and let what members write show at once. A member gets an email when you or somebody else answers.
 Reported comments are listed on their own. Deleting a comment that was answered removes its words and keeps the answers.
 
+## Team
+
+More, Team lists who can sign in. Add a person by name, email and role. They get an email with the address of the editor and
+sign in with that email, through the same service as you. That service must let them in too; with a Google client still in
+testing, add them there as a test user.
+
+| Role | Can |
+| --- | --- |
+| Contributor | Write drafts and ask for them to be published |
+| Author | Write, publish and schedule their own posts |
+| Editor | Change and publish every post, send it by email, approve requests, answer comments, see the readers |
+| Administrator | Everything else: subscribers, newsletters, appearance, connections, plugins, export and the team |
+| Owner | The same, and nobody can change or remove them here. Owners are set where HCI is installed |
+
+A change of role works at once. Contributors and authors see only posts that name them as an author.
+
+- **Written by:** on a post, an editor ticks one or more authors. Tick nobody to keep it in the blog's own name. Each author
+  gets a page at `/authors/name` once a post of theirs is live.
+- **Your profile:** your name, a few words, a website and a picture, as readers see them. Also which emails you want: comments,
+  requests to publish, answers to your requests, new subscribers. The address of the author page does not change with the name.
+- **Asking to publish:** a contributor presses **Ask to publish** and can leave a note. It waits under Approvals.
+- **Two people in one post:** the page says who else has it open, and if a newer version was saved. If both save, nothing is
+  lost; see [Versions and conflicts](#versions-and-conflicts).
+- **What people did:** under Activity, for administrators. Who did what and when, without the text.
+- **When somebody leaves:** remove them and they are out at once. Their posts and their name on them stay.
+
 ## Import and export
 
 Under More, Import and export:
@@ -221,7 +249,7 @@ must run on the same computer as HCI. To connect one, see [P4_PLAN.md](P4_PLAN.m
 
 ## What HCI does not do yet
 
-- More than one author, roles, following from Mastodon, your own themes, a public read API.
+- Following from Mastodon, your own themes, a public read API.
 - Payments of any kind.
 - Deleting a post for good.
 

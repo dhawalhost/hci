@@ -16,10 +16,13 @@ import (
 
 	"github.com/coreos/go-oidc/v3/oidc"
 	"golang.org/x/oauth2"
+
+	"github.com/dhawalhost/hci/internal/staff"
 )
 
 // Sign-in is OpenID Connect (authorization code with PKCE). HCI never sees a
-// password. Who may come in is an explicit list of verified email addresses.
+// password. Who may come in is an explicit list of verified email addresses: the
+// owners, named in the server's settings, and the staff they add.
 
 const (
 	sessionTTL = 12 * time.Hour
@@ -31,6 +34,8 @@ type session struct {
 	Email   string `json:"email"`
 	CSRF    string `json:"csrf"`
 	Expires int64  `json:"exp"`
+
+	Who staff.Person `json:"-"` // looked up on every request, never taken from the cookie
 }
 
 type loginState struct {
@@ -122,15 +127,18 @@ func (a *authenticator) readCookie(r *http.Request, purpose string, v any) bool 
 	return err == nil && json.Unmarshal(b, v) == nil
 }
 
-// session returns the signed-in user. The allow list is checked on every
-// request, so removing an address takes effect on restart, not at expiry.
+// session returns who signed in. Whether they may still come in is for the
+// caller to check.
 func (a *authenticator) session(r *http.Request) (session, bool) {
 	var s session
-	if !a.readCookie(r, "session", &s) || a.clock().Unix() >= s.Expires || !slices.Contains(a.allowed, s.Email) {
+	if !a.readCookie(r, "session", &s) || a.clock().Unix() >= s.Expires {
 		return session{}, false
 	}
 	return s, true
 }
+
+// owner reports whether the server's settings name this address.
+func (a *authenticator) owner(email string) bool { return slices.Contains(a.allowed, email) }
 
 func (a *authenticator) start(w http.ResponseWriter, r *http.Request) {
 	st := loginState{State: token(), Nonce: token(), Verifier: oauth2.GenerateVerifier(), Expires: a.clock().Add(loginTTL).Unix()}
@@ -143,38 +151,44 @@ var (
 	errNotAllowed = errors.New("this account is not allowed here")
 )
 
-func (a *authenticator) finish(w http.ResponseWriter, r *http.Request) error {
+// finish completes a sign-in. let decides whether this person may come in.
+func (a *authenticator) finish(w http.ResponseWriter, r *http.Request, let func(*session) bool) (session, error) {
 	var st loginState
 	ok := a.readCookie(r, "login", &st)
 	a.clearCookie(w, "login") // one use
 	q := r.URL.Query()
 	if !ok || a.clock().Unix() >= st.Expires || subtle.ConstantTimeCompare([]byte(q.Get("state")), []byte(st.State)) != 1 {
-		return errLogin
+		return session{}, errLogin
 	}
 	tok, err := a.oauth.Exchange(r.Context(), q.Get("code"), oauth2.VerifierOption(st.Verifier))
 	if err != nil {
-		return errLogin
+		return session{}, errLogin
 	}
 	raw, ok := tok.Extra("id_token").(string)
 	if !ok {
-		return errLogin
+		return session{}, errLogin
 	}
 	id, err := a.verifier.Verify(r.Context(), raw) // signature, issuer, audience, expiry
 	if err != nil || id.Nonce != st.Nonce {
-		return errLogin
+		return session{}, errLogin
 	}
 	var claims struct {
 		Email    string `json:"email"`
 		Verified bool   `json:"email_verified"`
 	}
 	if err := id.Claims(&claims); err != nil {
-		return errLogin
+		return session{}, errLogin
 	}
 	email := strings.ToLower(claims.Email)
-	if !claims.Verified || !slices.Contains(a.allowed, email) {
-		return errNotAllowed
+	sess := session{Subject: id.Subject, Email: email, CSRF: token(), Expires: a.clock().Add(sessionTTL).Unix()}
+	if !claims.Verified || !let(&sess) {
+		return session{}, errNotAllowed
 	}
-	a.setCookie(w, "session", session{Subject: id.Subject, Email: email, CSRF: token(),
-		Expires: a.clock().Add(sessionTTL).Unix()}, sessionTTL)
-	return nil
+	a.setCookie(w, "session", sess, sessionTTL)
+	return sess, nil
+}
+
+// home is the address of the editor, for an invitation.
+func (a *authenticator) home() string {
+	return strings.TrimSuffix(a.oauth.RedirectURL, "auth/callback")
 }

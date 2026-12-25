@@ -62,7 +62,7 @@ phase 4, but takes no payments.
 | Show or hide any block by reader type | Have | – | – | Members, people not signed in, or a label |
 | Snippets (saved blocks) | Have | – | – | |
 | Keyboard shortcuts | Have | – | – | Listed beside the text |
-| Who is editing now | No | M | 6 | Only useful with a team |
+| Who is editing now | Have | – | – | Says who else has the post open and if there is a newer version |
 
 Custom blocks must survive as Markdown, or posts stop syncing with DEV.to, WordPress and git. Each block needs a plain
 form for places that cannot show it.
@@ -81,7 +81,7 @@ form for places that cannot show it.
 | Excerpt, address, cover | Have | – | – | The address is fixed after the first save |
 | Change the publish date | Have | – | – | The date readers see; not in the future |
 | Choose a page template | No | M | 6 | |
-| Several authors on a post, author pages | No | M | 6 | Needs a team |
+| Several authors on a post, author pages | Have | – | – | `/authors/name`, with picture, text and website |
 | Post access: public, members, paid, chosen tiers | Have | – | – | Everybody, members, or members with chosen labels. Paid waits for phase 5 |
 | Delete a post for good | No | S | 1 | Conflicts with "revisions never change"; needs a decision |
 | Content filters, bulk edit | No | M | 6 | Bulk edit is from general knowledge |
@@ -204,9 +204,9 @@ not counted. If Cloudflare is ever told to cache whole pages, those views would 
 | --- | --- | --- | --- | --- |
 | Login | Have | – | – | Through a sign-in provider, for one owner |
 | Second factor, new-device check | Part | – | – | Belongs to the sign-in provider |
-| Activity log | Part | S | 6 | Shows publishing; Ghost also logs settings and staff |
-| Roles: owner, administrator, editor, author, contributor | No | L | 6 | |
-| Invite people, staff profiles, email alerts per person | No | M | 6 | |
+| Activity log | Have | – | – | Under Activity, What people did |
+| Roles: owner, administrator, editor, author, contributor | Have | – | – | A contributor asks, an editor approves |
+| Invite people, staff profiles, email alerts per person | Have | – | – | They sign in with the same provider as the owner |
 | Import from Ghost, Substack, Medium, WordPress and others | Have | – | – | Arrives as drafts. Pictures stay on the old site |
 | Export everything | Have | – | – | Latest version of each post; older versions are not in the file |
 
@@ -248,7 +248,7 @@ Phase 1 is built. Left over from it: tables and footnotes in the rich editor,
 and deleting a post for good, which needs a decision because versions never change.
 Phase 3 is built.
 Phase 4 is built. Left over from it: everything about paying, which is phase 5. A label does the work of a tier until then.
-Phase 6 is being built in slices. The first, files and media, is done. GIF search and Unsplash wait for outside keys.
+Phase 6 is being built in slices. The first two, files and media, and the team, are done. GIF search and Unsplash wait for outside keys.
 
 ## Decisions needed before some phases
 

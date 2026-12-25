@@ -697,6 +697,32 @@ setUpTimes();
 setUpSocialPicture();
 setUpFiles();
 
+// Say who else has this post open, and if there is a newer version already.
+function setUpOthers() {
+  const note = $("#others");
+  const base = $('#write input[name="base"]')?.value;
+  if (!note || !base) return;
+  const post = $("#write").getAttribute("action"); // this page may be the answer to something else
+  const ask = async () => {
+    if (document.hidden) return;
+    try {
+      const res = await fetch(`${post}/here`, { method: "POST", body: new URLSearchParams({ csrf, base }) });
+      if (!res.ok || !res.headers.get("Content-Type")?.includes("json")) return;
+      const { others, newer } = await res.json();
+      const names = (others || []).join(", ");
+      const text = [names && `${names} ${others.length > 1 ? "have" : "has"} this post open too.`,
+        newer && "There is a newer version. Open the post again before you change it."].filter(Boolean).join(" ");
+      if (note.textContent !== text) note.textContent = text;
+      note.hidden = !text;
+    } catch { /* offline: ask again later */ }
+  };
+  ask();
+  setInterval(ask, 20000);
+  document.addEventListener("visibilitychange", ask);
+}
+
+setUpOthers();
+
 // Do not lose writing by accident.
 const form = $("#write");
 if (form) {

@@ -33,6 +33,8 @@ type DocumentMetadata struct {
 	SocialImage       string `json:"social_image,omitempty"` // as Cover
 	// Access says who may read all of it; see AccessMembers. Empty: everybody.
 	Access []string `json:"access,omitempty"`
+	// Authors are the slugs of who wrote it, first one first. Empty: the blog's own author.
+	Authors []string `json:"authors,omitempty"`
 }
 
 // KindPage marks a document that stands on its own, such as "Now" or "Contact".

@@ -6,9 +6,9 @@
       <h1>{{.Post.Title}}</h1>
       {{with .Post.Description}}<p class="standfirst">{{.}}</p>{{end}}
       <div class="byline">
-        <span class="avatar" aria-hidden="true">{{initial .Site.Author}}</span>
+        {{if gt (len .Authors) 1}}<span class="faces">{{range .Authors}}{{template "face" .}}{{end}}</span>{{else}}{{range .Authors}}{{template "face" .}}{{end}}{{end}}
         <div>
-          <p>{{.Site.Author}}</p>
+          <p>{{if (index .Authors 0).Slug}}{{range $i, $a := .Authors}}{{if $i}}{{if eq (inc $i) (len $.Authors)}} and {{else}}, {{end}}{{end}}<a href="{{.Path}}">{{.Name}}</a>{{end}}{{else}}{{names .Authors}}{{end}}</p>
           <p class="meta">
             <time datetime="{{iso .Post.Published}}">{{date .Post.Published}}</time>
             <span>{{if .Gate}}{{lasts .Post}}{{else}}{{minutes .Post.HTML}} min read{{end}}</span>
@@ -39,10 +39,11 @@
       <h2>Get new posts by email</h2>
       {{template "signup" .}}
     </section>{{end}}
-    <div class="author">
-      <span class="avatar" aria-hidden="true">{{initial .Site.Author}}</span>
-      <div><p>Written by {{.Site.Author}}</p><p class="about"><a href="/about">About the author</a></p></div>
+    {{range .Authors}}<div class="author">
+      {{template "face" .}}
+      <div><p>Written by {{.Name}}</p>{{with .Bio}}<p class="about">{{.}}</p>{{end}}<p class="about"><a href="{{.Path}}">{{if .Slug}}More by {{.Name}}{{else}}About the author{{end}}</a></p></div>
     </div>
+    {{end}}
     {{if or .Older .Newer}}<nav class="beside" aria-label="Posts before and after">
       {{with .Older}}<a href="{{.Path}}" rel="prev"><span>Before this</span>{{.Title}}</a>{{end}}
       {{with .Newer}}<a href="{{.Path}}" rel="next"><span>After this</span>{{.Title}}</a>{{end}}

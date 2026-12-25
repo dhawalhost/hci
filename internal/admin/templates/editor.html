@@ -8,11 +8,12 @@
     <span id="status" class="status" role="status">{{if .History}}Version {{(index .History 0).Sequence}}{{else}}{{if .Form.Page}}New page{{else}}New draft{{end}}{{end}}</span>
     <button form="write" class="pill quiet" name="do" value="preview" formaction="{{.Action}}#preview">Preview</button>
     <button form="write" class="pill" name="do" value="save">Save</button>
-    {{if and .ID .Targets}}<button form="publish" class="pill hot" name="do" value="publish">Publish</button>{{end}}
+    {{if and .ID .Targets}}{{if $p.May "author"}}<button form="publish" class="pill hot" name="do" value="publish">Publish</button>{{else}}<button form="ask" class="pill hot">Ask to publish</button>{{end}}{{end}}
   </div>
 </div>
 <div class="wrap desk">
   <div class="writing">
+    <p id="others" class="notice" role="status" hidden></p>
     {{if .Restored}}<p class="notice">This is the text of version {{.Restored}}. Save to make it the latest.</p>{{end}}
     <div id="coverbox" class="coverbox">{{if .Form.Cover}}<img src="{{.Form.Cover}}" alt="Cover picture">{{end}}</div>
     <input form="write" type="hidden" id="cover" name="cover" value="{{.Form.Cover}}">
@@ -30,14 +31,22 @@
 {{.Form.Body}}</textarea>
   </div>
   <aside id="publishing">
-    {{if .ID}}<div class="margin"><h2>Publishing</h2>
+    {{if and .ID (not ($p.May "author"))}}<div class="margin"><h2>Publishing</h2>
+    {{range .Asked}}<p>{{.Destination}}: {{if eq (words .Status) "pending"}}waiting for an editor{{else if eq (words .Status) "approved"}}approved{{else if eq (words .Status) "rejected"}}not approved{{else}}a newer version was asked for{{end}}, <span class="when">{{date .Created}}</span></p>{{end}}
+    <p class="hint">An editor reads the last version you saved, then publishes it.</p>
+    <form id="ask" method="post" action="{{.Action}}/ask">{{template "csrf" $p}}<input type="hidden" name="base" value="{{.Base}}">
+      {{range .Targets}}<label class="check"><input type="checkbox" name="destination" value="{{.ID}}"{{if .Offer}} checked{{end}}> <strong>{{.Name}}</strong></label>
+      <p><span class="state s-{{.Status}}">{{if .Behind}}changes not published{{else}}{{label .Status}}{{end}}</span>{{if .URL}} <a href="{{.URL}}" rel="noreferrer" target="_blank">View it</a>{{end}}</p>{{end}}
+      <label class="field">Note for the editor <textarea name="note" rows="3" maxlength="2000"></textarea></label>
+    </form></div>
+    {{else if .ID}}<div class="margin"><h2>Publishing</h2>
     <p class="hint">Publishes the last saved version to every ticked place.</p>
     <form id="publish" method="post" action="{{.Action}}/publish">
       <input type="hidden" name="csrf" value="{{$p.CSRF}}"><input type="hidden" name="base" value="{{.Base}}"><input type="hidden" name="nonce" value="{{.Nonce}}">
       {{range .Targets}}<div class="target">
         <label class="check"><input type="checkbox" name="destination" value="{{.ID}}"{{if .Offer}} checked{{end}}> <strong>{{.Name}}</strong></label>
         <p><span class="state s-{{.Status}}">{{if .Behind}}changes not published{{else}}{{label .Status}}{{end}}</span>
-        {{if .URL}} <a href="{{.URL}}" rel="noreferrer" target="_blank">View it</a>{{end}}</p>{{with .Readers}}<p><a href="{{.}}">Readers of this post</a></p>{{end}}
+        {{if .URL}} <a href="{{.URL}}" rel="noreferrer" target="_blank">View it</a>{{end}}</p>{{if $p.May "editor"}}{{with .Readers}}<p><a href="{{.}}">Readers of this post</a></p>{{end}}{{end}}
         {{if and .Devto (or (not .Exists) .Draft)}}<label class="check"><input type="checkbox" name="draft" value="1" checked> Keep as draft on DEV.to (untick to make it public)</label>{{end}}
         {{if .Exists}}<button class="pill danger" form="down-{{.ID}}">Take down</button>{{end}}
       </div>{{end}}
@@ -45,9 +54,9 @@
     {{range .Targets}}{{if .Exists}}<form id="down-{{.ID}}" method="post" action="{{$p.Editor.Action}}/takedown">
       <input type="hidden" name="csrf" value="{{$p.CSRF}}"><input type="hidden" name="base" value="{{$p.Editor.Base}}"><input type="hidden" name="nonce" value="{{$p.Editor.Nonce}}"><input type="hidden" name="destination" value="{{.ID}}">
     </form>{{end}}{{end}}
-    <p class="hint"><a href="/connections">Connect another place</a></p>
-    <p class="hint"><a href="/sources?post={{.ID}}">Sources of this post</a></p></div>
-    {{if .Targets}}<div class="margin" id="later"><h2>Publish later</h2>
+    {{if $p.May "administrator"}}<p class="hint"><a href="/connections">Connect another place</a></p>{{end}}
+    {{if $p.May "editor"}}<p class="hint"><a href="/sources?post={{.ID}}">Sources of this post</a></p>{{end}}</div>
+    {{end}}{{if and .ID ($p.May "author")}}{{if .Targets}}<div class="margin" id="later"><h2>Publish later</h2>
     {{with .Plan}}{{if .Problem}}<p class="problem">This did not go as planned. {{.Problem}}</p>
     {{else}}<p>Version {{.Version}} goes out {{if .Places}}{{else}}by email {{end}}on <time class="localtime" datetime="{{local .At}}">{{date .At}}</time>{{if .Places}} to {{end}}{{range $i, $n := .Places}}{{if $i}}, {{end}}{{$n}}{{end}}{{if and .Email .Places}}, and by email{{end}}.</p>
     {{if .Stale}}<p class="problem">There is a newer version. Set the time again to send that one.</p>{{end}}{{end}}
@@ -74,17 +83,22 @@
     <p><a href="{{$p.Editor.Action}}/email">See how it would look</a></p>
     {{else}}<p class="hint">{{.Active}} subscriber{{if gt .Active 1}}s{{end}}. Nothing is sent until you say so on the next page.</p>
     <p><a class="pill" href="{{$p.Editor.Action}}/email">Prepare the email</a></p>{{end}}</div>{{end}}
-    {{if and .Gift $p.CanShare}}<div class="margin" id="gift"><h2>Gift link</h2>
+    {{if $p.May "editor"}}{{if and .Gift $p.CanShare}}<div class="margin" id="gift"><h2>Gift link</h2>
     {{if .GiftURL}}<p><code class="secret">{{.GiftURL}}</code></p>{{end}}
     <p class="hint">Anyone with the link can read the whole post. Opened {{.Gift.Opens}} time{{if ne .Gift.Opens 1}}s{{end}}.</p>
     {{if not .GiftURL}}<form method="post" action="{{.Action}}/gift"><input type="hidden" name="csrf" value="{{$p.CSRF}}"><p><button class="pill">Make a new link</button></p></form>{{end}}
     <form method="post" action="{{.Action}}/ungift"><input type="hidden" name="csrf" value="{{$p.CSRF}}"><p><button class="pill danger">Stop the link</button></p></form></div>
     {{else if .CanGift}}<div class="margin" id="gift"><h2>Gift link</h2>
     <p class="hint">A link that opens this whole post for anyone, without signing in. It works until you stop it.</p>
-    <form method="post" action="{{.Action}}/gift"><input type="hidden" name="csrf" value="{{$p.CSRF}}"><p><button class="pill">Make a link</button></p></form></div>{{end}}
-    <div class="margin"><h2>History</h2>
+    <form method="post" action="{{.Action}}/gift"><input type="hidden" name="csrf" value="{{$p.CSRF}}"><p><button class="pill">Make a link</button></p></form></div>{{end}}{{end}}
+    {{end}}{{if .ID}}<div class="margin"><h2>History</h2>
     <ol class="history">{{range .History}}<li><a href="{{$p.Editor.Action}}?rev={{.ID}}">Version {{.Sequence}}</a> <span>{{date .CreatedAt}}</span></li>{{end}}</ol></div>
     {{else}}<div class="margin"><p class="hint">Save the post first. Then you can publish it.</p></div>{{end}}
+    {{if .Writers}}<details class="margin" id="authors"{{if .Form.Authors}} open{{end}}><summary>Written by</summary>
+      <input form="write" type="hidden" name="written" value="1">
+      {{range .Writers}}<label class="check"><input form="write" type="checkbox" name="author" value="{{.Slug}}"{{if .On}} checked{{end}}> {{.Name}}</label>{{end}}
+      <p class="hint">Tick nobody to keep it in the blog's own name. Save and publish to change what readers see.</p>
+    </details>{{end}}
     {{if .CanLimit}}{{$f := .Form}}<details class="margin" id="who"{{if .Form.Access}} open{{end}}><summary>Who can read it</summary>
       <input form="write" type="hidden" name="limits" value="1">
       <label class="check"><input form="write" type="radio" name="for" value=""{{if not .Form.Access}} checked{{end}}> Everybody</label>
@@ -92,7 +106,7 @@
       {{if .Labels}}<label class="check"><input form="write" type="radio" name="for" value="label"{{if .Form.ForLabels}} checked{{end}}> Members with one of these labels</label>
       <div class="under">{{range .Labels}}<label class="check"><input form="write" type="checkbox" name="access" value="{{.Key}}"{{if .On}} checked{{end}}> {{.Name}}</label>{{end}}</div>{{end}}
       {{if .AccountsOn}}<p class="hint">Others see the title, the summary and the text above “End of the public part”. Add that line with / where you want it. Save and publish to change who can read it.</p>
-      {{else}}<p class="hint">Readers cannot sign in yet. <a href="/accounts">Turn on accounts</a> before you publish a post for members.</p>{{end}}
+      {{else}}<p class="hint">Readers cannot sign in yet. {{if $p.May "administrator"}}<a href="/accounts">Turn on accounts</a>{{else}}An administrator has to turn on accounts{{end}} before you publish a post for members.</p>{{end}}
     </details>{{end}}
     <details class="margin"{{if or .Form.SearchTitle .Form.SearchDescription .Form.Canonical .Form.SocialImage .Form.Date}} open{{end}}><summary>Date, search and social</summary>
       <label class="field">Date readers see <input form="write" type="date" name="date" value="{{.Form.Date}}"></label>

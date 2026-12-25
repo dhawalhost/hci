@@ -1,0 +1,28 @@
+{{define "body"}}{{$p := .}}<div class="wrap page narrow">{{with .Team}}{{$t := .}}{{with .One}}
+{{if and (not $t.Self) ($p.May "administrator")}}<p class="up"><a href="/team">Team</a></p>{{end}}
+<h1 class="heading long">{{if $t.Self}}Your profile{{else}}{{.Called}}{{end}}</h1>
+<p class="lede">{{.Email}}, {{.Role}}{{if .Removed}}, left {{date .Removed}}{{end}}</p>
+{{if and (not .Removed) (or $t.Self (ne .Role.String "owner"))}}
+<form class="panel" method="post" action="{{if $t.Self}}/me{{else}}/team/{{.ID}}{{end}}" enctype="multipart/form-data">{{template "csrf" $p}}
+  <h2>What readers see</h2>
+  <label class="field">Name <input name="name" value="{{.Name}}" maxlength="60" required autocomplete="name"></label>
+  <label class="field">About {{if $t.Self}}you{{else}}them{{end}} <textarea name="bio" rows="3" maxlength="500">{{.Bio}}</textarea></label>
+  <label class="field">Website <input type="url" name="website" value="{{.Website}}" maxlength="500" placeholder="https://"></label>
+  <div class="pick">{{if .Picture}}<img src="{{.Picture}}" alt="">{{end}}<label class="field">Picture <input type="file" name="picture" accept="image/jpeg,image/png,image/gif,image/webp"></label>{{if .Picture}}<label class="check"><input type="checkbox" name="picture_remove" value="1"> Remove</label>{{end}}</div>
+  {{if .Slug}}<p class="hint">Posts name {{if $t.Self}}you{{else}}them{{end}} as an author, with a page at {{if $t.AuthorURL}}<a href="{{$t.AuthorURL}}" target="_blank" rel="noreferrer">/authors/{{.Slug}}</a>{{else}}/authors/{{.Slug}}{{end}} once one is published. The address stays when the name changes.</p>
+  {{else}}<p class="hint">With a name, you can be chosen as the author of a post.</p>{{end}}
+  {{if not $t.Self}}{{template "roles" $t}}{{end}}
+  <p><button class="pill hot">Save</button></p>
+</form>{{end}}
+{{if $t.Self}}<section class="panel"><h2>Emails to you</h2>
+{{if $t.Mail}}<form method="post" action="/me/alerts">{{template "csrf" $p}}
+  <label class="check"><input type="checkbox" name="comments" value="1"{{if .Alerts.Comments}} checked{{end}}> when somebody comments on {{if $p.May "editor"}}a post{{else}}one of your posts{{end}}</label>
+  {{if $p.May "editor"}}<label class="check"><input type="checkbox" name="requests" value="1"{{if .Alerts.Requests}} checked{{end}}> when somebody asks to publish</label>{{end}}
+  {{if $p.May "administrator"}}<label class="check"><input type="checkbox" name="sign_ups" value="1"{{if .Alerts.SignUps}} checked{{end}}> when somebody subscribes</label>{{end}}
+  {{if not ($p.May "author")}}<label class="check"><input type="checkbox" name="answers" value="1"{{if .Alerts.Answers}} checked{{end}}> when an editor decides on your request</label>{{end}}
+  <p class="hint">Sent to {{.Email}}, at most once every ten minutes, with everything new in it.</p>
+  <p><button class="pill">Save</button></p></form>
+{{else}}<p class="hint">This blog does not send email yet.</p>{{end}}</section>
+{{else if and (not .Removed) (ne .Role.String "owner")}}
+<form class="panel" method="post" action="/team/{{.ID}}/remove">{{template "csrf" $p}}<p class="hint">They can no longer sign in. Their posts stay, with their name.</p><button class="pill danger">Remove from the team</button></form>{{end}}
+{{end}}{{end}}</div>{{end}}

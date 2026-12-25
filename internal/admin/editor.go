@@ -23,6 +23,7 @@ import (
 	"github.com/dhawalhost/hci/internal/identity"
 	"github.com/dhawalhost/hci/internal/newsletter"
 	"github.com/dhawalhost/hci/internal/publishing"
+	"github.com/dhawalhost/hci/internal/staff"
 )
 
 // form is what the writer types.
@@ -34,7 +35,8 @@ type form struct {
 	SearchTitle, SearchDescription string
 	Canonical, SocialImage         string
 
-	Access []string // who may read all of it; empty: everybody
+	Access  []string // who may read all of it; empty: everybody
+	Authors []string // slugs; empty: the blog's own author
 }
 
 // ForLabels reports whether only members with some label may read it.
@@ -82,6 +84,9 @@ type editorPage struct {
 	Views      []audience
 	Gift       *newsletter.Gift
 	GiftURL    string // a gift link just made
+
+	Writers []writer      // who can be an author
+	Asked   []approvalRow // requests to publish it
 }
 
 func formFrom(r *http.Request) form {
@@ -183,6 +188,9 @@ func compose(f form, old string) ([]byte, error) {
 	if !slices.Equal(f.Access, was.Access) {
 		set("access", f.Access, len(f.Access) == 0)
 	}
+	if !slices.Equal(f.Authors, was.Authors) {
+		set("authors", f.Authors, len(f.Authors) == 0)
+	}
 	// A value HCI could not read was never shown, so an empty field must not delete it.
 	for _, x := range []struct{ key, now, was string }{{"search_title", f.SearchTitle, was.SearchTitle},
 		{"search_description", f.SearchDescription, was.SearchDescription}, {"canonical_url", f.Canonical, was.CanonicalURL},
@@ -221,7 +229,7 @@ func formOf(rev content.Revision, slug string) form {
 	if slug == "" {
 		slug = m.Slug
 	}
-	return form{Access: more.Access, Title: m.Title, Slug: slug, Description: m.Description, Tags: strings.Join(m.Tags, ", "), Cover: m.Cover, Body: body,
+	return form{Access: more.Access, Authors: more.Authors, Title: m.Title, Slug: slug, Description: m.Description, Tags: strings.Join(m.Tags, ", "), Cover: m.Cover, Body: body,
 		Page: more.Kind == content.KindPage, Date: day(more.Date), SearchTitle: more.SearchTitle, SearchDescription: more.SearchDescription,
 		Canonical: more.CanonicalURL, SocialImage: more.SocialImage}
 }
@@ -298,6 +306,10 @@ func plain(f form) bool {
 func (s *server) show(w http.ResponseWriter, sess session, status int, title, msg string, e *editorPage) {
 	e.Plain = plain(e.Form)
 	e.Nonce = token()
+	if sess.Who.Role < staff.Editor {
+		// Email goes to everybody at once, so it is for editors.
+		e.Mail, e.Gift, e.Writers = nil, nil, nil
+	}
 	s.render(w, status, "editor", page{Title: title, Email: sess.Email, CSRF: sess.CSRF, Message: msg, Editor: e})
 }
 
@@ -325,6 +337,10 @@ func (s *server) list(w http.ResponseWriter, r *http.Request, sess session) {
 	if keep[show] == nil {
 		show = ""
 	}
+	if sess.Who.Role < staff.Editor {
+		all = slices.DeleteFunc(all, func(e Entry) bool { return !mine(sess.Who, e.Authors) })
+		cols = slices.DeleteFunc(cols, func(c column) bool { return c.Key == emailPlace })
+	}
 	rows := makeRows(all, cols)
 	b := &board{Columns: cols, Legend: legend, Headline: headline(rows), Nonce: token()}
 	p := page{Title: "Posts", Email: sess.Email, CSRF: sess.CSRF, Section: "posts", Query: q, Show: show, Home: &homePage{Board: b}}
@@ -348,7 +364,15 @@ func (s *server) list(w http.ResponseWriter, r *http.Request, sess session) {
 		}
 	}
 	b.Picked = pick(b.Rows, cols, query.Get("pick"), query)
-	if s.svc.Data.Pool != nil {
+	if b.Picked != nil && sess.Who.Role < staff.Editor {
+		if b.Picked.Link == "/activity" {
+			b.Picked.Link, b.Picked.LinkText = b.Picked.Post, "Open the post"
+		}
+		if sess.Who.Role < staff.Author && b.Picked.Send != "" {
+			b.Picked.Send, b.Picked.Link, b.Picked.LinkText = "", b.Picked.Post, "Ask to publish it"
+		}
+	}
+	if s.svc.Data.Pool != nil && sess.Who.Role >= staff.Editor {
 		if p.Home.Todo, err = s.svc.Data.Todo(r.Context(), s.ws); err != nil {
 			s.fail(w, r, sess, err, "")
 			return
@@ -361,12 +385,12 @@ func (s *server) list(w http.ResponseWriter, r *http.Request, sess session) {
 }
 
 func (s *server) newPost(w http.ResponseWriter, r *http.Request, sess session) {
-	title, page := "New post", r.URL.Query().Get("type") == content.KindPage
+	title, page := "New post", r.URL.Query().Get("type") == content.KindPage && sess.Who.Role >= staff.Editor
 	if page {
 		title = "New page"
 	}
-	e := &editorPage{Action: "/new", Form: form{Page: page}}
-	if err := s.access(r.Context(), e); err != nil {
+	e := &editorPage{Action: "/new", Form: form{Page: page, Authors: first(sess)}}
+	if err := errors.Join(s.access(r.Context(), e), s.writers(r.Context(), e)); err != nil {
 		s.fail(w, r, sess, err, "")
 		return
 	}
@@ -378,8 +402,10 @@ func (s *server) createPost(w http.ResponseWriter, r *http.Request, sess session
 	if f.Slug == "" {
 		f.Slug = slugify(f.Title)
 	}
+	f.Authors = authorsOf(r, sess, first(sess))
+	f.Page = f.Page && sess.Who.Role >= staff.Editor // a page takes an address of the blog's own
 	e := &editorPage{Action: "/new", Form: f}
-	if err := s.access(r.Context(), e); err != nil {
+	if err := errors.Join(s.access(r.Context(), e), s.writers(r.Context(), e)); err != nil {
 		s.fail(w, r, sess, err, f.Body)
 		return
 	}
@@ -466,7 +492,7 @@ func (s *server) load(ctx context.Context, assetID, rev identity.ID) (content.As
 	} else if e.Mail, err = s.mail(ctx, e.Targets, assetID); err != nil {
 		return asset, head, e, err
 	}
-	return asset, head, e, errors.Join(s.later(ctx, e, assetID), s.access(ctx, e))
+	return asset, head, e, errors.Join(s.later(ctx, e, assetID), s.access(ctx, e), s.writers(ctx, e))
 }
 
 var destinationNames = map[string]string{ownedblog.Kind: "Blog", "devto": "DEV.to", "wordpress": "WordPress", "ghost": "Ghost", "hashnode": "Hashnode"}
@@ -528,10 +554,21 @@ func (s *server) editPost(w http.ResponseWriter, r *http.Request, sess session) 
 		s.fail(w, r, sess, err, "")
 		return
 	}
+	if sess.Who.Role < staff.Author {
+		if e.Asked, err = s.asked(r.Context(), id); err != nil {
+			s.fail(w, r, sess, err, "")
+			return
+		}
+	}
 	msg := ""
 	switch q := r.URL.Query(); {
+	case q.Get("asked") != "":
+		msg = "Asked. An editor reads it and publishes it."
 	case q.Get("saved") != "":
 		msg = "Saved. Not public until you publish."
+		if sess.Who.Role < staff.Author {
+			msg = "Saved. Not public until an editor publishes it."
+		}
 	case q.Get("queued") != "":
 		msg = "Sent for publishing. It usually takes a few seconds."
 	case q.Get("planned") != "":
@@ -561,8 +598,9 @@ func (s *server) savePost(w http.ResponseWriter, r *http.Request, sess session) 
 	if r.PostForm.Get("limits") == "" {       // the choice was not on the form
 		f.Access = e.Form.Access
 	}
+	f.Authors = authorsOf(r, sess, e.Form.Authors)
 	e.Form = f
-	if err := s.access(r.Context(), e); err != nil {
+	if err := errors.Join(s.access(r.Context(), e), s.writers(r.Context(), e)); err != nil {
 		s.fail(w, r, sess, err, f.Body)
 		return
 	}
@@ -610,13 +648,16 @@ func (s *server) savePost(w http.ResponseWriter, r *http.Request, sess session) 
 		// Keep the writer's text on screen. The base stays old, so saving again
 		// cannot silently replace the other change.
 		e.Base = base.String()
+		whose := "Resolve it under Conflicts. "
+		if sess.Who.Role < staff.Editor {
+			whose = "An editor can put the two together. "
+		}
 		s.show(w, sess, http.StatusConflict, asset.Title,
-			"This post was changed somewhere else after you opened it, so your version did not replace it. "+
-				"Resolve it under Conflicts. "+
+			"This post was changed somewhere else after you opened it, so your version did not replace it. "+whose+
 				"Your version is kept in the history. Open the latest version in a new tab and copy your changes across.", e)
 		return
 	}
-	if err := s.follow(r.Context(), id, res.Revision.ID, f, string(html)); err != nil {
+	if err := s.follow(r.Context(), sess, id, res.Revision.ID, f, string(html)); err != nil {
 		s.fail(w, r, sess, err, f.Body)
 		return
 	}

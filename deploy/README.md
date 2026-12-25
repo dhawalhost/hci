@@ -128,6 +128,9 @@ kubectl -n hci create secret generic hci-admin --from-literal=HCI_ADMIN_OIDC_CLI
 ```
 Set `admin.enabled: true` and `admin.allowedEmails` in `values.yaml`, add the `write` DNS record, and sync.
 
+`admin.allowedEmails` names the owners only. Add everybody else in the editor, under More, Team. Your sign-in provider must
+also let them in: a Google client whose consent screen is in testing admits only the test users listed there.
+
 To connect DEV.to from the editor, create the key that encrypts stored provider keys:
 
 ```bash

@@ -201,7 +201,16 @@ func TestE2EServer(t *testing.T) {
 	sent := make(chan struct{})
 	go func() { defer close(sent); sender.Run(ctx, 100*time.Millisecond) }()
 	defer func() { stop(); <-sent }()
-	serve(os.Getenv("HCI_E2E_MAIL_ADDR"), box)
+	aside := http.NewServeMux()
+	aside.Handle("/", box)
+	// Says who signs in next. Without an address it is the owner again.
+	aside.HandleFunc("POST /as", func(_ http.ResponseWriter, r *http.Request) {
+		idp.claims = nil
+		if email := r.URL.Query().Get("email"); email != "" {
+			idp.claims = map[string]any{"sub": email, "email": email}
+		}
+	})
+	serve(os.Getenv("HCI_E2E_MAIL_ADDR"), aside)
 	// Fixed days in the past, so the Readers page looks the same on every run.
 	for _, sql := range []string{
 		`INSERT INTO visit_days (workspace_id, day) SELECT $1, d::date FROM generate_series('2026-02-01'::date, '2026-03-02', interval '1 day') d`,

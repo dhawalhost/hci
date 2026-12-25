@@ -28,6 +28,7 @@ import (
 	"github.com/dhawalhost/hci/internal/plugins"
 	"github.com/dhawalhost/hci/internal/publishing"
 	"github.com/dhawalhost/hci/internal/secrets"
+	"github.com/dhawalhost/hci/internal/staff"
 )
 
 //go:embed templates/*.html static/admin.css static/editor.js
@@ -62,6 +63,7 @@ type Entry struct {
 	Mailed  bool       // and by email
 	Version int64      // number of the latest saved revision
 	Head    string     // id of that revision
+	Authors []string   // slugs of who wrote it
 }
 
 // State is how one post stands at one destination.
@@ -175,7 +177,7 @@ func NewHandler(ctx context.Context, c Config, svc Services, log *slog.Logger, c
 			}
 			return string(st)
 		}, "date": func(t time.Time) string { return t.UTC().Format("2 Jan 2006 15:04") + " UTC" }}
-	for _, name := range []string{"signin", "home", "editor", "message", "connections", "activity", "conflicts", "conflict", "sources", "source", "approvals", "approval", "subscribers", "plugins", "plugin", "appearance", "comments", "snippets", "files", "transfer", "readers", "person", "newsletters", "newsletter", "automations", "automation", "email", "accounts"} {
+	for _, name := range []string{"signin", "home", "editor", "message", "connections", "activity", "conflicts", "conflict", "sources", "source", "approvals", "approval", "subscribers", "plugins", "plugin", "appearance", "comments", "snippets", "files", "transfer", "readers", "person", "newsletters", "newsletter", "automations", "automation", "email", "accounts", "team", "member", "log"} {
 		t, err := template.New("layout.html").Funcs(funcs).ParseFS(bundled, "templates/layout.html", "templates/"+name+".html")
 		if err != nil {
 			return nil, err
@@ -252,6 +254,7 @@ func NewHandler(ctx context.Context, c Config, svc Services, log *slog.Logger, c
 		s.memberRoutes(mux)
 	}
 	if svc.Data.Pool != nil {
+		s.teamRoutes(mux)
 		mux.HandleFunc("GET /comments", s.signedIn(s.comments))
 		mux.HandleFunc("POST /comments", s.signedIn(s.openComments))
 		mux.HandleFunc("POST /comments/{id}", s.signedIn(s.decideComment))
@@ -344,8 +347,9 @@ func (s *server) upload(w http.ResponseWriter, r *http.Request) {
 // signedIn guards every page that reads or changes content. Writes also need the
 // session's CSRF token and, if the browser says where it came from, this origin.
 func (s *server) signedIn(next handler) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		sess, ok := s.auth.session(r)
+	return func(raw http.ResponseWriter, r *http.Request) {
+		sess, ok := s.session(r)
+		w := &desk{ResponseWriter: raw, who: sess.Who}
 		if r.Method == http.MethodPost {
 			limit := int64(maxForm)
 			if r.URL.Path == "/import" && ok {
@@ -375,16 +379,24 @@ func (s *server) signedIn(next handler) http.HandlerFunc {
 			s.render(w, http.StatusOK, "signin", page{Title: "Sign in"})
 			return
 		}
+		if !s.may(w, r, sess) {
+			return
+		}
 		next(w, r, sess)
+		if w.status < http.StatusBadRequest {
+			s.note(r, sess, w.detail)
+		}
 	}
 }
 
 func (s *server) callback(w http.ResponseWriter, r *http.Request) {
-	if err := s.auth.finish(w, r); err != nil {
+	sess, err := s.auth.finish(w, r, func(sess *session) bool { return s.enter(r.Context(), sess) })
+	if err != nil {
 		s.log.Warn("sign-in refused", "reason", err.Error())
 		s.message(w, r, http.StatusForbidden, session{}, "Not signed in", strings.ToUpper(err.Error()[:1])+err.Error()[1:]+".", "")
 		return
 	}
+	s.note(r, sess, "")
 	http.Redirect(w, r, "/", http.StatusSeeOther)
 }
 
@@ -422,12 +434,16 @@ type page struct {
 	Snippets    *snippetsPage
 	Files       *filesPage
 	Transfer    *transferPage
+	Team        *teamPage
+	Log         *logPage
 	Open        string // the bundled plugin whose form was just submitted
 	Plugin      *pluginPage
 
 	CanShare   bool // drafts can be shown on the blog by a private link
 	HasPlugins bool // the menu shows Plugins
 	HasFiles   bool
+	HasTeam    bool
+	Me         staff.Person // who is looking
 
 	Waiting, Asking, Clashing, Commented int // menu marks
 	BlogURL, Blog                        string
@@ -439,13 +455,22 @@ type tab struct {
 	Current   bool
 }
 
+// May reports whether the person looking has at least this role.
+func (p page) May(role string) bool { return p.Me.Role >= staff.RoleOf(role) }
+
 func (s *server) render(w http.ResponseWriter, status int, name string, p page) {
+	if d, ok := w.(*desk); ok {
+		p.Me = d.who
+	}
 	if p.Email != "" && p.Editor == nil {
 		p.BlogURL, p.Blog = s.svc.BlogURL, s.svc.BlogTitle
 		if p.Blog == "" {
 			p.Blog = "Editor"
 		}
-		s.badges(&p)
+		if p.May("editor") {
+			s.badges(&p)
+		}
+		p.HasTeam = s.svc.Data.Pool != nil
 		p.HasPlugins, p.HasFiles = s.svc.Plugins != nil, s.svc.Files != nil
 	}
 	p.CanShare = s.svc.Data.Pool != nil && s.svc.BlogURL != ""

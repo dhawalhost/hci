@@ -524,3 +524,23 @@ Items marked **[review]** need an owner ruling; they are not blocking.
      browser and saves a new picture; the old one stays for earlier versions of the post.
 165. **WordPress, Ghost and Hashnode now get whole addresses for uploaded pictures and files.** They got `/media/…`
      before, which is broken anywhere but on the blog. Only DEV.to had this right.
+
+## Team (2026-12-25)
+
+166. **Owners stay in the configuration, everybody else is in the database.** `HCI_ADMIN_ALLOWED_EMAILS` names the owners, as
+     before, so nobody can lock them out or make themselves one from the editor. The rest are rows an administrator adds.
+     People are looked up on every request, so a new role or a removal works at once, without signing out.
+167. **What a route needs is one list, and what is not listed is for administrators.** A page somebody forgets to add is then
+     closed, not open. A test checks that the lists name real routes. Contributors and authors reach only posts that name
+     them as an author; only an editor can change who the authors are.
+168. **Authors are part of a version, as short names (`authors` in the metadata).** The names, texts and pictures come from the
+     profile when the page is drawn, so a changed name shows on old posts. The short name never changes. Posts without the
+     field keep the blog's own name, and their hashes do not change. People who leave are marked, never deleted, so a
+     byline keeps its name.
+169. **A contributor asks through the same approvals as an assistant.** A set time and a private link follow only versions
+     saved by somebody who may publish, so an edit nobody has read never goes out by itself. If the plan includes an email,
+     only an editor's version moves it.
+170. **The activity log says who, what and when.** It holds no text, no keys and no network addresses, and leaves out what the
+     programs do by themselves. An action still succeeds if its line cannot be written; that failure goes to the program's log.
+171. **The public blog's database role can read six columns of `staff`**: workspace, short name, name, text, picture and
+     website. It cannot read email addresses or roles.

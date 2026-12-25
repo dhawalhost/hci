@@ -45,13 +45,14 @@ func scanPost(row pgx.Row, extra ...any) (Post, error) {
 		SearchDescription string    `json:"search_description"`
 		SocialImage       string    `json:"social_image"`
 		Access            []string  `json:"access"`
+		Authors           []string  `json:"authors"`
 	}
 	if err := json.Unmarshal(meta, &m); err != nil {
 		return p, err
 	}
 	p.Description, p.Tags, p.Cover = m.Description, m.Tags, m.Cover
 	p.Page, p.Original, p.SocialImage = m.Kind == content.KindPage, m.CanonicalURL, m.SocialImage
-	p.Access = m.Access
+	p.Access, p.Authors = m.Access, m.Authors
 	p.SearchTitle, p.SearchDescription = m.SearchTitle, m.SearchDescription
 	if !m.Date.IsZero() {
 		p.Published = m.Date
@@ -181,4 +182,14 @@ func (s PostgresStore) Click(ctx context.Context, code string, who []byte) (stri
 func (s PostgresStore) Joined(ctx context.Context, email, path string, who []byte) error {
 	_, err := s.Pool.Exec(ctx, `SELECT blog_joined($1,$2,$3,$4)`, s.WorkspaceID, email, path, who)
 	return err
+}
+
+// Authors lists everybody who can be named on a post, also those who left. It
+// needs SELECT on some columns of staff (migration 000029).
+func (s PostgresStore) Authors(ctx context.Context) ([]Author, error) {
+	rows, err := s.Pool.Query(ctx, `SELECT slug, name, bio, picture, website FROM staff WHERE workspace_id=$1 AND slug IS NOT NULL`, s.WorkspaceID)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowToStructByPos[Author])
 }

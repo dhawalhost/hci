@@ -1,0 +1,19 @@
+{{define "body"}}{{$p := .}}<div class="wrap page narrow">{{with .Team}}
+<h1 class="heading">Team</h1>
+<p class="lede">The people who can sign in here. A change of role works at once.</p>
+<ul class="cards">{{range .Here}}<li>
+  <h2><a href="{{if eq .ID $p.Me.ID}}/me{{else}}/team/{{.ID}}{{end}}">{{.Called}}</a></h2>
+  <p>{{.Role}}{{if .Name}}, {{.Email}}{{end}}{{if eq .ID $p.Me.ID}}, you{{end}}</p>
+  <p class="hint">{{if .Seen}}Last here {{date .Seen}}{{else}}Has not signed in yet{{end}}</p>
+</li>{{end}}</ul>
+<section class="panel"><h2>Add somebody</h2>
+<form method="post" action="/team">{{template "csrf" $p}}
+  <label class="field">Name <input name="name" maxlength="60" required autocomplete="off"></label>
+  <label class="field">Email they sign in with <input type="email" name="email" maxlength="254" required autocomplete="off"></label>
+  {{template "roles" .}}
+  <p class="hint">{{if .Mail}}They get an email with the address of this editor.{{else}}Tell them the address of this editor yourself.{{end}} The service you sign in with must also let that address in.</p>
+  <button class="pill hot">Add</button>
+</form></section>
+{{if .Left}}<section class="panel"><h2>No longer here</h2><ul class="cards">{{range .Left}}<li><p>{{.Called}}, left {{date .Removed}}. {{if .Slug}}Posts keep the name.{{end}}</p></li>{{end}}</ul>
+<p class="hint">To bring somebody back, add their address again.</p></section>{{end}}
+{{end}}</div>{{end}}

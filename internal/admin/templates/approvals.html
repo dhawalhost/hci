@@ -1,6 +1,6 @@
 {{define "body"}}<div class="wrap page">
 <h1 class="heading">Approvals</h1>
-<p class="lede">What an assistant asked you to publish. Nothing goes out until you approve it.</p>
+<p class="lede">What an assistant or a contributor asked to publish. Nothing goes out until you approve it.</p>
 {{if .Approvals}}<ul class="cards">{{range .Approvals}}<li>
   <h2><a href="/approvals/{{.ID}}">{{.Title}}</a></h2>
   <p><strong>{{.Destination}}</strong> <span class="state s-{{.Status}}">{{.Status}}</span> asked by {{.By}} <span class="when">{{date .Created}}</span></p>

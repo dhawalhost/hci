@@ -3,7 +3,7 @@
 <p class="lede">{{.By}} asks to publish version {{.Sequence}} to {{.Destination}}. {{if not .Pending}}<span class="state s-{{.Status}}">{{.Status}}</span> {{end}}<a href="/posts/{{.Asset}}">Open the post</a></p>
 {{if .Stale}}<p class="problem">The post changed after this request, so it cannot be approved.</p>{{end}}
 {{range .Warnings}}<p class="problem">{{.}}</p>{{end}}
-{{if .Note}}<h2>The assistant's review</h2><p>Written by the assistant, not checked.</p><p class="note">{{.Note}}</p>{{end}}
+{{if .Note}}{{if .Agent}}<h2>The assistant's review</h2><p>Written by the assistant, not checked.</p>{{else}}<h2>Note from {{.By}}</h2>{{end}}<p class="note">{{.Note}}</p>{{end}}
 <dl>
   <dt>Address</dt><dd>{{.Form.Slug}}</dd>
   {{with .Form.Description}}<dt>Description</dt><dd>{{.}}</dd>{{end}}

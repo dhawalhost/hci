@@ -169,7 +169,7 @@ func (s *server) markdown(w http.ResponseWriter, r *http.Request, slug string) {
 	w.Header().Set("Cache-Control", "public, max-age=60")
 	// The page is the one search engines should list.
 	w.Header().Set("Link", "<"+s.at(p)+`>; rel="canonical"`)
-	_, _ = w.Write([]byte("# " + p.Title + "\n\n" + s.site.Author + ", " + p.Published.UTC().Format(time.DateOnly) +
+	_, _ = w.Write([]byte("# " + p.Title + "\n\n" + names(s.writtenBy(p, s.authors(r.Context()))) + ", " + p.Published.UTC().Format(time.DateOnly) +
 		"\n" + s.at(p) + "\n\n" + body))
 }
 

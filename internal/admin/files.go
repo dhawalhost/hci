@@ -87,9 +87,12 @@ func (s *server) fileUses(ctx context.Context) (map[string][]pageLink, error) {
 // fromScript guards requests that the editor's script makes. The CSRF token
 // travels in a header, which another site cannot set.
 func (s *server) fromScript(r *http.Request) (int, string) {
-	sess, ok := s.auth.session(r)
+	sess, ok := s.session(r)
 	if !ok {
 		return http.StatusUnauthorized, "You are signed out. Sign in again in another tab."
+	}
+	if sess.Who.Role < needs(r.Pattern) {
+		return http.StatusForbidden, "Your role does not allow that."
 	}
 	if o := r.Header.Get("Origin"); (o != "" && o != s.base.Scheme+"://"+s.base.Host) ||
 		subtle.ConstantTimeCompare([]byte(r.Header.Get("X-CSRF-Token")), []byte(sess.CSRF)) != 1 {

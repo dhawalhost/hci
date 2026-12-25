@@ -43,6 +43,7 @@ type desk struct {
 	srv, site string
 	dest      string
 	runner    *schedule.Runner
+	idp       *provider
 }
 
 func newDesk(t *testing.T) *desk {
@@ -104,7 +105,7 @@ func newDesk(t *testing.T) *desk {
 	}
 	jar, _ := cookiejar.New(nil)
 	d := &desk{t: t, db: db, me: browser{t, srv.URL, &http.Client{Jar: jar}}, srv: srv.URL, site: public.URL, dest: dest.ID.String(), runner: runner,
-		blog: browser{t, public.URL, &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}}
+		idp: idp, blog: browser{t, public.URL, &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}}
 	d.me.do("GET", "/login", nil, "")
 	_, page, _ := d.me.do("GET", "/new", nil, "")
 	d.csrf = field(t, page, "csrf")

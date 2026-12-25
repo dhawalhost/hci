@@ -1,5 +1,6 @@
 {{define "body"}}{{$p := .}}<div class="wrap page">
 <h1 class="heading">Activity</h1>
+{{template "activitynav" .}}
 <p class="lede">The latest 100 publishing jobs. <a href="/activity">Reload</a></p>
 {{if .Activity}}<ul class="log">{{range .Activity}}<li>
   <a class="title" href="/posts/{{.Asset}}">{{.Title}}</a>

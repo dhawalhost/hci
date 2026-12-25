@@ -55,6 +55,7 @@ type page struct {
 	Type        string // Open Graph type
 	Posts       []Post
 	Post        Post
+	Authors     []Author // who wrote the post
 	Body        template.HTML
 	Topics      []string
 	Topic       string
@@ -129,6 +130,8 @@ func NewHandler(site Site, store Store, log *slog.Logger, ping func(context.Cont
 		"topicPath":  func(t string) string { return "/topics/" + url.PathEscape(t) },
 		"seriesPath": func(t string) string { return "/series/" + url.PathEscape(t) },
 		"labels":     labels,
+		"names":      names,
+		"bare":       func(u string) string { return strings.TrimSuffix(strings.TrimPrefix(u, "https://"), "/") },
 		"seriesOf":   seriesName,
 		"sized":      sized,
 		"stops":      stops,
@@ -142,7 +145,7 @@ func NewHandler(site Site, store Store, log *slog.Logger, ping func(context.Cont
 			return a.UTC().Format(time.DateOnly) == b.UTC().Format(time.DateOnly)
 		},
 	}
-	for _, name := range []string{"home", "post", "about", "missing", "search", "subscribe", "archive", "series", "signin", "account"} {
+	for _, name := range []string{"home", "post", "about", "missing", "search", "subscribe", "archive", "series", "signin", "account", "author"} {
 		t, err := template.New("layout.html").Funcs(funcs).ParseFS(files, "templates/layout.html", "templates/cards.html", "templates/signup.html", "templates/"+name+".html")
 		if err != nil {
 			return nil, err
@@ -169,6 +172,7 @@ func NewHandler(site Site, store Store, log *slog.Logger, ping func(context.Cont
 	mux.HandleFunc("GET /site.css", s.siteStyle)
 	mux.HandleFunc("GET /covers/{name}", s.cover)
 	mux.HandleFunc("GET /about", s.aboutPage)
+	mux.HandleFunc("GET /authors/{slug}", s.author)
 	mux.HandleFunc("GET /search", s.search)
 	mux.HandleFunc("GET /archive", s.archive)
 	mux.HandleFunc("GET /series/{name}", s.series)
@@ -334,7 +338,7 @@ func (s *server) topicFeed(w http.ResponseWriter, r *http.Request) {
 	name, posts, _, ok := s.aboutTopic(w, r)
 	if ok {
 		at := s.site.BaseURL + "/topics/" + url.PathEscape(name)
-		s.writeFeed(w, name+" · "+s.site.Title, at, at+"/feed.xml", posts[:min(feedLimit, len(posts))])
+		s.writeFeed(w, r, name+" · "+s.site.Title, at, at+"/feed.xml", posts[:min(feedLimit, len(posts))])
 	}
 }
 
@@ -427,7 +431,7 @@ func (s *server) article(ctx context.Context, p Post) page {
 	}
 	title := first(p.SearchTitle, p.Title+" · "+s.site.Title)
 	v := page{Title: title, Description: first(p.SearchDescription, p.Description), Canonical: first(p.Original, s.at(p)),
-		Type: "article", Post: p, Image: s.absolute(first(p.SocialImage, p.Cover)),
+		Type: "article", Post: p, Authors: s.writtenBy(p, s.authors(ctx)), Image: s.absolute(first(p.SocialImage, p.Cover)),
 		Body: template.HTML(s.fitted(ctx, p.HTML))} // #nosec G203 -- produced by ownedblog.Render
 	kind := "BlogPosting"
 	if p.Page {
@@ -435,7 +439,7 @@ func (s *server) article(ctx context.Context, p Post) page {
 	}
 	data := map[string]any{"@context": "https://schema.org", "@type": kind, "headline": p.Title, "name": p.Title, "url": v.Canonical,
 		"datePublished": p.Published.UTC().Format(time.RFC3339), "dateModified": p.Updated.UTC().Format(time.RFC3339),
-		"author":    map[string]any{"@type": "Person", "name": s.site.Author, "url": s.site.BaseURL + "/about"},
+		"author":    s.credit(v.Authors),
 		"publisher": map[string]any{"@type": "Organization", "name": s.site.Title, "url": s.site.BaseURL + "/"}}
 	if v.Description != "" {
 		data["description"] = v.Description
@@ -512,7 +516,7 @@ func (s *server) draft(w http.ResponseWriter, r *http.Request) {
 	}
 	// The address is a secret: do not hand it to the places the draft links to.
 	w.Header().Set("Referrer-Policy", "no-referrer")
-	s.render(w, r, http.StatusOK, "post", page{Title: p.Title + " · draft", Type: "article", Hidden: true, Post: p,
+	s.render(w, r, http.StatusOK, "post", page{Title: p.Title + " · draft", Type: "article", Hidden: true, Post: p, Authors: s.writtenBy(p, nil),
 		Body: template.HTML(s.fitted(r.Context(), p.HTML))}) // #nosec G203 -- produced by ownedblog.Render
 }
 
@@ -556,16 +560,21 @@ type atomLink struct {
 }
 
 type atomEntry struct {
-	Title     string   `xml:"title"`
-	ID        string   `xml:"id"`
-	Link      atomLink `xml:"link"`
-	Published string   `xml:"published"`
-	Updated   string   `xml:"updated"`
-	Summary   string   `xml:"summary,omitempty"`
+	Title     string       `xml:"title"`
+	ID        string       `xml:"id"`
+	Link      atomLink     `xml:"link"`
+	Published string       `xml:"published"`
+	Updated   string       `xml:"updated"`
+	Summary   string       `xml:"summary,omitempty"`
+	Authors   []atomPerson `xml:"author"` // none: the feed's own
 	Content   struct {
 		Type string `xml:"type,attr"`
 		Body string `xml:",chardata"`
 	} `xml:"content"`
+}
+
+type atomPerson struct {
+	Name string `xml:"name"`
 }
 
 type atomFeed struct {
@@ -584,12 +593,12 @@ func (s *server) feed(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	s.writeFeed(w, s.site.Title, s.site.BaseURL+"/", s.site.BaseURL+"/feed.xml", list)
+	s.writeFeed(w, r, s.site.Title, s.site.BaseURL+"/", s.site.BaseURL+"/feed.xml", list)
 }
 
-func (s *server) writeFeed(w http.ResponseWriter, title, home, self string, list []Post) {
+func (s *server) writeFeed(w http.ResponseWriter, r *http.Request, title, home, self string, list []Post) {
 	f := atomFeed{Title: title, ID: home, Author: s.site.Author, Links: []atomLink{{Href: home}, {Href: self, Rel: "self"}}}
-	newest := time.Unix(0, 0)
+	newest, known := time.Unix(0, 0), s.authors(r.Context())
 	for _, p := range list {
 		if p.Updated.After(newest) {
 			newest = p.Updated
@@ -597,6 +606,11 @@ func (s *server) writeFeed(w http.ResponseWriter, title, home, self string, list
 		e := atomEntry{Title: p.Title, ID: s.at(p), Link: atomLink{Href: s.at(p)},
 			Published: p.Published.UTC().Format(time.RFC3339), Updated: p.Updated.UTC().Format(time.RFC3339),
 			Summary: p.Description}
+		if len(p.Authors) > 0 {
+			for _, a := range s.writtenBy(p, known) {
+				e.Authors = append(e.Authors, atomPerson{a.Name})
+			}
+		}
 		// Feed readers need whole addresses.
 		e.Content.Type, e.Content.Body = "html", ownedblog.Whole(ownedblog.Portable(p.HTML), s.site.BaseURL)
 		if len(p.Access) > 0 {
@@ -637,6 +651,18 @@ func (s *server) sitemap(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
+	wrote := map[string]bool{}
+	for _, p := range list {
+		for _, a := range p.Authors {
+			wrote[a] = wrote[a] || !p.Page
+		}
+	}
+	for slug, a := range s.authors(r.Context()) {
+		if wrote[slug] {
+			set.URLs = append(set.URLs, sitemapURL{Loc: s.site.BaseURL + a.Path()})
+		}
+	}
+	slices.SortFunc(set.URLs[3:], func(a, b sitemapURL) int { return strings.Compare(a.Loc, b.Loc) })
 	for _, p := range list {
 		if p.Original != "" {
 			continue // search engines should list the original

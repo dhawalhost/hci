@@ -210,6 +210,14 @@ func splitFrontmatter(text string, lim Limits) (*frontmatter, string, error) {
 		return nil, "", &ParseError{`access must be "members", or "label:" with a name`}
 	}
 	fm.meta.Access = access
+	if v, present := obj["authors"]; present {
+		// Other tools write names here, which are not ours to match.
+		if a, ok := readAuthors(v); ok {
+			fm.meta.Authors = a
+		} else {
+			fm.warnings = append(fm.warnings, ParseWarning{Kind: "frontmatter_value", Detail: "authors must be a list of slugs; kept only in original frontmatter"})
+		}
+	}
 	// Other tools use "type" for their own kinds, so only "page" means anything here.
 	if v, _ := obj["type"].(string); v == KindPage {
 		fm.meta.Kind = KindPage

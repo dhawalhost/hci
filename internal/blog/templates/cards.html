@@ -12,3 +12,4 @@
   {{if .SignIn}}<p><a class="button" href="/sign-in?back={{.Back}}">Sign in or create an account</a></p>{{end}}
 </aside>
 {{end}}{{end}}
+{{define "face"}}{{if .Picture}}<img class="avatar" src="{{sized .Picture 640}}" alt="" loading="lazy">{{else}}<span class="avatar" aria-hidden="true">{{initial .Name}}</span>{{end}}{{end}}

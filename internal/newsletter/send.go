@@ -50,7 +50,7 @@ func (s *Sender) Run(ctx context.Context, every time.Duration) {
 
 // Once sends one batch of each kind of email that is due.
 func (s *Sender) Once(ctx context.Context) error {
-	return errors.Join(s.signIns(ctx), s.confirmations(ctx), s.tests(ctx), s.posts(ctx), s.automations(ctx), s.replies(ctx), s.alerts(ctx))
+	return errors.Join(s.signIns(ctx), s.confirmations(ctx), s.tests(ctx), s.posts(ctx), s.automations(ctx), s.replies(ctx), s.alerts(ctx), s.staffAlerts(ctx))
 }
 
 func (s *Sender) site() Site {

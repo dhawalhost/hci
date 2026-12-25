@@ -17,6 +17,7 @@ type approvalRow struct {
 	Title       string
 	Destination string
 	By          string
+	Agent       bool // an assistant asked, not a person
 	Status      publishing.RequestStatus
 	Created     time.Time
 }
@@ -50,7 +51,7 @@ func (s *server) describe(ctx context.Context, v publishing.Request, names map[i
 	if title == "" {
 		title = asset.Title
 	}
-	return approvalRow{ID: v.ID, Title: title, Destination: names[v.DestinationID], By: v.RequestedBy.ID,
+	return approvalRow{ID: v.ID, Title: title, Destination: names[v.DestinationID], By: v.RequestedBy.ID, Agent: v.RequestedBy.Type == publishing.ActorAgent,
 		Status: v.Status, Created: v.CreatedAt}, f, rev.Sequence, nil
 }
 
@@ -80,6 +81,11 @@ func (s *server) approvals(w http.ResponseWriter, r *http.Request, sess session)
 		s.fail(w, r, sess, err, "")
 		return
 	}
+	called, err := s.called(r.Context())
+	if err != nil {
+		s.fail(w, r, sess, err, "")
+		return
+	}
 	p := page{Title: "Approvals", Email: sess.Email, CSRF: sess.CSRF, Section: "approvals"}
 	for _, v := range all {
 		row, _, _, err := s.describe(r.Context(), v, names)
@@ -87,6 +93,7 @@ func (s *server) approvals(w http.ResponseWriter, r *http.Request, sess session)
 			s.fail(w, r, sess, err, "")
 			return
 		}
+		row.By = called(row.By)
 		p.Approvals = append(p.Approvals, row)
 	}
 	s.render(w, http.StatusOK, "approvals", p)
@@ -123,10 +130,12 @@ func (s *server) showApproval(w http.ResponseWriter, r *http.Request, sess sessi
 		return
 	}
 	asset, err := s.svc.Content.GetAsset(r.Context(), s.ws, v.AssetID)
-	if err != nil {
+	called, err2 := s.called(r.Context())
+	if err := errors.Join(err, err2); err != nil {
 		s.fail(w, r, sess, err, "")
 		return
 	}
+	row.By = called(row.By)
 	a := &approvalPage{approvalRow: row, Asset: v.AssetID, Sequence: seq, Note: v.Note, Form: f,
 		Devto: kinds[v.DestinationID] == "devto", Draft: true,
 		Stale:   asset.HeadRevisionID == nil || *asset.HeadRevisionID != v.RevisionID,

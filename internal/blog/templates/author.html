@@ -1,0 +1,14 @@
+{{define "main"}}{{with index .Authors 0}}
+<div class="column">
+  <header class="person">
+    {{template "face" .}}
+    <div>
+      <h1 class="heading">{{.Name}}</h1>
+      {{with .Bio}}<p class="standfirst">{{.}}</p>{{end}}
+      {{with .Website}}<p class="meta"><a href="{{.}}" rel="me noreferrer">{{bare .}}</a></p>{{end}}
+    </div>
+  </header>
+  <p class="found">{{len $.Posts}} {{if eq (len $.Posts) 1}}post{{else}}posts{{end}}</p>
+  <ol class="feed">{{range $.Posts}}{{template "card" .}}{{end}}</ol>
+</div>
+{{end}}{{end}}

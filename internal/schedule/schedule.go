@@ -67,9 +67,10 @@ func (b Book) Put(ctx context.Context, i Item) error {
 	return err
 }
 
-// Follow makes a waiting post go out with a newer version, one its owner has just saved.
-func (b Book) Follow(ctx context.Context, ws, asset, revision string) error {
-	_, err := b.Pool.Exec(ctx, `UPDATE scheduled_posts SET revision_id=$3 WHERE workspace_id=$1 AND asset_id=$2`, ws, asset, revision)
+// Follow makes a waiting post go out with a newer version, one just saved by somebody
+// who may publish. If it also goes out by email, they must be allowed to send that too.
+func (b Book) Follow(ctx context.Context, ws, asset, revision string, mayEmail bool) error {
+	_, err := b.Pool.Exec(ctx, `UPDATE scheduled_posts SET revision_id=$3 WHERE workspace_id=$1 AND asset_id=$2 AND ($4 OR NOT email)`, ws, asset, revision, mayEmail)
 	return err
 }
 

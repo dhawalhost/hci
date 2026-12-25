@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -70,6 +71,9 @@ func ValidateDocument(doc CanonicalDocument, lim Limits) error {
 	}
 	if err := validAccess(m.Access); err != nil {
 		return invalid("metadata.access", err.Error())
+	}
+	if !validAuthors(m.Authors) {
+		return invalid("metadata.authors", "must be at most 10 different slugs")
 	}
 	if utf8.RuneCountInString(m.SearchTitle) > lim.MaxTitleRunes {
 		return invalid("metadata.search_title", "too long")
@@ -219,4 +223,33 @@ func validCover(c string) bool {
 		return false
 	}
 	return strings.HasPrefix(c, "https://") || (strings.HasPrefix(c, "/media/") && !strings.Contains(c, ".."))
+}
+
+const maxAuthors = 10
+
+func validAuthors(slugs []string) bool {
+	for i, a := range slugs {
+		if !validSlug(a) || slices.Contains(slugs[:i], a) {
+			return false
+		}
+	}
+	return len(slugs) <= maxAuthors
+}
+
+// readAuthors reads the frontmatter's authors: a slug, or a list of them.
+func readAuthors(v any) ([]string, bool) {
+	var out []string
+	switch t := v.(type) {
+	case string:
+		out = []string{t}
+	case []any:
+		for _, e := range t {
+			s, ok := e.(string)
+			if !ok {
+				return nil, false
+			}
+			out = append(out, s)
+		}
+	}
+	return out, validAuthors(out)
 }

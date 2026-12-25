@@ -17,6 +17,7 @@ import (
 	"github.com/dhawalhost/hci/internal/adapters/ownedblog"
 	"github.com/dhawalhost/hci/internal/identity"
 	"github.com/dhawalhost/hci/internal/schedule"
+	"github.com/dhawalhost/hci/internal/staff"
 )
 
 // plan is a post waiting for its time, as the editor shows it.
@@ -73,13 +74,14 @@ func (s *server) later(ctx context.Context, e *editorPage, id identity.ID) error
 	return err
 }
 
-// follow keeps the plan and the private link on the version the owner just saved.
-// Nobody else's edit moves them.
-func (s *server) follow(ctx context.Context, id, revision identity.ID, f form, html string) error {
-	if s.svc.Data.Pool == nil || revision.IsZero() {
+// follow keeps the plan and the private link on the version just saved by somebody
+// who may publish. A contributor's, an assistant's or a sync's edit does not move
+// them: that would send out what nobody has read.
+func (s *server) follow(ctx context.Context, sess session, id, revision identity.ID, f form, html string) error {
+	if s.svc.Data.Pool == nil || revision.IsZero() || sess.Who.Role < staff.Author {
 		return nil
 	}
-	if err := s.book().Follow(ctx, s.ws.String(), id.String(), revision.String()); err != nil {
+	if err := s.book().Follow(ctx, s.ws.String(), id.String(), revision.String(), sess.Who.Role >= staff.Editor); err != nil {
 		return err
 	}
 	_, err := s.svc.Data.Pool.Exec(ctx, `UPDATE draft_links SET title=$3, description=$4, cover=$5, html=$6, updated_at=now()
@@ -142,7 +144,7 @@ func (s *server) setTime(w http.ResponseWriter, r *http.Request, sess session) {
 		return
 	}
 	item := schedule.Item{Workspace: s.ws.String(), Asset: id.String(), Revision: head.ID.String(), At: at,
-		Draft: r.PostForm.Get("draft") != "", Email: r.PostForm.Get("email") != "" && !e.Form.Page}
+		Draft: r.PostForm.Get("draft") != "", Email: r.PostForm.Get("email") != "" && !e.Form.Page && sess.Who.Role >= staff.Editor}
 	_, act := actor(sess)
 	item.Actor = act.ID
 	wanted := r.PostForm["destination"]
