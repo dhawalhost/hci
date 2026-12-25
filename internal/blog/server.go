@@ -252,7 +252,7 @@ func NewHandler(site Site, store Store, log *slog.Logger, ping func(context.Cont
 		return nil, err
 	}
 	mux.HandleFunc("GET /", s.otherwise)
-	return secure(s.withReader(mux)), nil
+	return secure(remember(s.withReader(mux))), nil
 }
 
 // secure sets headers that hold even if the renderer were to let markup through:
@@ -337,6 +337,7 @@ func (s *server) home(w http.ResponseWriter, r *http.Request) {
 	if s.elsewhere(w, r, social.Actor(s.site.BaseURL)) {
 		return
 	}
+	s.ahead(r, true, false)
 	chosen := s.settings(r.Context())
 	if s.frontPage(w, r, chosen.Home) {
 		return
@@ -353,6 +354,7 @@ func (s *server) home(w http.ResponseWriter, r *http.Request) {
 
 // aboutTopic lists the posts on the topic in the address. ok is false once it has answered.
 func (s *server) aboutTopic(w http.ResponseWriter, r *http.Request) (name string, posts, all []Post, ok bool) {
+	s.ahead(r, true, false)
 	all, err := s.store.List(r.Context(), listLimit)
 	if err != nil {
 		s.fail(w, r, err)
@@ -429,6 +431,7 @@ func (s *server) post(w http.ResponseWriter, r *http.Request) {
 
 // showPost draws a post. draft is a comment being handed back to its writer.
 func (s *server) showPost(w http.ResponseWriter, r *http.Request, status int, slug string, draft *talk) {
+	s.ahead(r, true, true)
 	p, err := s.store.Get(r.Context(), slug)
 	if err != nil {
 		s.gone(w, r, err)
@@ -519,6 +522,7 @@ func shares(title, at string) []Link {
 // page serves a page at /its-name. A post asked for that way, as other blogs
 // address them, is sent to where it lives.
 func (s *server) page(w http.ResponseWriter, r *http.Request) {
+	s.ahead(r, false, true)
 	chosen := s.settings(r.Context())
 	if c, ok := chosen.collection(r.PathValue("page")); ok {
 		s.showCollection(w, r, c)

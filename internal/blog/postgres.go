@@ -71,10 +71,6 @@ func scanPost(row pgx.Row, extra ...any) (Post, error) {
 	return p, nil
 }
 
-func (s PostgresStore) List(ctx context.Context, limit int) ([]Post, error) {
-	return s.list(ctx, false, limit)
-}
-
 // Pages lists the live pages, by title.
 func (s PostgresStore) Pages(ctx context.Context) ([]Post, error) {
 	pages, err := s.list(ctx, true, listLimit)
@@ -157,17 +153,6 @@ func (s PostgresStore) Markdown(ctx context.Context, slug string) (string, error
 	return ownedblog.Markdown(ownedblog.Elsewhere(doc)), nil
 }
 
-// SiteKey reads a value the owner published for third parties to check (see
-// migration 000022). It needs SELECT on site_keys (role hci_blog).
-func (s PostgresStore) SiteKey(ctx context.Context, name string) (string, bool, error) {
-	var v string
-	err := s.Pool.QueryRow(ctx, `SELECT value FROM site_keys WHERE workspace_id=$1 AND name=$2`, s.WorkspaceID, name).Scan(&v)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return "", false, nil
-	}
-	return v, err == nil, err
-}
-
 // VisitKey, Visit, Click and Joined need only their functions (migration 000025).
 func (s PostgresStore) VisitKey(ctx context.Context) (key []byte, err error) {
 	err = s.Pool.QueryRow(ctx, `SELECT blog_visit_key($1)`, s.WorkspaceID).Scan(&key)
@@ -190,14 +175,4 @@ func (s PostgresStore) Click(ctx context.Context, code string, who []byte) (stri
 func (s PostgresStore) Joined(ctx context.Context, email, path string, who []byte) error {
 	_, err := s.Pool.Exec(ctx, `SELECT blog_joined($1,$2,$3,$4)`, s.WorkspaceID, email, path, who)
 	return err
-}
-
-// Authors lists everybody who can be named on a post, also those who left. It
-// needs SELECT on some columns of staff (migration 000029).
-func (s PostgresStore) Authors(ctx context.Context) ([]Author, error) {
-	rows, err := s.Pool.Query(ctx, `SELECT slug, name, bio, picture, website FROM staff WHERE workspace_id=$1 AND slug IS NOT NULL`, s.WorkspaceID)
-	if err != nil {
-		return nil, err
-	}
-	return pgx.CollectRows(rows, pgx.RowToStructByPos[Author])
 }

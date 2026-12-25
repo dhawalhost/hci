@@ -648,3 +648,7 @@ Items marked **[review]** need an owner ruling; they are not blocking.
 211. **`/effect` on the blog gives the effect in use, or an empty stylesheet.** The portfolio links to it, so one switch in the
      editor serves every site and the portfolio needs no release to turn snow on or off. It loads after the page, so the
      portfolio does not wait for the blog. The address has no `.css`, because Cloudflare keeps those for four hours.
+212. **A page of the blog reads each thing once, and what it can at the same time.** The database may be far from the server, so
+     what counts is the number of trips made one after another. The first setting asked for brings all of them, and the posts
+     and authors are read alongside. Nothing is kept after the request, so a change still shows on the next one, with any
+     number of copies of the blog running. A test counts the trips.
