@@ -23,7 +23,7 @@ type Collection struct {
 }
 
 func (c Collection) holds(p Post) bool {
-	return len(c.Topics) == 0 || slices.ContainsFunc(labels(p.Tags), func(t string) bool { return slices.Contains(c.Topics, t) })
+	return len(c.Topics) == 0 || slices.ContainsFunc(c.Topics, func(t string) bool { return about(p, t) })
 }
 
 func (c Collection) check() error {

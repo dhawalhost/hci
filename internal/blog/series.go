@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/dhawalhost/hci/internal/content"
 )
 
 // Two tags change how a post is shown rather than what it is about:
@@ -32,11 +34,16 @@ func Labels(tags []string) []string { return labels(tags) }
 func labels(tags []string) []string {
 	var out []string
 	for _, t := range tags {
-		if t != featuredTag && !strings.HasPrefix(t, seriesPrefix) {
+		if t != featuredTag && !strings.HasPrefix(t, seriesPrefix) && !content.HiddenTag(t) {
 			out = append(out, t)
 		}
 	}
 	return out
+}
+
+// about reports whether p is on a topic, a hidden one too.
+func about(p Post, topic string) bool {
+	return slices.Contains(labels(p.Tags), topic) || slices.Contains(p.Hidden, topic)
 }
 
 // Series is a run of posts meant to be read in order, oldest first.

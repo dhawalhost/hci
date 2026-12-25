@@ -22,6 +22,9 @@ What you can do in the editor and what readers see on the blog. It describes the
 live, behind, failed or not sent. **Readers** has the figures, **Subscribers** the mailing list. Everything else is under
 **More**.
 
+Press Ctrl/⌘ K on any page to jump: type part of a post's title, a topic or the name of a page, and press Enter. While you
+write it can also save, preview, or take you to the Publish button. On a phone it is **Jump to…** under **More**.
+
 ## Writing
 
 Press **Write**. Type in the rich editor, or switch to Markdown. A post with something the rich editor would change, such
@@ -81,7 +84,9 @@ kept under More, Snippets.
   [set up a bucket](../deploy/README.md#files). Whoever has a file's address can open it, so do not rely on
   members-only posts to keep one private.
 - **Topics:** separated by commas. Two are special: `featured` puts the post first on the home page, and `series: Name`
-  makes it a part of a series.
+  makes it a part of a series. A topic that begins with `#`, such as `#later`, is hidden from readers and from copies elsewhere.
+  Use it to sort your posts, or to choose what a collection or the podcast holds. In a Markdown file, write it in quotes:
+  `tags: [go, "#later"]`.
 - **Pages:** More, New page. A page lives at `/name` instead of `/posts/name` and stays out of the list of posts.
 - **Date, search and social:** the date readers see, a title and summary for search engines, a picture for shared links,
   and the address of the original if the post first appeared elsewhere.

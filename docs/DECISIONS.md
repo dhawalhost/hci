@@ -622,3 +622,10 @@ Items marked **[review]** need an owner ruling; they are not blocking.
 202. **Boxes of a task list become ☐ and ☑ outside the blog:** in emails, feeds, the content API's HTML and copies on Ghost and
      WordPress. Mail programs and other sites often drop form fields, and then done and not done look the same. Places that
      take Markdown get it as it was written.
+203. **A topic that begins with # is hidden**, as in Ghost. The blog keeps hidden topics apart from the others when it reads a
+     post, so no page, feed, search or public API answer can show them by mistake. Copies on other sites and plugins do not get
+     them either. They can still choose posts for a collection or the podcast. Importing from Ghost keeps them.
+204. **The command palette has a list of its own** (`/go.json`), made for the person signed in from the same table of roles that
+     guards the pages. It finds the 200 posts changed last, like the Posts page. It can save and preview, but it only moves to
+     the Publish button: making something public takes a press on the button itself. On a Mac it opens with ⌘ K only, because
+     Ctrl K deletes text there.

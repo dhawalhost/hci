@@ -22,7 +22,8 @@ type Post struct {
 	Slug        string
 	Title       string
 	Description string
-	Tags        []string
+	Tags        []string // without the hidden ones, so that no page can show them
+	Hidden      []string // begin with "#": they only choose posts, for a collection or the podcast
 	HTML        string
 	Cover       string // the writer's picture; empty: generated art
 	Published   time.Time

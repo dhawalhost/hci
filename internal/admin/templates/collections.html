@@ -1,7 +1,7 @@
 {{define "body"}}<div class="wrap page narrow">
 <h1 class="heading">Collections</h1>
 {{template "lookNav" .}}
-<p class="lede">A collection is a page that lists some of your posts, with its own feed. The posts keep their addresses.</p>
+<p class="lede">A collection is a page that lists some of your posts, with its own feed. The posts keep their addresses. A topic that begins with # chooses posts without readers seeing it.</p>
 {{with .OwnSite}}<form method="post" action="/collections">{{template "csrf" $}}
   <section class="panel"><h2>Home page</h2>
     <label class="field">Show <select name="home"><option value="">The posts</option>{{range .Pages}}<option value="{{.Slug}}"{{if eq .Slug $.OwnSite.Home}} selected{{end}}>The page “{{.Title}}”</option>{{end}}</select></label>

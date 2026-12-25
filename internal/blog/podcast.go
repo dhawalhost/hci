@@ -203,7 +203,7 @@ func (s *server) writePodcast(w http.ResponseWriter, r *http.Request, self strin
 		}
 		at := sound(p.HTML)
 		kind := sounds[strings.ToLower(path.Ext(at))]
-		if at == "" || kind == "" || v.Topic != "" && !slices.Contains(labels(p.Tags), v.Topic) {
+		if at == "" || kind == "" || v.Topic != "" && !about(p, v.Topic) {
 			continue
 		}
 		about := p.Description

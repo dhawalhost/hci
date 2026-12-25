@@ -21,7 +21,7 @@ var needed = map[string]staff.Role{}
 func init() {
 	for role, patterns := range map[staff.Role][]string{
 		// Under /posts/{id} these are for a person's own posts only, below editor: see may.
-		staff.Contributor: {"GET /{$}", "GET /new", "POST /new", "GET /posts/{id}", "POST /posts/{id}", "POST /posts/{id}/ask", "POST /posts/{id}/here",
+		staff.Contributor: {"GET /{$}", "GET /go.json", "GET /new", "POST /new", "GET /posts/{id}", "POST /posts/{id}", "POST /posts/{id}/ask", "POST /posts/{id}/here",
 			"POST /media", "GET /media/{name}", "POST /files", "GET /files/{id}/{name}", "POST /unfurl", "GET /snippets.json",
 			"GET /me", "POST /me", "POST /me/bar", "GET /open", "POST /me/alerts", "POST /logout"},
 		staff.Author: {"POST /posts/{id}/publish", "POST /posts/{id}/takedown", "POST /posts/{id}/schedule", "POST /posts/{id}/unschedule",

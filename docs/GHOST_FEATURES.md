@@ -62,7 +62,7 @@ phase 4, but takes no payments.
 | Public preview line in a paid post | Have | – | – | “End of the public part”; works for members-only posts |
 | Show or hide any block by reader type | Have | – | – | Members, people not signed in, or a label |
 | Snippets (saved blocks) | Have | – | – | |
-| Keyboard shortcuts | Have | – | – | Listed beside the text |
+| Keyboard shortcuts | Have | – | – | Listed beside the text. Ctrl or ⌘ K jumps to any post or page |
 | Who is editing now | Have | – | – | Says who else has the post open and if there is a newer version |
 
 Custom blocks must survive as Markdown, or posts stop syncing with DEV.to, WordPress and git. Each block needs a plain
@@ -77,7 +77,7 @@ form for places that cannot show it.
 | Pages beside posts | Have | – | – | |
 | Tags with their own page | Have | – | – | Called topics |
 | Tag cover, description and feed | Have | – | – | |
-| Hidden tags | Part | S | 1 | `featured` and `series:` only |
+| Hidden tags | Have | – | – | A topic that begins with `#`; `featured` and `series:` are hidden too |
 | Featured post | Have | – | – | Through the `featured` tag |
 | Excerpt, address, cover | Have | – | – | The address is fixed after the first save |
 | Change the publish date | Have | – | – | The date readers see; not in the future |

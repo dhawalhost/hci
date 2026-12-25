@@ -1,6 +1,6 @@
 // Blocks, the "/" menu, scheduling and site settings, in a real browser.
 const { test, expect } = require('@playwright/test');
-const { editor, watch, signIn, noSidewaysScroll } = require('./helpers');
+const { editor, watch, signIn, settle, noSidewaysScroll } = require('./helpers');
 
 const start = async (page, title) => {
   await signIn(page);
@@ -435,5 +435,58 @@ test('write a task list, tick it and see it as readers do', async ({ page }, inf
   await expect(preview.getByRole('checkbox', { checked: false })).toHaveCount(3);
   await noSidewaysScroll(page);
   await page.screenshot({ path: info.outputPath('tasks-preview.png'), fullPage: true });
+  expect(problems).toEqual([]);
+});
+
+test('jump to a post, a page and an action from the keyboard', async ({ page }, info) => {
+  const problems = watch(page);
+  const title = `Café notes ${info.project.name}`;
+  await start(page, title);
+  await page.keyboard.type('Words.');
+  const palette = page.getByRole('dialog', { name: 'Jump to' });
+  const field = palette.getByRole('combobox');
+  const chosen = palette.getByRole('option', { selected: true });
+  await page.keyboard.press('ControlOrMeta+k');
+  await expect(field).toBeFocused();
+  await page.keyboard.type('sav');
+  await expect(chosen).toHaveText(/^Save/);
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#status')).toHaveText('Version 1');
+  await page.waitForLoadState();
+  const post = page.url();
+
+  await page.keyboard.press('ControlOrMeta+k');
+  await field.fill('publish');
+  await expect(chosen).toHaveText(/^Publish…/);
+  await page.keyboard.press('Enter');
+  await expect(palette).toBeHidden();
+  await expect(page.locator('.actionbar .hot')).toBeFocused(); // and nothing is published yet
+  await expect(page).toHaveURL(post);
+
+  await page.goto(editor + '/');
+  await page.locator('.more summary').click();
+  await page.getByRole('button', { name: 'Jump to…' }).click();
+  await expect(field).toBeFocused();
+  await expect(palette.getByRole('option').first()).toContainText(title); // touched last
+  await settle(page);
+  await page.screenshot({ path: info.outputPath('palette.png') });
+  await field.fill('mastodon'); // another word for it
+  await expect(chosen).toHaveText('Social web');
+  await field.fill('nothing like this');
+  await expect(palette.getByRole('status')).toHaveText('Nothing matches.');
+  await page.keyboard.press('Enter');
+  await field.fill('cafe notes'); // without the accent
+  await expect(chosen).toContainText(title);
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowUp');
+  await page.setViewportSize({ width: 375, height: 700 });
+  await noSidewaysScroll(page);
+  await page.screenshot({ path: info.outputPath('palette-phone.png') });
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#title')).toHaveValue(title);
+  await page.waitForLoadState();
+  await page.keyboard.press('ControlOrMeta+k');
+  await page.keyboard.press('Escape');
+  await expect(palette).toBeHidden();
   expect(problems).toEqual([]);
 });

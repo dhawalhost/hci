@@ -51,7 +51,14 @@ func scanPost(row pgx.Row, extra ...any) (Post, error) {
 	if err := json.Unmarshal(meta, &m); err != nil {
 		return p, err
 	}
-	p.Description, p.Tags, p.Cover = m.Description, m.Tags, m.Cover
+	p.Description, p.Cover = m.Description, m.Cover
+	for _, t := range m.Tags {
+		if content.HiddenTag(t) {
+			p.Hidden = append(p.Hidden, t)
+		} else {
+			p.Tags = append(p.Tags, t)
+		}
+	}
 	p.Page, p.Original, p.SocialImage = m.Kind == content.KindPage, m.CanonicalURL, m.SocialImage
 	p.Access, p.Authors, p.Layout = m.Access, m.Authors, m.Layout
 	p.SearchTitle, p.SearchDescription = m.SearchTitle, m.SearchDescription

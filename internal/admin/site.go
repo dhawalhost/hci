@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/dhawalhost/hci/internal/blog"
+	"github.com/dhawalhost/hci/internal/content"
 	"github.com/dhawalhost/hci/internal/identity"
 	"github.com/dhawalhost/hci/internal/media"
 )
@@ -51,16 +52,27 @@ func (q Queries) SetSiteSettings(ctx context.Context, ws identity.ID, v blog.Set
 	return err
 }
 
-// Topics lists the topics of the posts on the blog.
+// Topics lists the topics of the posts on the blog that readers see.
 func (q Queries) Topics(ctx context.Context, ws identity.ID) ([]string, error) {
+	tags, err := q.tags(ctx, ws)
+	return blog.Labels(tags), err
+}
+
+// Choosable adds the hidden ones, for choosing posts by.
+func (q Queries) Choosable(ctx context.Context, ws identity.ID) ([]string, error) {
+	tags, err := q.tags(ctx, ws)
+	hidden := slices.DeleteFunc(slices.Clone(tags), func(t string) bool { return !content.HiddenTag(t) })
+	return append(blog.Labels(tags), hidden...), err
+}
+
+func (q Queries) tags(ctx context.Context, ws identity.ID) ([]string, error) {
 	rows, err := q.Pool.Query(ctx, `SELECT DISTINCT t FROM owned_blog_posts p,
 			jsonb_array_elements_text(CASE WHEN jsonb_typeof(p.document->'metadata'->'tags')='array' THEN p.document->'metadata'->'tags' ELSE '[]' END) t
 		WHERE p.workspace_id=$1 AND p.removed_at IS NULL ORDER BY t LIMIT 200`, ws.String())
 	if err != nil {
 		return nil, err
 	}
-	tags, err := pgx.CollectRows(rows, pgx.RowTo[string])
-	return blog.Labels(tags), err
+	return pgx.CollectRows(rows, pgx.RowTo[string])
 }
 
 type sitePage struct {

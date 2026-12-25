@@ -50,7 +50,7 @@ func TestGhost(t *testing.T) {
 		t.Fatalf("%+v %v", e, err)
 	}
 	p := e.Posts[0]
-	if p.Cover != "https://old.test/c.png" || strings.TrimSpace(p.Body) != "![](https://old.test/content/a.png)" || strings.Join(p.Tags, ",") != "Go,featured" ||
+	if p.Cover != "https://old.test/c.png" || strings.TrimSpace(p.Body) != "![](https://old.test/content/a.png)" || strings.Join(p.Tags, ",") != "#hidden,Go,featured" ||
 		p.SearchTitle != "Search me" || !p.Date.Equal(time.Date(2024, 5, 6, 7, 8, 9, 0, time.UTC)) || p.Page {
 		t.Errorf("%+v", p)
 	}

@@ -110,7 +110,7 @@ func (s *server) collections(w http.ResponseWriter, r *http.Request, sess sessio
 
 func (s *server) showCollections(w http.ResponseWriter, r *http.Request, sess session, status int, msg string, v blog.Settings) {
 	pages, err1 := s.svc.Data.Pages(r.Context(), s.ws)
-	topics, err2 := s.svc.Data.Topics(r.Context(), s.ws)
+	topics, err2 := s.svc.Data.Choosable(r.Context(), s.ws)
 	if err := errors.Join(err1, err2); err != nil {
 		s.fail(w, r, sess, err, "")
 		return
@@ -169,7 +169,7 @@ func (s *server) podcast(w http.ResponseWriter, r *http.Request, sess session) {
 func (s *server) showPodcast(w http.ResponseWriter, r *http.Request, sess session, status int, msg string, v blog.Podcast) {
 	p := &ownSitePage{Podcast: v, Categories: blog.PodcastCategories}
 	var err error
-	if p.Topics, err = s.svc.Data.Topics(r.Context(), s.ws); err == nil {
+	if p.Topics, err = s.svc.Data.Choosable(r.Context(), s.ws); err == nil {
 		err = s.svc.Data.Pool.QueryRow(r.Context(), `SELECT count(*) FROM owned_blog_posts p LEFT JOIN owned_blog_members m ON m.workspace_id=p.workspace_id AND m.post_id=p.id
 			WHERE p.workspace_id=$1 AND p.removed_at IS NULL AND (p.html LIKE '%<audio %' OR m.lead || m.rest LIKE '%<audio %')`, s.ws.String()).Scan(&p.Episodes)
 	}

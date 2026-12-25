@@ -98,7 +98,7 @@ func build(req publishing.PublishRequest) (payload, error) {
 	if len(body) > maxBody-64 {
 		return payload{}, terminal("body_too_large", "DEV limits the article body to 800 KB")
 	}
-	return payload{title: title, body: body, desc: req.Document.Metadata.Description, tags: devTags(req.Document.Metadata.Tags)}, nil
+	return payload{title: title, body: body, desc: req.Document.Metadata.Description, tags: devTags(req.Document.WithoutHidden().Metadata.Tags)}, nil
 }
 
 // build makes addresses of uploaded pictures whole, so DEV can fetch them.

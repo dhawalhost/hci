@@ -2,7 +2,7 @@
 
 Status, 25 December 2026: this proposal set the position and the ideas below. The build now follows the feature packs in
 [GHOST_FEATURES.md](GHOST_FEATURES.md#build-order): write and publish (v0.3.0), know your readers (v0.4.0) and newsletters
-(v0.5.0) are built, and so are members (v0.6.0), files (v0.9.0), the team (v0.10.0) and the social web (v0.11.0); own themes and site features (v0.12.0), developer features (v0.13.0), product and header cards (v0.14.0), deleting a post for good (v0.15.0), deleting pictures (v0.16.0), tables and footnotes (v0.17.0) and task lists (v0.18.0) in the editor are built. Payments wait. It widens the scope in
+(v0.5.0) are built, and so are members (v0.6.0), files (v0.9.0), the team (v0.10.0) and the social web (v0.11.0); own themes and site features (v0.12.0), developer features (v0.13.0), product and header cards (v0.14.0), deleting a post for good (v0.15.0), deleting pictures (v0.16.0), tables and footnotes (v0.17.0) and task lists (v0.18.0) in the editor, and hidden topics and the command palette (v0.19.0) are built. Payments wait. It widens the scope in
 [PRODUCT.md](PRODUCT.md), which also asks for developer interviews before large work.
 
 ## Position
@@ -33,7 +33,7 @@ publishes everywhere, and can see what happened in each place, with their own bl
 
 | Area | Has | Missing |
 | --- | --- | --- |
-| Writing | Editor, Markdown, covers, topics, full version history, merge, blocks, tables, footnotes, task lists, snippets, scheduling, pages | Command palette |
+| Writing | Editor, Markdown, covers, topics, full version history, merge, blocks, tables, footnotes, task lists, snippets, scheduling, pages, command palette | Nothing planned |
 | Blog | Posts, topics, series, search, RSS, sitemap, code highlighting, five themes and your own, collections, a podcast, other languages, branding, menu, redirects, comments, Markdown view | Changing the HTML of a theme |
 | Audience | Several newsletters, groups, automations, import and export, reader accounts, posts for members, links to bring friends | Payments |
 | Analytics | Visitors, sources, countries, growth, email clicks, sign-up credit | Figures from other places |
@@ -50,7 +50,7 @@ which is the one thing this product knows that others do not.
    sent. Act on a cell or a whole row. This is the signature screen.
 2. **Post page as a route.** One source on the left, its places on the right, with what each copy says.
 3. **Calendar.** Scheduled and published posts and emails; drag to move.
-4. **Command palette and keyboard shortcuts.** New post, find, publish, jump.
+4. **Command palette and keyboard shortcuts** (built). New post, find, publish, jump.
 5. **Writing screen.** Focus mode, slash menu, outline, side-by-side preview per place.
 6. **Connections as a catalogue.** Cards with state and last success, not stacked forms.
 7. **Each page its own shape.** Subscribers as a growth chart and table, Activity as a timeline.
@@ -74,7 +74,7 @@ This was the proposed order, kept for its reasons. "Built" marks what exists.
 
 | Phase | Contents | Why first |
 | --- | --- | --- |
-| 1. See it | Built, except the command palette: new design, sync board, scheduling | Fixes what feels dull; uses data we already have |
+| 1. See it | Built: new design, sync board, scheduling, command palette | Fixes what feels dull; uses data we already have |
 | 2. Know it | Built, except per-place figures: private analytics, email figures, series | No decision is possible without figures |
 | 3. Stand out | Drift watch, variants, living code, public changelog | The reason to choose HCI over Ghost |
 | 4. Grow | Built: import, comments. To do: social posts, ActivityPub, echoes | Audience |

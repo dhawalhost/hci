@@ -134,8 +134,8 @@ func readGhost(data []byte, site string) (Export, error) {
 		return cmp.Compare(a.Order, b.Order)
 	})
 	for _, t := range d.PostTags {
-		// Names starting with # are Ghost's private tags.
-		if n := names[t.TagID]; n != "" && !strings.HasPrefix(n, "#") {
+		// Names starting with # are private in Ghost, and here too.
+		if n := names[t.TagID]; n != "" {
 			tags[t.PostID] = append(tags[t.PostID], n)
 		}
 	}

@@ -33,6 +33,14 @@ func TestRenderMarkdownAndFrontMatterGuard(t *testing.T) {
 	}
 }
 
+func TestHiddenTagsStayHome(t *testing.T) {
+	p, err := build(publishing.PublishRequest{Title: "T", Document: content.CanonicalDocument{SchemaVersion: 1,
+		Metadata: content.DocumentMetadata{Tags: []string{"#later", "go"}}, Blocks: []content.Block{{Type: "paragraph", Text: "Hi"}}}})
+	if err != nil || !reflect.DeepEqual(p.tags, []string{"go"}) {
+		t.Errorf("%v %v", p.tags, err)
+	}
+}
+
 func TestTagsAndMarker(t *testing.T) {
 	if got := devTags([]string{"Go Lang", "go-lang", "C++", "", "a", "b", "z"}); !reflect.DeepEqual(got, []string{"golang", "c", "a", "b"}) {
 		t.Fatal(got)

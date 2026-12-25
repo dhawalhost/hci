@@ -20,6 +20,7 @@
     <details class="more">
       <summary>More{{with .Waiting}} <em>{{.}}</em>{{end}}</summary>
       <div>
+        <button type="button" data-jump hidden>Jump to… <kbd>Ctrl or ⌘ K</kbd></button>
         {{if .May "editor"}}<a href="/new?type=page">New page</a>
         <a href="/approvals">Approvals{{with .Asking}} <em>{{.}}</em>{{end}}</a>
         <a href="/conflicts">Conflicts{{with .Clashing}} <em>{{.}}</em>{{end}}</a>
@@ -48,6 +49,7 @@
 {{if .Message}}<div class="wrap"><p class="notice" role="status">{{.Message}}</p></div>{{end}}
 {{block "body" .}}{{end}}
 </main>
+{{if .Email}}<script src="/palette.js"></script>{{end}}
 </body>
 </html>
 {{define "mailchoice"}}{{if gt (len .Letters) 1}}<label class="field">Newsletter <select name="newsletter">{{$c := .Chosen}}{{range .Letters}}<option value="{{.ID}}"{{if eq .ID $c.Newsletter}} selected{{end}}>{{.Name}} ({{.Members}})</option>{{end}}</select></label>{{end}}

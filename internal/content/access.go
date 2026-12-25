@@ -285,3 +285,14 @@ func RestNote(access []string) string {
 	}
 	return "The rest of this post is for some members."
 }
+
+// HiddenTag reports whether a tag is for the writer only: readers, copies on other
+// sites and the public API never get it.
+func HiddenTag(t string) bool { return strings.HasPrefix(t, "#") }
+
+// WithoutHidden is the document without such tags.
+func (d CanonicalDocument) WithoutHidden() CanonicalDocument {
+	d = d.Copy()
+	d.Metadata.Tags = slices.DeleteFunc(d.Metadata.Tags, HiddenTag)
+	return d
+}

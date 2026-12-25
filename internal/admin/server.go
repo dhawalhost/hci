@@ -32,7 +32,7 @@ import (
 	"github.com/dhawalhost/hci/internal/staff"
 )
 
-//go:embed templates/*.html static/admin.css static/editor.js
+//go:embed templates/*.html static/admin.css static/editor.js static/palette.js
 var bundled embed.FS
 
 // maxForm bounds a request: the largest Markdown body plus form fields, once encoded.
@@ -219,6 +219,15 @@ func NewHandler(ctx context.Context, c Config, svc Services, log *slog.Logger, c
 		w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
 		_, _ = w.Write(script)
 	})
+	palette, err := bundled.ReadFile("static/palette.js")
+	if err != nil {
+		return nil, err
+	}
+	mux.HandleFunc("GET /palette.js", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
+		_, _ = w.Write(palette)
+	})
+	mux.HandleFunc("GET /go.json", s.signedIn(s.jumps))
 	if svc.Media != nil {
 		mux.HandleFunc("POST /media", s.upload)
 		// Pictures of unpublished posts are only for the signed-in writer here.
