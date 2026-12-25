@@ -34,7 +34,7 @@ Not yet: more than one author, payments. See [the build order](docs/GHOST_FEATUR
 | Versions and releases | [docs/RELEASING.md](docs/RELEASING.md) |
 | Publishing from Git | [docs/GIT.md](docs/GIT.md) |
 | Writing a plugin | [docs/PLUGINS.md](docs/PLUGINS.md) |
-| Connecting an assistant (MCP) | [docs/P4_PLAN.md](docs/P4_PLAN.md) |
+| Connecting Claude, Grok, Gemini and other AI apps | [docs/GUIDE.md](docs/GUIDE.md#assistants) |
 | The API, webhooks and JavaScript client | [docs/API.md](docs/API.md), [api/openapi.yaml](api/openapi.yaml) |
 | Why things are the way they are | [docs/DECISIONS.md](docs/DECISIONS.md) |
 

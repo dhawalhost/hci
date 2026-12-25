@@ -1,0 +1,56 @@
+{{define "body"}}{{$p := .}}{{with .Assistants}}{{if .Ask}}{{with .Ask}}<div class="wrap page narrow">
+<h1 class="heading">Let {{.Name}} in?</h1>
+<p class="lede">{{if .Local}}A program on this computer that calls itself {{.Name}} wants to work with your blog.{{else}}An app at <strong>{{.Host}}</strong> that calls itself {{.Name}} wants to work with your blog.{{end}}</p>
+<section class="panel">
+  <h2>It can</h2>
+  <ul>
+    <li>Read every post, drafts too</li>
+    {{if .Write}}<li>Save drafts and new versions of posts</li>
+    <li>Ask you to publish a post</li>{{end}}
+  </ul>
+  <h2>It cannot</h2>
+  <ul>
+    <li>Publish or delete anything</li>
+    <li>See your readers and subscribers, or change settings</li>
+  </ul>
+  <p>Go on only if you just asked {{.Name}} to connect. You can stop it at any time under AI apps.</p>
+  <form method="post" action="/oauth/authorize">{{template "csrf" $p}}<input type="hidden" name="request" value="{{.Query}}">
+    <p class="actions"><button class="pill hot" name="do" value="allow">Allow</button> <button class="pill" name="do" value="deny">Don’t allow</button></p>
+  </form>
+</section>
+</div>{{end}}{{else if .Done}}{{with .Done}}<div class="wrap page narrow">
+<h1 class="heading">{{$p.Title}}</h1>
+<p class="lede">You are on your way back to {{.Name}}. If nothing happens, use the button.</p>
+<p><a class="pill hot" href="{{.URL}}" rel="noreferrer">Go back to {{.Name}}</a></p>
+</div>{{end}}{{else}}<div class="wrap page narrow">
+<h1 class="heading">AI apps</h1>
+<p class="lede">Write with Claude, Grok, Gemini or another AI app, and have it save the draft here. Nothing goes public until you publish it.</p>
+
+{{if .Apps}}<ul class="cards">{{range .Apps}}<li>
+  <h3>{{.Name}} <span class="account">{{.Host}}</span></h3>
+  <p>May {{range $i, $s := .Scopes}}{{if $i}}, {{end}}{{if eq $s "read"}}read posts{{else}}save drafts and ask to publish them{{end}}{{end}}.</p>
+  <p class="when">Let in {{date .Created}} by {{.CreatedBy}}. {{with .Used}}Last used {{day .}}.{{else}}Not used yet.{{end}}</p>
+  <form method="post" action="/assistants/{{.ID}}/stop">{{template "csrf" $p}}<button class="pill danger">Stop this app</button></form>
+</li>{{end}}</ul>{{else}}<p class="empty">No app is connected yet.</p>{{end}}
+
+<section class="panel">
+  <h2>Connect an app</h2>
+  <p>Give the app this address. It opens a page here, where you press Allow.</p>
+  <p><code class="secret" data-address>{{.Address}}</code></p>
+  <ul>
+    <li><strong>Claude:</strong> open Customize, then Connectors, and add a custom connector. <a href="https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp">Claude’s guide</a></li>
+    <li><strong>Grok:</strong> open grok.com/connectors, press New Connector and choose Custom. <a href="https://docs.x.ai/grok/connectors">Grok’s guide</a></li>
+    <li><strong>Gemini:</strong> add a custom app in the Gemini web app. <a href="https://support.google.com/gemini/answer/17209137">Gemini’s guide</a></li>
+    <li><strong>ChatGPT:</strong> add an app in developer mode. Not every plan has it. <a href="https://help.openai.com/en/articles/12584461-developer-mode-and-full-mcp-apps-in-chatgpt">ChatGPT’s guide</a></li>
+    <li><strong>Claude Code:</strong> run <code>claude mcp add --transport http hci {{.Address}}</code>, then type <code>/mcp</code> to sign in.</li>
+  </ul>
+  <p class="when">A program that cannot sign in can use the same address with a key for an AI assistant, from <a href="/developers#keys">Developers</a>.</p>
+</section>
+
+<section class="panel">
+  <h2>Then ask it</h2>
+  <p>“Write a post about context cancellation in Go and save it as a draft on my blog.”</p>
+  <p>“Read my draft about idle connections, tighten the introduction and save a new version.”</p>
+  <p>“Ask to publish it.” The request waits under <a href="/approvals">Approvals</a>.</p>
+</section>
+</div>{{end}}{{end}}{{end}}

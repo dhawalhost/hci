@@ -119,6 +119,16 @@ func (s Store) Enter(ctx context.Context, email, subject string, owner bool) (Pe
 	return p, err
 }
 
+// RoleNow is the role somebody who is not here at the moment has today. Nobody:
+// they left, or never came.
+func (s Store) RoleNow(ctx context.Context, email string) (Role, error) {
+	p, err := scan(s.Pool.QueryRow(ctx, `SELECT `+cols+` FROM staff WHERE workspace_id=$1 AND email=$2 AND removed_at IS NULL AND role<>'owner'`, s.Workspace, email))
+	if errors.Is(err, ErrGone) {
+		return Nobody, nil
+	}
+	return p.Role, err
+}
+
 // List gives everybody, the highest role first and those who left last.
 func (s Store) List(ctx context.Context) ([]Person, error) {
 	rows, err := s.Pool.Query(ctx, `SELECT `+cols+` FROM staff WHERE workspace_id=$1

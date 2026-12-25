@@ -629,3 +629,16 @@ Items marked **[review]** need an owner ruling; they are not blocking.
      guards the pages. It finds the 200 posts changed last, like the Posts page. It can save and preview, but it only moves to
      the Publish button: making something public takes a press on the button itself. On a Mac it opens with ⌘ K only, because
      Ctrl K deletes text there.
+205. **AI apps connect at `/mcp` on the editor and sign in with OAuth 2.1**, as MCP asks for. The editor is its own authorization
+     server, with the sign-in people already use in front. That keeps a managed identity service out (P4 had left the choice
+     open) and adds no dependency. It speaks MCP 2026-07-28 and the versions before it that begin with a handshake.
+206. **An app is a limited agent.** Its calls go through the same API and the same list of routes as an assistant's key, inside
+     the program. Its token works only at `/mcp`, not at `/api`. No scope to publish exists, so none can be asked for.
+207. **Only owners and administrators let an app in**, because it reads every draft. This is checked again on each request: the
+     app stops when that person leaves or gets a lower role.
+208. **Access tokens last an hour. Refresh tokens change with each use and end after 90 days without one.** A code used twice, or
+     a refresh token used again more than a minute later, stops the app, because somebody has a copy. Only hashes are stored.
+209. **An app registers without being stored.** Its id is its own registration, signed with the session key, so strangers cannot
+     fill the database. Changing the session key makes such apps register again. Newer apps use the https address of a page
+     about them, which is read only after somebody signed in, and never from inside our network. If anything about a request
+     is wrong the person is told here and sent nowhere, so the address cannot be used to send people to other sites.

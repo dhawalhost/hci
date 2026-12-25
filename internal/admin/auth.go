@@ -35,7 +35,8 @@ type session struct {
 	CSRF    string `json:"csrf"`
 	Expires int64  `json:"exp"`
 
-	Who staff.Person `json:"-"` // looked up on every request, never taken from the cookie
+	Who  staff.Person `json:"-"` // looked up on every request, never taken from the cookie
+	next string       // where they were going when they had to sign in
 }
 
 type loginState struct {
@@ -43,6 +44,7 @@ type loginState struct {
 	Nonce    string `json:"nonce"`
 	Verifier string `json:"verifier"`
 	Expires  int64  `json:"exp"`
+	Next     string `json:"next,omitempty"`
 }
 
 type authenticator struct {
@@ -78,6 +80,8 @@ func newAuthenticator(ctx context.Context, c Config, clock func() time.Time) (*a
 		allowed:  allowed, key: []byte(c.SessionKey), secure: strings.HasPrefix(c.BaseURL, "https://"), clock: clock,
 	}, nil
 }
+
+func same(a, b []byte) bool { return subtle.ConstantTimeCompare(a, b) == 1 }
 
 func token() string {
 	b := make([]byte, 32)
@@ -142,6 +146,11 @@ func (a *authenticator) owner(email string) bool { return slices.Contains(a.allo
 
 func (a *authenticator) start(w http.ResponseWriter, r *http.Request) {
 	st := loginState{State: token(), Nonce: token(), Verifier: oauth2.GenerateVerifier(), Expires: a.clock().Add(loginTTL).Unix()}
+	// Only an app waiting at the door is worth coming back to. A longer address
+	// would not fit in a cookie; then the person starts again from the app.
+	if next := r.URL.Query().Get("next"); strings.HasPrefix(next, allowPath+"?") && len(next) <= 2500 {
+		st.Next = next
+	}
 	a.setCookie(w, "login", st, loginTTL)
 	http.Redirect(w, r, a.oauth.AuthCodeURL(st.State, oidc.Nonce(st.Nonce), oauth2.S256ChallengeOption(st.Verifier)), http.StatusFound)
 }
@@ -180,7 +189,7 @@ func (a *authenticator) finish(w http.ResponseWriter, r *http.Request, let func(
 		return session{}, errLogin
 	}
 	email := strings.ToLower(claims.Email)
-	sess := session{Subject: id.Subject, Email: email, CSRF: token(), Expires: a.clock().Add(sessionTTL).Unix()}
+	sess := session{Subject: id.Subject, Email: email, CSRF: token(), Expires: a.clock().Add(sessionTTL).Unix(), next: st.Next}
 	if !claims.Verified || !let(&sess) {
 		return session{}, errNotAllowed
 	}

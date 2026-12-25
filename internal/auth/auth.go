@@ -3,6 +3,7 @@
 package auth
 
 import (
+	"context"
 	"crypto/sha256"
 	"crypto/subtle"
 	"errors"
@@ -36,6 +37,24 @@ const ActorAgent = "agent"
 
 // Allows reports whether an agent holds scope.
 func (p Principal) Allows(scope string) bool { return slices.Contains(p.Scopes, scope) }
+
+type principalKey struct{}
+
+// With carries a principal that was already resolved to a handler in this program.
+func With(ctx context.Context, p Principal) context.Context {
+	return context.WithValue(ctx, principalKey{}, p)
+}
+
+// Carried authenticates by what With put in the context, never by what a request says.
+type Carried struct{}
+
+func (Carried) Authenticate(r *http.Request) (Principal, error) {
+	p, ok := r.Context().Value(principalKey{}).(Principal)
+	if !ok {
+		return Principal{}, ErrUnauthenticated
+	}
+	return p, nil
+}
 
 type Authenticator interface {
 	Authenticate(r *http.Request) (Principal, error)

@@ -52,6 +52,7 @@ func (s *server) places(role staff.Role) []place {
 		{"Import and export", "/transfer", "backup ghost wordpress medium substack", data},
 		{"Connections", "/connections", "dev.to hashnode ghost wordpress keys", true},
 		{"Plugins", "/plugins", "extend", s.svc.Plugins != nil},
+		{"AI apps", "/assistants", "assistants claude grok gemini chatgpt mcp connector", data},
 		{"Developers", "/developers", "api keys webhooks", data},
 		{"Team", "/team", "people roles invite", data},
 		{"Your profile", "/me", "name picture alerts account", data},

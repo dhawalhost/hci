@@ -18,7 +18,7 @@ can publish.
 
 ## Not in this stage
 
-- Remote MCP server, OAuth sign-in and a managed identity provider (not chosen).
+- Remote MCP server and OAuth sign-in. Built later: see [Assistants](GUIDE.md#assistants) and DECISIONS 205 to 209.
 - Connected-apps page and token revocation in the interface: remove the token and restart.
 - Approval alerts by email or chat (channel not chosen).
 - Agents cannot upload pictures.

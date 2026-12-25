@@ -50,7 +50,8 @@ curl -H "Authorization: Bearer $HCI_KEY" https://write.example/api/v1/me
 
 - Give a key only what its program needs, and use one key for each program. You can stop one without touching the others.
 - Keep keys on servers. Anybody can read a key that is in a web page.
-- A key for an AI assistant can only read and write drafts. A person approves what goes public.
+- A key for an AI assistant can only read and write drafts. A person approves what goes public. It also opens the
+  connector for AI apps at `https://write.example/mcp`, which speaks MCP over HTTP. Apps that can sign in need no key.
 - What a key does is in the activity log under the key's name.
 - No key can add destinations, connect accounts, change the team or make other keys. Those stay in the editor.
 

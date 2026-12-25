@@ -19,6 +19,41 @@ import (
 type Client struct {
 	base, token string
 	http        *http.Client
+	desk        string // the editor's address, for links to what was saved; may be empty
+}
+
+// Within makes a client of an API in this same program. Who is asking travels in
+// the context, so no token does. desk is the address of the editor.
+func Within(api http.Handler, desk string) *Client {
+	return &Client{base: "http://hci.internal", desk: desk, http: &http.Client{Transport: direct{api}, Timeout: 30 * time.Second}}
+}
+
+// direct answers a request with a handler instead of the network.
+type direct struct{ http.Handler }
+
+func (d direct) RoundTrip(req *http.Request) (*http.Response, error) {
+	a := &answer{header: http.Header{}, status: http.StatusOK}
+	d.ServeHTTP(a, req.Clone(req.Context()))
+	return &http.Response{StatusCode: a.status, Status: fmt.Sprint(a.status, " ", http.StatusText(a.status)), Proto: "HTTP/1.1", ProtoMajor: 1, ProtoMinor: 1,
+		Header: a.header, Body: io.NopCloser(&a.body), ContentLength: int64(a.body.Len()), Request: req}, nil
+}
+
+type answer struct {
+	header http.Header
+	status int
+	body   bytes.Buffer
+}
+
+func (a *answer) Header() http.Header         { return a.header }
+func (a *answer) WriteHeader(status int)      { a.status = status }
+func (a *answer) Write(b []byte) (int, error) { return a.body.Write(b) }
+
+// open is where a person finds something in the editor.
+func (c *Client) open(path string) string {
+	if c.desk == "" {
+		return ""
+	}
+	return c.desk + path
 }
 
 // NewClient accepts only an API on this machine: agent tokens are static, so
@@ -54,7 +89,9 @@ func (c *Client) do(ctx context.Context, method, path string, body, out any) err
 	if err != nil {
 		return err
 	}
-	req.Header.Set("Authorization", "Bearer "+c.token)
+	if c.token != "" {
+		req.Header.Set("Authorization", "Bearer "+c.token)
+	}
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 		sum := sha256.Sum256([]byte(method + " " + path + "\x00" + string(payload)))

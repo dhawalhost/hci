@@ -163,13 +163,7 @@ func (k Keys) Authenticate(r *http.Request) (Principal, error) {
 	p := Principal{WorkspaceID: wsID, Actor: content.Actor{Type: "service", ID: "key " + name}, Scopes: scopes, Key: true}
 	if assistant {
 		// From here on it is an agent like any other, with an agent's limits.
-		p.Actor.Type, p.Key, p.Scopes = ActorAgent, false, nil
-		if slices.Contains(scopes, ScopeRead) {
-			p.Scopes = append(p.Scopes, ScopeRead)
-		}
-		if slices.Contains(scopes, ScopeWrite) {
-			p.Scopes = append(p.Scopes, ScopeDraft, ScopeRequestPublish)
-		}
+		p.Actor.Type, p.Key, p.Scopes = ActorAgent, false, agentScopes(scopes)
 	}
 	return p, nil
 }

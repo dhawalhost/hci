@@ -3,6 +3,7 @@
 package admin
 
 import (
+	"cmp"
 	"context"
 	"crypto/subtle"
 	"embed"
@@ -182,7 +183,7 @@ func NewHandler(ctx context.Context, c Config, svc Services, log *slog.Logger, c
 			}
 			return string(st)
 		}, "date": func(t time.Time) string { return t.UTC().Format("2 Jan 2006 15:04") + " UTC" }}
-	for _, name := range []string{"signin", "home", "editor", "message", "connections", "activity", "conflicts", "conflict", "sources", "source", "approvals", "approval", "subscribers", "plugins", "plugin", "appearance", "comments", "snippets", "files", "pictures", "transfer", "readers", "person", "newsletters", "newsletter", "automations", "automation", "email", "accounts", "team", "member", "log", "social", "sites", "theme", "collections", "podcast", "language", "developers", "erase"} {
+	for _, name := range []string{"signin", "home", "editor", "message", "connections", "activity", "conflicts", "conflict", "sources", "source", "approvals", "approval", "subscribers", "plugins", "plugin", "appearance", "comments", "snippets", "files", "pictures", "transfer", "readers", "person", "newsletters", "newsletter", "automations", "automation", "email", "accounts", "team", "member", "log", "social", "sites", "theme", "collections", "podcast", "language", "developers", "assistants", "erase"} {
 		t, err := template.New("layout.html").Funcs(funcs).ParseFS(bundled, "templates/layout.html", "templates/"+name+".html")
 		if err != nil {
 			return nil, err
@@ -275,6 +276,7 @@ func NewHandler(ctx context.Context, c Config, svc Services, log *slog.Logger, c
 		s.ownSiteRoutes(mux)
 		s.barRoutes(mux)
 		s.developerRoutes(mux)
+		s.assistantRoutes(mux)
 		s.eraseRoutes(mux)
 		mux.HandleFunc("POST /posts/bulk", s.signedIn(s.bulk))
 		mux.HandleFunc("GET /comments", s.signedIn(s.comments))
@@ -398,7 +400,11 @@ func (s *server) signedIn(next handler) http.HandlerFunc {
 				return
 			}
 		} else if !ok {
-			s.render(w, http.StatusOK, "signin", page{Title: "Sign in"})
+			p := page{Title: "Sign in", Next: "/login"}
+			if r.URL.Path == allowPath {
+				p.Next += "?" + url.Values{"next": {r.URL.RequestURI()}}.Encode()
+			}
+			s.render(w, http.StatusOK, "signin", p)
 			return
 		}
 		if !s.may(w, r, sess) {
@@ -422,7 +428,7 @@ func (s *server) callback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.note(r, sess, "")
-	http.Redirect(w, r, "/", http.StatusSeeOther)
+	http.Redirect(w, r, cmp.Or(sess.next, "/"), http.StatusSeeOther)
 }
 
 type page struct {
@@ -438,6 +444,8 @@ type page struct {
 	Show    string
 	Tabs    []tab
 
+	Next        string // where signing in starts
+	Assistants  *assistantsPage
 	Section     string // which menu entry is current
 	Connections *connectionsPage
 	Activity    []ActivityRow

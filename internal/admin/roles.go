@@ -216,6 +216,8 @@ var deeds = map[string]string{
 	"POST /sites":                     "desk.sites",
 	"POST /developers/keys":           "desk.key_made",
 	"POST /developers/keys/{id}/stop": "desk.key_stopped",
+	"POST /oauth/authorize":           "desk.app_let_in",
+	"POST /assistants/{id}/stop":      "desk.app_stopped",
 	"POST /team":                      "desk.invited",
 	"POST /team/{id}":                 "desk.staff",
 	"POST /team/{id}/remove":          "desk.staff_removed",
@@ -225,7 +227,7 @@ var deeds = map[string]string{
 // or a key. If that fails the action still happened, so it is only logged.
 func (s *server) note(r *http.Request, sess session, detail string) {
 	action, do := deeds[r.Pattern], r.PostForm.Get("do")
-	if action == "" || s.svc.Data.Pool == nil || do == "preview" || do == "test" {
+	if action == "" || s.svc.Data.Pool == nil || do == "preview" || do == "test" || do == "deny" {
 		return
 	}
 	kind, id := "workspace", s.ws

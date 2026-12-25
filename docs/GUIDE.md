@@ -338,9 +338,24 @@ Addresses, examples and the JavaScript client are in [API.md](API.md).
 
 ## Assistants
 
-An assistant that speaks MCP, such as Claude, can read posts, save drafts and ask for a post to be published. It cannot
-publish. Its request waits under **Approvals** with its own review notes, and you approve or refuse. For now the assistant
-must run on the same computer as HCI. To connect one, see [P4_PLAN.md](P4_PLAN.md#connecting-an-assistant-local-compose).
+Claude, Grok, Gemini and other AI apps can read your posts, save drafts and new versions, and ask for a post to be
+published. They cannot publish, delete, see your readers or change settings. A request to publish waits under **Approvals**
+with the app's own review notes, and you approve or refuse.
+
+To connect one, open **More**, then **AI apps**. Copy the address there (`https://your-editor/mcp`) and add it in the app as a
+custom connector. The app opens a page of your editor. Sign in if it asks, check which app it is, and press **Allow**. Only
+owners and administrators can do that.
+
+- The page names the site your answer goes to. The app chose its own name, so trust the site, not the name.
+- Go on only if you just asked the app to connect.
+- **Stop this app** on the same page ends its access at once. It also ends when the person who let it in is no longer an
+  administrator, and after 90 days without use.
+- What an app does is in the activity log, under its name.
+- A program that cannot open a sign-in page can use the same address with a key for an AI assistant, made under
+  **Developers**.
+
+An assistant on the same computer as HCI can also connect without the network: see
+[P4_PLAN.md](P4_PLAN.md#connecting-an-assistant-local-compose).
 
 ## What HCI does not do yet
 

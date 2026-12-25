@@ -35,10 +35,22 @@ type args struct {
 
 type tool struct {
 	Name        string         `json:"name"`
+	Title       string         `json:"title"`
 	Description string         `json:"description"`
 	Schema      map[string]any `json:"inputSchema"`
+	Hints       hints          `json:"annotations"`
 	run         func(context.Context, *Client, args) (any, error)
 }
+
+// hints tell an app which tools it may use without asking first. None destroys
+// anything: every version of a post is kept.
+type hints struct {
+	ReadOnly    bool `json:"readOnlyHint"`
+	Destructive bool `json:"destructiveHint"`
+	OpenWorld   bool `json:"openWorldHint"`
+}
+
+var reads = hints{ReadOnly: true}
 
 // schema builds an object schema; names ending in ! are required.
 func schema(fields ...string) map[string]any {
@@ -58,16 +70,16 @@ func schema(fields ...string) map[string]any {
 }
 
 var tools = []tool{
-	{"list_posts", "List recent posts with their ids and latest revision ids.", schema(), listPosts},
-	{"get_post", "Read a post: its latest Markdown, where it is published and what is waiting for approval.", schema("post_id!"), getPost},
-	{"preview", "Check Markdown without saving: warnings about parts that will not render, word count and HTML.", schema("markdown!"), previewText},
-	{"create_draft", "Save a new draft. markdown is the body only, without frontmatter. Nothing becomes public.",
-		schema("title!", "markdown!", "slug", "description", "tags"), createDraft},
-	{"update_draft", "Save a new version of a post. markdown replaces the whole body. base_revision_id is the revision you read; nothing becomes public.",
-		schema("post_id!", "base_revision_id!", "markdown!", "title", "description", "tags"), updateDraft},
-	{"list_destinations", "List places a post can be published to.", schema(), listDestinations},
-	{"request_publication", "Ask the owner to publish the latest revision of a post to one destination. review is your fact, source, tone and originality check, shown to the owner.",
-		schema("post_id!", "base_revision_id!", "destination_id!", "review!"), requestPublication},
+	{"list_posts", "List posts", "List recent posts with their ids and latest revision ids.", schema(), reads, listPosts},
+	{"get_post", "Read a post", "Read a post: its latest Markdown, where it is published and what is waiting for approval.", schema("post_id!"), reads, getPost},
+	{"preview", "Check Markdown", "Check Markdown without saving: warnings about parts that will not render, word count and HTML.", schema("markdown!"), reads, previewText},
+	{"create_draft", "Save a new draft", "Save a new draft. markdown is the body only, without frontmatter. Nothing becomes public.",
+		schema("title!", "markdown!", "slug", "description", "tags"), hints{}, createDraft},
+	{"update_draft", "Save a new version", "Save a new version of a post. markdown replaces the whole body. base_revision_id is the revision you read; nothing becomes public.",
+		schema("post_id!", "base_revision_id!", "markdown!", "title", "description", "tags"), hints{}, updateDraft},
+	{"list_destinations", "List places to publish", "List places a post can be published to.", schema(), reads, listDestinations},
+	{"request_publication", "Ask to publish", "Ask the owner to publish the latest revision of a post to one destination. review is your fact, source, tone and originality check, shown to the owner.",
+		schema("post_id!", "base_revision_id!", "destination_id!", "review!"), hints{}, requestPublication},
 }
 
 type asset struct {
@@ -227,6 +239,7 @@ type saved struct {
 	PostID   string `json:"post_id"`
 	Revision string `json:"revision_id"`
 	Note     string `json:"note"`
+	Open     string `json:"open_in_editor,omitempty"`
 }
 
 const notPublic = "Saved as a draft. It is not public until the owner publishes it."
@@ -261,7 +274,7 @@ func createDraft(ctx context.Context, c *Client, a args) (any, error) {
 	if out.Asset.Head == nil {
 		return nil, errors.New("HCI returned no revision")
 	}
-	return saved{out.Asset.ID, *out.Asset.Head, notPublic}, nil
+	return saved{out.Asset.ID, *out.Asset.Head, notPublic, c.open("/posts/" + out.Asset.ID)}, nil
 }
 
 func updateDraft(ctx context.Context, c *Client, a args) (any, error) {
@@ -291,7 +304,7 @@ func updateDraft(ctx context.Context, c *Client, a args) (any, error) {
 	if err := c.do(ctx, "POST", "/v1/assets/"+post+"/revisions", body, &out); err != nil {
 		return nil, err
 	}
-	return saved{post, out.Revision.ID, notPublic}, nil
+	return saved{post, out.Revision.ID, notPublic, c.open("/posts/" + post)}, nil
 }
 
 func requestPublication(ctx context.Context, c *Client, a args) (any, error) {
@@ -311,6 +324,10 @@ func requestPublication(ctx context.Context, c *Client, a args) (any, error) {
 	if err := c.do(ctx, "POST", "/v1/publication-requests", ids, &out); err != nil {
 		return nil, err
 	}
-	return map[string]any{"publication_request": out["publication_request"],
-		"note": "Waiting for the owner. Tell them to open Approvals in the editor. Nothing is published yet."}, nil
+	res := map[string]any{"publication_request": out["publication_request"],
+		"note": "Waiting for the owner. Tell them to open Approvals in the editor. Nothing is published yet."}
+	if at := c.open("/approvals"); at != "" {
+		res["open_in_editor"] = at
+	}
+	return res, nil
 }

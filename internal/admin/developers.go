@@ -71,11 +71,16 @@ func (s *server) developerRoutes(mux *http.ServeMux) {
 
 	// The API answers here too, so a key works at the address people know. It is
 	// signed in to by key alone: a browser session opens nothing.
-	api := http.StripPrefix("/api", httptransport.NewHandler(httptransport.Deps{
-		Log: s.log, Content: s.svc.Content, Publishing: s.svc.Publishing, Auth: s.keys(), DB: pinger{s}, IDs: keyIDs, MaxBodyBytes: 4 << 20,
-		Prefix: "/api", Readers: s.svc.Newsletter, Site: siteAPI{s}, Webhooks: s.svc.Plugins,
-	}))
-	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
+	mux.Handle("/api/", http.StripPrefix("/api", s.api("/api", s.keys())))
+}
+
+// api is the API under prefix, for whoever who lets in.
+func (s *server) api(prefix string, who auth.Authenticator) http.Handler {
+	api := httptransport.NewHandler(httptransport.Deps{
+		Log: s.log, Content: s.svc.Content, Publishing: s.svc.Publishing, Auth: who, DB: pinger{s}, IDs: keyIDs, MaxBodyBytes: 4 << 20,
+		Prefix: prefix, Readers: s.svc.Newsletter, Site: siteAPI{s}, Webhooks: s.svc.Plugins,
+	})
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		api.ServeHTTP(w, r)
 		if r.Method != http.MethodGet {
 			s.wake()
