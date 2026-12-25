@@ -619,3 +619,6 @@ Items marked **[review]** need an owner ruling; they are not blocking.
      for members was shown to everybody. Now it has the marks of that part, and copies and the public Markdown leave it out.
      One that text for everybody also mentions stays public. The page of a post published before this changes when the post
      is published again.
+202. **Boxes of a task list become ☐ and ☑ outside the blog:** in emails, feeds, the content API's HTML and copies on Ghost and
+     WordPress. Mail programs and other sites often drop form fields, and then done and not done look the same. Places that
+     take Markdown get it as it was written.

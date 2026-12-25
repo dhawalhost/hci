@@ -52,3 +52,16 @@ func TestFootnotesAfterThePublicPart(t *testing.T) {
 		t.Errorf("copy:\n%s", got)
 	}
 }
+
+func TestBoxes(t *testing.T) {
+	p, err := content.ParseMarkdown([]byte("- [ ] todo <input type=\"checkbox\">\n- [x] done\n"), content.DefaultLimits())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := RenderMail(p.Document); !strings.Contains(got, "<li>☐ todo &lt;input") || !strings.Contains(got, "<li>☑ done") || strings.Contains(got, "<input") {
+		t.Errorf("mail:\n%s", got)
+	}
+	if got := Render(p.Document); !strings.Contains(got, `type="checkbox"`) {
+		t.Errorf("blog:\n%s", got)
+	}
+}

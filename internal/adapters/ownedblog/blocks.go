@@ -484,7 +484,20 @@ var blogOnlyRe = regexp.MustCompile(`(?s)<iframe [^>]*></iframe>|<(?:audio|video
 
 // Portable is a post's HTML for places that show no players and no forms, such
 // as email and feed readers. The link beneath each player stays.
-func Portable(post string) string { return blogOnlyRe.ReplaceAllString(post, "") }
+func Portable(post string) string { return Boxes(blogOnlyRe.ReplaceAllString(post, "")) }
+
+// boxRe finds only what the renderer wrote: raw HTML in a post is always escaped.
+var boxRe = regexp.MustCompile(`<input (?:checked="" )?disabled="" type="checkbox"[ /]*>`)
+
+// Boxes draws the boxes of task lists as characters, for places that drop form fields.
+func Boxes(post string) string {
+	return boxRe.ReplaceAllStringFunc(post, func(tag string) string {
+		if strings.Contains(tag, "checked") {
+			return "☑"
+		}
+		return "☐"
+	})
+}
 
 // Whole makes the addresses of uploaded pictures and files in HTML or Markdown
 // complete, for places other than the blog.

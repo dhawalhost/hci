@@ -191,7 +191,7 @@ func styled(body string, site Site, d Design) string {
 				case "href", "src":
 					a.Val = absolute(a.Val, site)
 					kept = append(kept, a)
-				case "alt", "start", "colspan", "rowspan", "checked", "type", "disabled":
+				case "alt", "start", "value", "colspan", "rowspan", "checked", "type", "disabled":
 					kept = append(kept, a)
 				}
 			}
@@ -217,6 +217,8 @@ func styled(body string, site Site, d Design) string {
 				n.Data, n.DataAtom = "div", atom.Div
 			case n.DataAtom == atom.Summary:
 				n.Data, n.DataAtom, look = "p", atom.P, "margin:0 0 6px;font-weight:bold"
+			case n.DataAtom == atom.Li && n.FirstChild != nil && (strings.HasPrefix(n.FirstChild.Data, "☐") || strings.HasPrefix(n.FirstChild.Data, "☑")):
+				look = "margin:0 0 6px;list-style:none"
 			case n.DataAtom == atom.A:
 				look = "color:" + d.accent()
 			case n.DataAtom == atom.Code && n.Parent != nil && n.Parent.DataAtom == atom.Pre:

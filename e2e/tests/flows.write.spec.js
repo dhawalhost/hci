@@ -354,6 +354,12 @@ test('tables and footnotes keep their Markdown', async ({ page }) => {
     'Text.[^long name]\n\n[^long name]: Named.',
     'A class `[^a-z]` and [^a-z] with no note.',
   ]) expect(await through(page, markdown)).toBe(markdown);
+  for (const markdown of [
+    '- [ ] to do\n- [ ]\n- [x] **done**\n\nend',
+    '> [!TIP]\n>\n> - [ ] in a block\n> - [x] too',
+    '- [ ] first\n- [x] second\n\n- plain, [x](https://example.com)',
+    '- [ ] over\n  two lines\n- [x] end',
+  ]) expect((await through(page, markdown)).replace(/ +$/gm, '')).toBe(markdown);
   // Written another way, it comes out the usual way and says the same.
   expect(await through(page, 'Intro.\n[^1]: One.\n[^2]: Two.\n\na | b\n:-- | --:\n1 | 2 | 3\n4')).toBe('Intro.\n\n[^1]: One.\n\n[^2]: Two.\n\n| a | b |\n| :-- | --: |\n| 1 | 2 |\n| 4 |  |');
   expect(problems).toEqual([]);
@@ -389,4 +395,45 @@ test('paste into tables, and type a footnote', async ({ page }) => {
   await expect(page.locator('.ProseMirror table')).toHaveCount(0);
   // The browser reports the style that came with the pasted text, and leaves it out.
   expect(problems.filter((p) => !p.includes('inline style'))).toEqual([]);
+});
+
+test('write a task list, tick it and see it as readers do', async ({ page }, info) => {
+  const problems = watch(page);
+  const text = await start(page, `Tasks ${info.project.name}`);
+  const source = page.locator('#body');
+  await page.keyboard.type('- [ ] Buy milk');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('Write tests');
+  await page.keyboard.press('Tab'); // the blog has no lists inside lists
+  await expect(source).toHaveValue(/^- \[ \] Buy milk\n- \[ \] Write tests\s*$/);
+  await page.getByRole('checkbox', { name: 'Done: Write tests' }).click();
+  await expect(source).toHaveValue(/^- \[ \] Buy milk\n- \[x\] Write tests\s*$/);
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('Then:');
+  await page.keyboard.press('Enter');
+  await add(page, 'task');
+  await page.keyboard.type('Rest');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('[x] Typed');
+  await expect(source).toHaveValue(/^- \[ \] Buy milk\n- \[x\] Write tests\n\nThen:\n\n- \[ \] Rest\n\n?- \[x\] Typed/);
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');
+  await text.evaluate((node) => {
+    const clipboardData = new DataTransfer();
+    clipboardData.setData('text/html', '<p>Pasted</p><ul><li><input type="checkbox" checked disabled> One</li><li><p><input type="checkbox"> Two</p></li></ul>');
+    node.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }));
+  });
+  await expect(source).toHaveValue(/- \[x\] One\n- \[ \] Two/);
+  await page.screenshot({ path: info.outputPath('tasks.png'), fullPage: true });
+  await page.getByRole('button', { name: 'Save', exact: false }).first().click();
+  await expect(page.locator('.ProseMirror li[data-checked]').first()).toBeVisible(); // still the rich editor
+  await page.keyboard.press('ControlOrMeta+p');
+  const preview = page.getByRole('region', { name: 'Preview' });
+  await expect(preview.getByRole('checkbox', { checked: true })).toHaveCount(3);
+  await expect(preview.getByRole('checkbox', { checked: false })).toHaveCount(3);
+  await noSidewaysScroll(page);
+  await page.screenshot({ path: info.outputPath('tasks-preview.png'), fullPage: true });
+  expect(problems).toEqual([]);
 });

@@ -68,7 +68,7 @@ func (a *Adapter) build(req publishing.PublishRequest) (payload, error) {
 	if title == "" {
 		return payload{}, cms.Terminal("invalid_title", "WordPress needs a title")
 	}
-	h := ownedblog.Whole(ownedblog.Render(ownedblog.Elsewhere(req.Document)), a.MediaBase)
+	h := ownedblog.Whole(ownedblog.Boxes(ownedblog.Render(ownedblog.Elsewhere(req.Document))), a.MediaBase)
 	if cms.Text(h) == "" {
 		return payload{}, cms.Terminal("empty_body", "nothing to publish")
 	}

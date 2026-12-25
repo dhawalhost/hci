@@ -11,7 +11,8 @@ func TestPlain(t *testing.T) {
 		"A[^1].\r\n\r\n[^1]: Note.\r\n\r\nMore.":        false,
 		"A[^1].\n\n[^1]: Note.\n\n    More of it.":      true,
 		"> A[^1].\n>\n> [^1]: Note.":                    true,
-		"- [ ] todo\n- [x] done":                        true,
+		"- [ ] todo\n- [x] done":                        false,
+		"1. [ ] todo":                                   true,
 		"- [link](https://a.example)":                   false,
 		"<div>x</div>":                                  true,
 	} {

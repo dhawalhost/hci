@@ -303,8 +303,8 @@ func (s *server) fail(w http.ResponseWriter, r *http.Request, sess session, err 
 var (
 	codeRe = regexp.MustCompile("`[^`\n]*`")
 	tagRe  = regexp.MustCompile(`<[A-Za-z/!]`)
-	// taskRe finds an item with a box, which the rich editor would drop.
-	taskRe = regexp.MustCompile(`(?m)^[ \t>]*(?:[-*+]|\d+[.)])[ \t]+\[[ xX]\][ \t]`)
+	// taskRe finds a numbered item with a box, which the rich editor would drop.
+	taskRe = regexp.MustCompile(`(?m)^[ \t>]*\d+[.)][ \t]+\[[ xX]\][ \t]`)
 	// oddNoteRe finds a footnote inside a list or quote, or one that goes on after
 	// an empty line. The rich editor knows only those of one paragraph.
 	oddNoteRe = regexp.MustCompile(`(?m)^[ \t>*+-]+\[\^[^\]\n]+\]:|^\[\^[^\]\n]+\]:.*(?:\n.*\S.*)*\n(?:[ \t]*\n)+(?: {4}|\t)[ \t]*\S`)

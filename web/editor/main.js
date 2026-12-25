@@ -7,6 +7,7 @@ import { Markdown } from "@tiptap/markdown";
 import { Plugin } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import * as table from "./tables.js";
+import { pastedTasks, tasks } from "./tasks.js";
 import { addFootnote, canAddFootnote, footnotes } from "./footnotes.js";
 
 const $ = (s) => document.querySelector(s);
@@ -305,7 +306,7 @@ const FlatLists = Extension.create({
   name: "flatLists",
   priority: 1000,
   addKeyboardShortcuts() {
-    return { Tab: () => this.editor.isActive("listItem") };
+    return { Tab: () => this.editor.isActive("listItem") || this.editor.isActive("taskItem") };
   },
 });
 
@@ -403,11 +404,13 @@ function setUpRichText() {
       Blocks,
       ...table.tables,
       ...footnotes,
+      ...tasks,
     ],
     content: body.value,
     contentType: "markdown",
     editorProps: {
       attributes: { class: "prose", role: "textbox", "aria-label": "Text", "aria-multiline": "true" },
+      transformPastedHTML: pastedTasks,
       handleKeyDown: (_, event) => menu.key(event),
       handlePaste: (_, event) => {
         const files = pictures(event.clipboardData?.files);
@@ -562,6 +565,7 @@ function slashMenu(editor, mount, insertPictures, insertFiles) {
     ["File", "Something to download", () => chooseFile((f) => insertFiles(editor, [f]), false, "")],
     ["Bulleted list", "", () => editor.chain().focus().toggleBulletList().run()],
     ["Numbered list", "", () => editor.chain().focus().toggleOrderedList().run()],
+    ["Task list", "Things to tick off", () => editor.chain().focus().toggleTaskList().run()],
     ["Quote", "", () => editor.chain().focus().toggleBlockquote().run()],
     ["Code block", "", () => editor.chain().focus().toggleCodeBlock().run()],
     ["Table", "Rows and columns", () => table.insertTable(editor)],

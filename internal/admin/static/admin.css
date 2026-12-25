@@ -346,6 +346,12 @@ a.cell.picked { border: 2px solid var(--ink); }
 .ProseMirror .marker { color: var(--soft); font: 500 .8rem var(--mono); }
 .ProseMirror p[data-card] { padding: .75rem 1rem; border: 1px solid var(--line); border-radius: 12px; }
 .ProseMirror p[data-card]::before { content: attr(data-card); display: block; color: var(--soft); font: 500 .8rem/1.5 var(--sans); }
+.ProseMirror ul[data-type=taskList] { padding: 0; list-style: none; }
+.ProseMirror li[data-checked] { display: flex; gap: .5rem; }
+.ProseMirror li[data-checked] > label { flex: none; }
+.ProseMirror li[data-checked] > label input { margin: 0; cursor: pointer; }
+.ProseMirror li[data-checked] > div { flex: 1; min-width: 0; }
+.ProseMirror li[data-checked] > div > p:first-child { margin: 0; }
 .ProseMirror :is(th, td) { position: relative; min-width: 5rem; }
 .ProseMirror .selectedCell { background: color-mix(in oklab, var(--accent) 14%, var(--bg)); }
 .ProseMirror sup[data-number] { color: var(--accent); cursor: pointer; }

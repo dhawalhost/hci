@@ -40,7 +40,7 @@ phase 4, but takes no payments.
 | Private preview link to share a draft | Have | – | – | Works for 14 days; can be stopped |
 | "/" menu to add a block | Have | – | – | |
 | Tables, footnotes | Have | – | – | Both can be made in the rich editor and stay plain Markdown |
-| Task lists | Part | S | 1 | The blog shows them; a post with one opens as Markdown |
+| Task lists | Have | – | – | Boxes to tick in the rich editor; emails and feeds show ☐ and ☑ |
 | Image captions and wide images | Have | – | – | |
 | WebP, image compression, responsive sizes | Have | – | – | Up to three smaller copies, chosen by the reader's browser. Pictures from before need uploading again |
 | Image crop, resize, filters | Have | – | – | Crop, turn, black and white. The original stays |
@@ -246,7 +246,7 @@ Do not lose these while catching up. Every feature above should work with them.
 | **5. Money** | Tips first, then paid tiers, offers and gifts | Phase 4, and a payment provider |
 | **6. Team, social web, developers** | Roles, ActivityPub, custom themes, wider API, media | Mostly independent; pull forward what you need |
 
-Phase 1 is built. Left over from it: task lists in the rich editor.
+Phase 1 is built.
 Phase 3 is built.
 Phase 4 is built. Left over from it: everything about paying, which is phase 5. A label does the work of a tier until then.
 Phase 6 is built in five slices: files and media, the team, the social web, own themes and site features, and developer APIs.
