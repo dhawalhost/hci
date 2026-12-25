@@ -417,6 +417,7 @@ func (s *server) here(w http.ResponseWriter, r *http.Request, sess session) {
 type logRow struct {
 	ID, Who, Action, Did, Asset, Title, Detail string
 	At                                         time.Time
+	Lost                                       bool // its post was deleted since
 }
 
 type logPage struct {
@@ -429,7 +430,7 @@ type logPage struct {
 
 // did says in words what each kept action was. Others are not shown.
 var did = map[string]string{
-	"asset.created": "started", "revision.created": "saved a version of", "revision.merged": "merged two versions of",
+	"asset.created": "started", "asset.erased": "deleted a post for good", "revision.created": "saved a version of", "revision.merged": "merged two versions of",
 	"conflict.resolved": "settled a conflict in", "conflict.dismissed": "dismissed a conflict in",
 	"source.registered": "connected a source to", "source.authority_changed": "changed a source of", "source.write_grant_changed": "changed a source of",
 	"source.location_changed": "moved a source of", "publication.operation_enqueued": "published", "publication.requested": "asked to publish",
@@ -464,7 +465,8 @@ func (q Queries) Log(ctx context.Context, ws identity.ID, who int64, before stri
 		actions = append(actions, a)
 	}
 	rows, err := q.Pool.Query(ctx, `
-		SELECT e.id, COALESCE(NULLIF(p.name,''), p.email, e.actor_id), e.action, COALESCE(a.id::text,''), COALESCE(`+titleOf+`,''), COALESCE(e.metadata->>'detail',''), e.created_at, COALESCE(e.metadata->>'type','')
+		SELECT e.id, COALESCE(NULLIF(p.name,''), p.email, e.actor_id), e.action, COALESCE(a.id::text,''), COALESCE(`+titleOf+`,''), COALESCE(e.metadata->>'detail',''), e.created_at, COALESCE(e.metadata->>'type',''),
+			a.id IS NULL AND e.action<>'asset.erased' AND e.resource_type IN ('asset','revision','publication','publication_request','conflict','source')
 		FROM (SELECT * FROM audit_events e WHERE e.workspace_id=$1 AND ($2='' OR e.id < $2) AND e.actor_type<>'system' AND e.action = ANY($3)
 				AND e.metadata->>'type' IS DISTINCT FROM 'reconcile'
 				AND NOT (e.action='revision.created' AND e.metadata->>'sequence'='1')
@@ -481,7 +483,7 @@ func (q Queries) Log(ctx context.Context, ws identity.ID, who int64, before stri
 		ORDER BY e.id DESC`, ws.String(), before, actions, who, logLength)
 	return collect(rows, err, func(r pgx.Rows, v *logRow) error {
 		var kind string
-		err := r.Scan(&v.ID, &v.Who, &v.Action, &v.Asset, &v.Title, &v.Detail, &v.At, &kind)
+		err := r.Scan(&v.ID, &v.Who, &v.Action, &v.Asset, &v.Title, &v.Detail, &v.At, &kind, &v.Lost)
 		v.Did = did[v.Action]
 		if v.Action == "publication.operation_enqueued" && kind == string(publishing.OpDelete) {
 			v.Did = "took down"

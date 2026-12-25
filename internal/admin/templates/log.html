@@ -3,7 +3,7 @@
 {{template "activitynav" $}}
 <p class="lede">What the team and assistants did, newest first. Texts and keys are never kept here.</p>
 <form class="only" method="get" action="/log"><label>Show <select name="who"><option value="0">everybody</option>{{range .Staff}}<option value="{{.ID}}"{{if eq .ID $l.Who}} selected{{end}}>{{.Called}}</option>{{end}}</select></label> <button class="pill">Show</button></form>
-{{if .Rows}}<ul class="log">{{range .Rows}}<li><p class="deed"><strong>{{.Who}}</strong> {{.Did}}{{if .Asset}} <a href="/posts/{{.Asset}}">{{.Title}}</a>{{end}}{{with .Detail}} {{.}}{{end}}</p><span class="when">{{date .At}}</span></li>{{end}}</ul>
+{{if .Rows}}<ul class="log">{{range .Rows}}<li><p class="deed"><strong>{{.Who}}</strong> {{.Did}}{{if .Asset}} <a href="/posts/{{.Asset}}">{{.Title}}</a>{{else if .Lost}} a post since deleted{{end}}{{with .Detail}} {{.}}{{end}}</p><span class="when">{{date .At}}</span></li>{{end}}</ul>
 {{else}}<p class="empty">{{if .Newest}}Nothing yet.{{else}}Nothing earlier.{{end}}</p>{{end}}
 <p class="actions">{{if not .Newest}}<a class="pill" href="/log?who={{.Who}}">Newest</a> {{end}}{{with .Older}}<a class="pill" href="{{.}}">Earlier</a>{{end}}</p>
 {{end}}</div>{{end}}

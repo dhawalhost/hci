@@ -182,7 +182,7 @@ func NewHandler(ctx context.Context, c Config, svc Services, log *slog.Logger, c
 			}
 			return string(st)
 		}, "date": func(t time.Time) string { return t.UTC().Format("2 Jan 2006 15:04") + " UTC" }}
-	for _, name := range []string{"signin", "home", "editor", "message", "connections", "activity", "conflicts", "conflict", "sources", "source", "approvals", "approval", "subscribers", "plugins", "plugin", "appearance", "comments", "snippets", "files", "transfer", "readers", "person", "newsletters", "newsletter", "automations", "automation", "email", "accounts", "team", "member", "log", "social", "sites", "theme", "collections", "podcast", "language", "developers"} {
+	for _, name := range []string{"signin", "home", "editor", "message", "connections", "activity", "conflicts", "conflict", "sources", "source", "approvals", "approval", "subscribers", "plugins", "plugin", "appearance", "comments", "snippets", "files", "transfer", "readers", "person", "newsletters", "newsletter", "automations", "automation", "email", "accounts", "team", "member", "log", "social", "sites", "theme", "collections", "podcast", "language", "developers", "erase"} {
 		t, err := template.New("layout.html").Funcs(funcs).ParseFS(bundled, "templates/layout.html", "templates/"+name+".html")
 		if err != nil {
 			return nil, err
@@ -265,6 +265,7 @@ func NewHandler(ctx context.Context, c Config, svc Services, log *slog.Logger, c
 		s.ownSiteRoutes(mux)
 		s.barRoutes(mux)
 		s.developerRoutes(mux)
+		s.eraseRoutes(mux)
 		mux.HandleFunc("POST /posts/bulk", s.signedIn(s.bulk))
 		mux.HandleFunc("GET /comments", s.signedIn(s.comments))
 		mux.HandleFunc("POST /comments", s.signedIn(s.openComments))
@@ -455,6 +456,7 @@ type page struct {
 	Open        string // the bundled plugin whose form was just submitted
 	Plugin      *pluginPage
 	Developers  *developersPage
+	Erase       *erasePage
 
 	CanShare   bool // drafts can be shown on the blog by a private link
 	HasPlugins bool // the menu shows Plugins

@@ -95,6 +95,11 @@ Add places under More, Connections. Keys are encrypted and never shown again.
 - **Private link:** lets anyone with the link read the last saved version for 14 days, before it is public. You can stop it
   sooner.
 - **Take down** removes a post from a place. The post and its versions stay in HCI.
+- **Delete for good**, under History, is for owners. Take the post down everywhere first. It deletes the text, every version,
+  the comments, the email made from it and its links, and cannot be undone. Emails already sent stay with their readers.
+  Pictures and files stay, and so do database backups until they expire. The activity log keeps who did it and when, not the
+  title. Hashnode does not let HCI remove posts: remove the post there and tick the box. If the post is synced with a file,
+  remove that file too, or a change to it can bring the post back.
 
 **Several posts at once.** On the Posts page, **Filter and sort** narrows the list by topic, author and readers; the address
 keeps the choice, so you can bookmark it. Editors also have **Change several posts** under the list: tick up to 100, then add
@@ -103,7 +108,7 @@ readers see it once it is sent. Sending reaches only places that already have th
 
 ## Versions and conflicts
 
-Every save is a version, and no version is ever changed or lost. Open an old one from History and save it to bring it back.
+Every save is a version, and no version is ever changed. They go only when an owner deletes the whole post. Open an old one from History and save it to bring it back.
 
 If a post changes in two places at once, for example in the editor and in Git, HCI keeps both and lists a **conflict**.
 Nothing is overwritten until you choose. If a copy was edited on the other site, HCI will not write over it unless you say
@@ -245,7 +250,7 @@ testing, add them there as a test user.
 | Author | Write, publish and schedule their own posts |
 | Editor | Change and publish every post, send it by email, approve requests, answer comments, see the readers |
 | Administrator | Everything else: subscribers, newsletters, appearance, connections, plugins, export and the team |
-| Owner | The same, and nobody can change or remove them here. Owners are set where HCI is installed |
+| Owner | The same, and delete posts for good. Nobody can change or remove them here. Owners are set where HCI is installed |
 
 A change of role works at once. Contributors and authors see only posts that name them as an author.
 
@@ -321,6 +326,6 @@ must run on the same computer as HCI. To connect one, see [P4_PLAN.md](P4_PLAN.m
 - Emails in another language than English.
 - Showing answers from the social web under a post. You read them in the editor.
 - Payments of any kind.
-- Deleting a post for good.
+- Deleting a single version of a post, or an uploaded picture.
 
 The order is in [GHOST_FEATURES.md](GHOST_FEATURES.md#build-order).

@@ -598,3 +598,11 @@ Items marked **[review]** need an owner ruling; they are not blocking.
 194. **A product's rating is typed as stars, and copies get the card's name in bold instead of its marker.** Both read well in
      a place that knows nothing of the card. The older markers stay as they are in copies: changing them would make every
      copy already sent look out of date.
+195. **An owner can delete a post for good.** *Approved by the owner of the project on 2026-12-25; it narrows spec invariant 2 and
+     "Do not cascade-delete revision history".* A version still never changes and cannot be deleted alone. The whole post goes at
+     once, through the database function `erase_asset`. The runtime role still has no `DELETE` on history, and the triggers
+     still refuse everybody else, the table owner included. Only the editor offers it: the API and assistants cannot.
+196. **Deleting waits until the post is down everywhere and followers were told.** Otherwise copies would be left that HCI no
+     longer knows about. For a place without delete, the owner confirms they removed it by hand.
+197. **The log line for a deleted post does not hold its title**, because the title may be what had to go. It is written in the
+     same transaction. Pictures stay: they are shared between posts by the hash of their bytes.

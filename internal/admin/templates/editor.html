@@ -92,7 +92,8 @@
     <p class="hint">A link that opens this whole post for anyone, without signing in. It works until you stop it.</p>
     <form method="post" action="{{.Action}}/gift"><input type="hidden" name="csrf" value="{{$p.CSRF}}"><p><button class="pill">Make a link</button></p></form></div>{{end}}{{end}}
     {{end}}{{if .ID}}<div class="margin"><h2>History</h2>
-    <ol class="history">{{range .History}}<li><a href="{{$p.Editor.Action}}?rev={{.ID}}">Version {{.Sequence}}</a> <span>{{date .CreatedAt}}</span></li>{{end}}</ol></div>
+    <ol class="history">{{range .History}}<li><a href="{{$p.Editor.Action}}?rev={{.ID}}">Version {{.Sequence}}</a> <span>{{date .CreatedAt}}</span></li>{{end}}</ol>
+    {{if .CanErase}}<p><a class="pill danger" href="{{.Action}}/delete">Delete this {{if .Form.Page}}page{{else}}post{{end}}</a></p>{{end}}</div>
     {{else}}<div class="margin"><p class="hint">Save the post first. Then you can publish it.</p></div>{{end}}
     {{if .Writers}}<details class="margin" id="authors"{{if .Form.Authors}} open{{end}}><summary>Written by</summary>
       <input form="write" type="hidden" name="written" value="1">

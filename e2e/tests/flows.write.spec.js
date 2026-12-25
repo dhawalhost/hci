@@ -206,3 +206,36 @@ test('site settings, snippets and transfer pages work on every width', async ({ 
   await expect(page.locator('.ProseMirror strong')).toHaveText('reading');
   expect(problems).toEqual([]);
 });
+
+test('delete a post for good, after taking it down', async ({ page }, info) => {
+  const problems = watch(page);
+  await start(page, `Mistake ${info.project.name}`);
+  await page.keyboard.type('Something that should not be here.');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await page.getByRole('button', { name: 'Publish', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Take down' }).first()).toBeVisible();
+  const address = new URL(page.url()).pathname;
+
+  await page.getByRole('link', { name: 'Delete this post' }).click();
+  await expect(page.getByText('It is still in')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Delete for good' })).toHaveCount(0);
+  await page.getByRole('link', { name: 'Go to Publishing' }).click();
+  while (await page.getByRole('button', { name: 'Take down' }).count()) {
+    await page.getByRole('button', { name: 'Take down' }).first().click();
+    await page.waitForLoadState();
+  }
+  await page.getByRole('link', { name: 'Delete this post' }).click();
+  await expect(page.getByText('This cannot be undone.')).toBeVisible();
+  await noSidewaysScroll(page);
+  await page.screenshot({ path: info.outputPath('delete.png'), fullPage: true });
+
+  await page.getByLabel('I am sure').check();
+  // Followers on the social web are told first, which takes the worker a moment.
+  await expect(async () => {
+    await page.getByLabel('I am sure').check();
+    await page.getByRole('button', { name: 'Delete for good' }).click();
+    await expect(page.getByText('Deleted for good.')).toBeVisible({ timeout: 1000 });
+  }).toPass({ timeout: 20000 });
+  problems.length = 0; // a refusal while they are told is an error to the console
+  expect((await page.goto(editor + address)).status()).toBe(404);
+});

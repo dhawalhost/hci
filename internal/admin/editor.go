@@ -88,6 +88,8 @@ type editorPage struct {
 
 	Writers []writer      // who can be an author
 	Asked   []approvalRow // requests to publish it
+
+	CanErase bool
 }
 
 func formFrom(r *http.Request) form {
@@ -307,6 +309,7 @@ func plain(f form) bool {
 func (s *server) show(w http.ResponseWriter, sess session, status int, title, msg string, e *editorPage) {
 	e.Plain = plain(e.Form)
 	e.Nonce = token()
+	e.CanErase = sess.Who.Role >= staff.Owner && s.svc.Data.Pool != nil
 	if sess.Who.Role < staff.Editor {
 		// Email goes to everybody at once, so it is for editors.
 		e.Mail, e.Gift, e.Writers = nil, nil, nil
@@ -318,6 +321,9 @@ func (s *server) list(w http.ResponseWriter, r *http.Request, sess session) {
 	msg := ""
 	if r.URL.Query().Get("queued") != "" {
 		msg = "Sent for publishing. It usually takes a few seconds."
+	}
+	if r.URL.Query().Get("erased") != "" {
+		msg = "Deleted for good."
 	}
 	s.showBoard(w, r, sess, http.StatusOK, msg)
 }

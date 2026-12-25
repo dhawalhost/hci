@@ -1,0 +1,28 @@
+{{define "body"}}{{$p := .}}<div class="wrap page narrow">{{with .Erase}}
+<p class="up"><a href="{{.Action}}">Back to the post</a></p>
+<h1 class="heading long">Delete “{{$p.Title}}”</h1>
+{{if .Live}}<p class="lede">It is still in {{len .Live}} place{{if gt (len .Live) 1}}s{{end}}. Take it down there first.</p>
+<ul>{{range .Live}}<li>{{.Name}}{{if .URL}}, <a href="{{.URL}}" rel="noreferrer" target="_blank">view it</a>{{end}}</li>{{end}}</ul>
+<p><a class="pill" href="{{.Action}}#publishing">Go to Publishing</a></p>
+{{else}}<p class="lede">This cannot be undone. Nobody can bring the post back.</p>
+<p>Deleted with it:</p>
+<ul>
+  <li>the text and {{if eq .Versions 1}}its only version{{else}}all {{.Versions}} versions{{end}}</li>
+  {{if .Comments}}<li>{{.Comments}} comment{{if gt .Comments 1}}s{{end}} by readers</li>{{end}}
+  {{if .Emailed}}<li>the email made from it and its figures. Emails not sent yet are not sent; those already sent stay with their readers</li>{{end}}
+  <li>its private link, gift link and planned time, if it has them</li>
+</ul>
+<p>What stays:</p>
+<ul>
+  <li>pictures and files used in it. You can delete files under More, Files</li>
+  <li>a line in the activity log that you deleted a post, without its title</li>
+  <li>backups of the database, until they expire</li>
+  {{if .Synced}}<li>the file it is synced with. A change to that file can bring the post back, so remove it there too</li>{{end}}
+</ul>
+<form class="panel" method="post" action="{{.Action}}/delete">{{template "csrf" $p}}<input type="hidden" name="base" value="{{.Base}}">
+  {{range .Stuck}}<p>{{.Name}} does not let HCI delete posts.{{if .URL}} <a href="{{.URL}}" rel="noreferrer" target="_blank">Open it there</a> and remove it yourself.{{end}}</p>
+  <label class="check"><input type="checkbox" name="removed" value="{{.ID}}" required> I removed it from {{.Name}}</label>{{end}}
+  <label class="check"><input type="checkbox" name="sure" value="1" required> I am sure</label>
+  <button class="pill danger">Delete for good</button>
+</form>{{end}}
+{{end}}</div>{{end}}

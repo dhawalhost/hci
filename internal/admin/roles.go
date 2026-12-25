@@ -32,6 +32,7 @@ func init() {
 			"POST /social/notes/{id}/remove", "POST /social/items/{id}", "POST /social/people", "POST /social/people/{id}", "GET /sites", "GET /snippets", "POST /snippets", "GET /files", "POST /files/{id}/remove",
 			"GET /activity", "POST /activity/{id}", "GET /conflicts", "GET /conflicts/{id}", "POST /conflicts/{id}",
 			"GET /sources", "POST /sources/import", "POST /sources", "GET /sources/{id}", "POST /sources/{id}", "POST /sources/{id}/file"},
+		staff.Owner: {"GET /posts/{id}/delete", "POST /posts/{id}/delete"},
 	} {
 		for _, p := range patterns {
 			needed[p] = role
@@ -112,6 +113,9 @@ func (s *server) may(w http.ResponseWriter, r *http.Request, sess session) bool 
 		return false
 	}
 	if sess.Who.Role < needs(r.Pattern) {
+		if needs(r.Pattern) == staff.Owner {
+			return refuse("Only an owner of the blog can do that.")
+		}
 		return refuse("You are here as " + article(sess.Who.Role.String()) + ". An administrator can change that under Team.")
 	}
 	if sess.Who.Role >= staff.Editor || !strings.Contains(r.Pattern, " /posts/{id}") {

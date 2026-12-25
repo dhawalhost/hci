@@ -1,8 +1,8 @@
 # HCI roadmap (proposal, December 2026)
 
-Status, 24 December 2026: this proposal set the position and the ideas below. The build now follows the feature packs in
+Status, 25 December 2026: this proposal set the position and the ideas below. The build now follows the feature packs in
 [GHOST_FEATURES.md](GHOST_FEATURES.md#build-order): write and publish (v0.3.0), know your readers (v0.4.0) and newsletters
-(v0.5.0) are built, and so are members (v0.6.0), files (v0.9.0), the team (v0.10.0) and the social web (v0.11.0); own themes and site features (v0.12.0), developer features (v0.13.0), and product and header cards (v0.14.0) are built. Payments wait. It widens the scope in
+(v0.5.0) are built, and so are members (v0.6.0), files (v0.9.0), the team (v0.10.0) and the social web (v0.11.0); own themes and site features (v0.12.0), developer features (v0.13.0), product and header cards (v0.14.0), and deleting a post for good (v0.15.0) are built. Payments wait. It widens the scope in
 [PRODUCT.md](PRODUCT.md), which also asks for developer interviews before large work.
 
 ## Position

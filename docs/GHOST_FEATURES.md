@@ -83,7 +83,7 @@ form for places that cannot show it.
 | Choose a page template | Have | – | – | Usual, wide, or only the text |
 | Several authors on a post, author pages | Have | – | – | `/authors/name`, with picture, text and website |
 | Post access: public, members, paid, chosen tiers | Have | – | – | Everybody, members, or members with chosen labels. Paid waits for phase 5 |
-| Delete a post for good | No | S | 1 | Conflicts with "revisions never change"; needs a decision |
+| Delete a post for good | Have | – | – | By an owner, once it is taken down everywhere. Pictures and files stay |
 | Content filters, bulk edit | Have | – | – | Topic, author, readers and order. Up to 100 posts at once: topics, readers, author, send new versions |
 
 ## 3. Design and site
@@ -244,8 +244,7 @@ Do not lose these while catching up. Every feature above should work with them.
 | **5. Money** | Tips first, then paid tiers, offers and gifts | Phase 4, and a payment provider |
 | **6. Team, social web, developers** | Roles, ActivityPub, custom themes, wider API, media | Mostly independent; pull forward what you need |
 
-Phase 1 is built. Left over from it: tables and footnotes in the rich editor,
-and deleting a post for good, which needs a decision because versions never change.
+Phase 1 is built. Left over from it: tables and footnotes in the rich editor.
 Phase 3 is built.
 Phase 4 is built. Left over from it: everything about paying, which is phase 5. A label does the work of a tier until then.
 Phase 6 is built in five slices: files and media, the team, the social web, own themes and site features, and developer APIs.
