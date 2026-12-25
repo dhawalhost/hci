@@ -42,6 +42,11 @@ type Settings struct {
 	Topics          map[string]TopicInfo `json:"topics,omitempty"`
 	Sites           []Recommended        `json:"sites,omitempty"` // recommended
 	Redirects       []Redirect           `json:"-"`               // stored under RedirectsKey
+
+	Options     map[string]map[string]string `json:"options,omitempty"` // by theme, then option
+	Collections []Collection                 `json:"collections,omitempty"`
+	Home        string                       `json:"home,omitempty"` // the page shown as the home page; empty: the posts
+	Podcast     Podcast                      `json:"podcast,omitzero"`
 }
 
 // Link is words with an address. The address may be empty for an announcement.
@@ -183,6 +188,20 @@ func (s Settings) Check() error {
 		if !validAddress(r.URL) || !strings.HasPrefix(r.URL, "http") {
 			return fmt.Errorf("the address of “%s” must start with https://", r.Name)
 		}
+	}
+	if len(s.Collections) > maxCollections {
+		return fmt.Errorf("at most %d collections", maxCollections)
+	}
+	for i, c := range s.Collections {
+		if err := c.check(); err != nil {
+			return err
+		}
+		if slices.ContainsFunc(s.Collections[:i], func(o Collection) bool { return o.Path == c.Path }) {
+			return fmt.Errorf("two collections have the address /%s", c.Path)
+		}
+	}
+	if err := s.Podcast.check(); err != nil {
+		return err
 	}
 	if len(s.Redirects) > maxRedirects {
 		return fmt.Errorf("at most %d redirects", maxRedirects)

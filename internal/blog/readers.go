@@ -370,7 +370,7 @@ func (s *server) signInAsk(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// The answer is the same whether or not the address is known, or was refused.
-	sent := signIn{Heading: "Check your inbox", Text: "If you can sign in with " + email + ", an email with a code is on its way.", Ask: newSecret(), Back: v.Back}
+	sent := signIn{Heading: "Check your inbox", Text: s.tell(r.Context(), "If you can sign in with %s, an email with a code is on its way.", email), Ask: newSecret(), Back: v.Back}
 	if r.PostFormValue("website") == "" { // a field people cannot see: only bots fill it
 		taken, err := store.SignInAsk(r.Context(), email, HashSecret(sent.Ask), v.Back)
 		if err != nil {
@@ -438,7 +438,7 @@ func (s *server) signInLinkPage(w http.ResponseWriter, r *http.Request) {
 		s.oldLink(w, r)
 		return
 	}
-	s.saySignIn(w, r, http.StatusOK, signIn{Heading: "Sign in", Text: "You are signing in as " + email + ".", Token: token})
+	s.saySignIn(w, r, http.StatusOK, signIn{Heading: "Sign in", Text: s.tell(r.Context(), "You are signing in as %s.", email), Token: token})
 }
 
 func (s *server) oldLink(w http.ResponseWriter, r *http.Request) {
@@ -486,6 +486,9 @@ type accountPage struct {
 	Said, Problem string
 	Back          string // where a new reader came from
 	Only          bool   // nothing can be changed: the owner is looking
+	Podcast       bool   // they can have an address of their own for it
+	PodcastURL    string // just made; it cannot be shown again
+	Invite        *Invite
 }
 
 // member gives the store and reader for the account pages, or answers.
@@ -506,13 +509,19 @@ func (s *server) member(w http.ResponseWriter, r *http.Request) (readerStore, *R
 	return store, who
 }
 
-func (s *server) showAccount(w http.ResponseWriter, r *http.Request, store readerStore, who *Reader, status int, problem string) {
+func (s *server) showAccount(w http.ResponseWriter, r *http.Request, store readerStore, who *Reader, status int, v accountPage) {
 	a, err := store.Account(r.Context(), s.session(r))
 	if err != nil {
 		s.gone(w, r, err)
 		return
 	}
-	v := &accountPage{Account: a, Problem: problem, Only: who.Viewer}
+	v.Account, v.Only, v.Podcast = a, who.Viewer, s.settings(r.Context()).Podcast.On
+	if in, ok := s.store.(inviteStore); ok {
+		if v.Invite, err = in.Invite(r.Context(), s.session(r)); err != nil {
+			s.fail(w, r, err)
+			return
+		}
+	}
 	switch q := r.URL.Query(); {
 	case q.Get("saved") == "1":
 		v.Said = "Saved."
@@ -522,12 +531,12 @@ func (s *server) showAccount(w http.ResponseWriter, r *http.Request, store reade
 			v.Back = ""
 		}
 	}
-	s.render(w, r, status, "account", page{Title: "Your account · " + s.site.Title, Hidden: true, Account: v})
+	s.render(w, r, status, "account", page{Title: "Your account · " + s.site.Title, Hidden: true, Account: &v})
 }
 
 func (s *server) accountPage(w http.ResponseWriter, r *http.Request) {
 	if store, who := s.member(w, r); who != nil {
-		s.showAccount(w, r, store, who, http.StatusOK, "")
+		s.showAccount(w, r, store, who, http.StatusOK, accountPage{})
 	}
 }
 
@@ -566,7 +575,7 @@ func (s *server) deleteAccount(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.PostFormValue("sure") != "1" {
-		s.showAccount(w, r, store, who, http.StatusBadRequest, "Tick the box to delete your account. Nothing was deleted.")
+		s.showAccount(w, r, store, who, http.StatusBadRequest, accountPage{Problem: "Tick the box to delete your account. Nothing was deleted."})
 		return
 	}
 	if _, err := store.DeleteAccount(r.Context(), s.session(r)); err != nil {

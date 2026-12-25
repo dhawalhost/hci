@@ -1,6 +1,6 @@
 {{define "signup"}}<form class="field-row" method="post" action="/subscribe">
-  <label class="visually-hidden" for="email">Email address</label>
-  <input id="email" type="email" name="email" placeholder="Your email" required maxlength="254" autocomplete="email">
-  <p class="visually-hidden" aria-hidden="true"><label>Leave this empty <input name="website" tabindex="-1" autocomplete="off"></label></p>
-  <button>Subscribe</button>
+  <label class="visually-hidden" for="email">{{t "Email address"}}</label>
+  <input id="email" type="email" name="email" placeholder="{{t "Your email"}}" required maxlength="254" autocomplete="email">
+  <p class="visually-hidden" aria-hidden="true"><label>{{t "Leave this empty"}} <input name="website" tabindex="-1" autocomplete="off"></label></p>
+  <button>{{t "Subscribe"}}</button>
 </form>{{end}}

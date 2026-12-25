@@ -13,7 +13,6 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
@@ -22,7 +21,7 @@ import (
 	"github.com/dhawalhost/hci/internal/social"
 )
 
-//go:embed templates/*.html static/style.css static/themes.css static/line.css static/bricolage-1.ttf static/OFL.txt
+//go:embed templates/*.html static/style.css static/themes.css static/line.css static/options.css static/bricolage-1.ttf static/OFL.txt
 var files embed.FS
 
 const (
@@ -34,7 +33,7 @@ type server struct {
 	site  Site
 	store Store
 	log   *slog.Logger
-	pages map[string]*template.Template
+	funcs template.FuncMap // those that do not depend on the language
 	css   []byte
 	// cssVersion changes with the stylesheet, so a deploy is never styled by a cached one.
 	cssVersion   string
@@ -44,6 +43,7 @@ type server struct {
 	signInLimit  limiter
 	count        counter
 	shapes       shapes
+	speech       speech
 }
 
 type page struct {
@@ -75,9 +75,15 @@ type page struct {
 	Newer       *Post
 	Talk        *talk
 
-	Look   look
-	Hidden bool // not for search engines or caches: a draft behind a private link, an account
-	Gift   bool // opened with a gift link
+	Look       look
+	Class      string            // the theme's choices, as classes
+	Sets       map[string]string // the same, by option
+	ThemeStyle string            // address of the owner's stylesheet
+	Lang, Dir  string
+	Heading    string // what a list of only some posts is called
+	Desk       string // address of the editor, for somebody from the team
+	Hidden     bool   // not for search engines or caches: a draft behind a private link, an account
+	Gift       bool   // opened with a gift link
 
 	Accounts bool    // readers can sign in
 	Reader   *Reader // who is
@@ -109,23 +115,19 @@ func NewHandler(site Site, store Store, log *slog.Logger, ping func(context.Cont
 	if err != nil {
 		return nil, err
 	}
-	css = append(css, line...)
-	s := &server{count: counter{busy: make(chan struct{}, visitWriters)}, site: site, store: store, log: log, css: css, pages: map[string]*template.Template{},
+	options, err := files.ReadFile("static/options.css")
+	if err != nil {
+		return nil, err
+	}
+	css = append(append(css, line...), options...)
+	s := &server{count: counter{busy: make(chan struct{}, visitWriters)}, site: site, store: store, log: log, css: css,
 		about: template.HTML(ownedblog.RenderMarkdown(site.About))} // #nosec G203 -- renderer escapes raw HTML
 	sum := sha256.Sum256(css)
 	s.cssVersion = hex.EncodeToString(sum[:6])
-	funcs := template.FuncMap{
-		"date":    func(t time.Time) string { return t.UTC().Format("2 January 2006") },
+	s.funcs = template.FuncMap{
 		"minutes": minutes,
 		"said":    func(p page, c Comment) commentView { return commentView{c, p} },
-		"lasts": func(p Post) string {
-			if len(p.Access) > 0 { // how long all of it is, the public page does not know
-				return "For members"
-			}
-			return strconv.Itoa(minutes(p.HTML)) + " min read"
-		},
-		"short": func(t time.Time) string { return t.UTC().Format("2 Jan") },
-		"iso10": func(t time.Time) string { return t.UTC().Format(time.DateOnly) },
+		"iso10":   func(t time.Time) string { return t.UTC().Format(time.DateOnly) },
 		"initial": func(name string) string {
 			for _, r := range name {
 				return strings.ToUpper(string(r))
@@ -135,7 +137,6 @@ func NewHandler(site Site, store Store, log *slog.Logger, ping func(context.Cont
 		"topicPath":  func(t string) string { return "/topics/" + url.PathEscape(t) },
 		"seriesPath": func(t string) string { return "/series/" + url.PathEscape(t) },
 		"labels":     labels,
-		"names":      names,
 		"bare":       func(u string) string { return strings.TrimSuffix(strings.TrimPrefix(u, "https://"), "/") },
 		"seriesOf":   seriesName,
 		"sized":      sized,
@@ -150,12 +151,8 @@ func NewHandler(site Site, store Store, log *slog.Logger, ping func(context.Cont
 			return a.UTC().Format(time.DateOnly) == b.UTC().Format(time.DateOnly)
 		},
 	}
-	for _, name := range []string{"home", "post", "about", "missing", "search", "subscribe", "archive", "series", "signin", "account", "author", "note", "recommendations"} {
-		t, err := template.New("layout.html").Funcs(funcs).ParseFS(files, "templates/layout.html", "templates/cards.html", "templates/signup.html", "templates/"+name+".html")
-		if err != nil {
-			return nil, err
-		}
-		s.pages[name] = t
+	if s.speech.last, err = s.compile(Words{}); err != nil {
+		return nil, err
 	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", s.home)
@@ -175,6 +172,11 @@ func NewHandler(site Site, store Store, log *slog.Logger, ping func(context.Cont
 	mux.HandleFunc("GET /{page}", s.page)
 	mux.HandleFunc("GET /l/{code}", s.follow)
 	mux.HandleFunc("GET /site.css", s.siteStyle)
+	mux.HandleFunc("GET /theme/{name}", s.themeStyle)
+	mux.HandleFunc("GET /podcast.xml", s.podcast)
+	mux.HandleFunc("GET /podcast/{key}", s.ownPodcast)
+	mux.HandleFunc("GET /staff/{token}", s.deskEnter)
+	mux.HandleFunc("POST /staff/leave", s.deskLeave)
 	mux.HandleFunc("GET /covers/{name}", s.cover)
 	mux.HandleFunc("GET /about", s.aboutPage)
 	mux.HandleFunc("GET /authors/{slug}", s.author)
@@ -202,6 +204,7 @@ func NewHandler(site Site, store Store, log *slog.Logger, ping func(context.Cont
 		mux.HandleFunc("GET /account", s.accountPage)
 		mux.HandleFunc("POST /account", s.saveAccount)
 		mux.HandleFunc("POST /account/delete", s.deleteAccount)
+		mux.HandleFunc("POST /account/podcast", s.makePodcast)
 		mux.HandleFunc("GET /feedback", s.feedbackPage)
 		mux.HandleFunc("POST /feedback", s.feedback)
 	}
@@ -242,7 +245,7 @@ func NewHandler(site Site, store Store, log *slog.Logger, ping func(context.Cont
 		}
 		_, _ = w.Write([]byte("ready\n"))
 	})
-	mux.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request) { s.missing(w, r, http.StatusNotFound) })
+	mux.HandleFunc("GET /", s.otherwise)
 	return secure(s.withReader(mux)), nil
 }
 
@@ -262,8 +265,14 @@ func secure(next http.Handler) http.Handler {
 
 func (s *server) render(w http.ResponseWriter, r *http.Request, status int, name string, p page) {
 	p.Site, p.CSSVersion = s.site, s.cssVersion
-	p.Theme, p.Preview = s.theme(r)
-	p.Look = s.look(r.Context())
+	theme, preview := s.theme(r)
+	p.Preview, p.Look, p.Desk = preview, s.look(r.Context()), s.desk(r)
+	p.dress(theme)
+	words := s.words(r.Context())
+	p.Lang, p.Dir = words.Tag(), words.Dir()
+	if own, ok := strings.CutSuffix(p.Title, " · "+s.site.Title); ok && p.Post.ID == "" {
+		p.Title = words.Tell(own) + " · " + s.site.Title
+	}
 	p.Reader = readerOf(r)
 	if p.Social = s.social(r, p.Post); p.Social == nil {
 		p.ActivityURL = ""
@@ -280,14 +289,14 @@ func (s *server) render(w http.ResponseWriter, r *http.Request, status int, name
 		p.Type = "website"
 	}
 	var buf bytes.Buffer
-	if err := s.pages[name].Execute(&buf, p); err != nil {
+	if err := words.pages[name].Execute(&buf, p); err != nil {
 		s.fail(w, r, err)
 		return
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	// A page dressed for one reader must not be handed to the next.
 	w.Header().Set("Vary", "Cookie, Accept")
-	if s.session(r) != "" {
+	if s.session(r) != "" || p.Desk != "" {
 		w.Header().Set("Cache-Control", "private, no-store")
 	} else if status == http.StatusOK {
 		if _, err := r.Cookie(appearanceCookie); p.Hidden {
@@ -317,11 +326,16 @@ func (s *server) home(w http.ResponseWriter, r *http.Request) {
 	if s.elsewhere(w, r, social.Actor(s.site.BaseURL)) {
 		return
 	}
+	chosen := s.settings(r.Context())
+	if s.frontPage(w, r, chosen.Home) {
+		return
+	}
 	posts, err := s.store.List(r.Context(), listLimit)
 	if err != nil {
 		s.fail(w, r, err)
 		return
 	}
+	posts = chosen.atHome(posts)
 	s.render(w, r, http.StatusOK, "home", page{Title: s.site.Title, Description: s.site.Tagline,
 		Canonical: s.site.BaseURL + "/", ActivityURL: social.Actor(s.site.BaseURL), Posts: lead(posts), Years: byYear(posts), Series: seriesList(posts), Topics: topics(posts)})
 }
@@ -362,10 +376,11 @@ func (s *server) topic(w http.ResponseWriter, r *http.Request) {
 	info := s.settings(r.Context()).Topics[name]
 	description := info.About
 	if description == "" {
-		description = "Posts about " + name
+		description = s.tell(r.Context(), "Posts about %s", name)
 	}
 	s.render(w, r, http.StatusOK, "home", page{Title: name + " · " + s.site.Title, Description: description, About: info,
 		Image: s.absolute(info.Cover), Feed: "/topics/" + url.PathEscape(name) + "/feed.xml",
+		Heading:   s.tell(r.Context(), "Posts about %s", name),
 		Canonical: s.site.BaseURL + "/topics/" + url.PathEscape(name), Posts: posts, Years: byYear(posts), Series: seriesList(all), Topics: topics(all), Topic: name})
 }
 
@@ -493,12 +508,19 @@ func shares(title, at string) []Link {
 // page serves a page at /its-name. A post asked for that way, as other blogs
 // address them, is sent to where it lives.
 func (s *server) page(w http.ResponseWriter, r *http.Request) {
+	chosen := s.settings(r.Context())
+	if c, ok := chosen.collection(r.PathValue("page")); ok {
+		s.showCollection(w, r, c)
+		return
+	}
 	p, err := s.store.Get(r.Context(), r.PathValue("page"))
 	switch {
 	case err != nil:
 		s.gone(w, r, err)
 	case !p.Page:
 		http.Redirect(w, r, p.Path(), http.StatusMovedPermanently)
+	case p.Slug == chosen.Home: // it lives at the front
+		http.Redirect(w, r, "/", http.StatusFound)
 	default:
 		s.showPage(w, r, p)
 	}
@@ -512,6 +534,9 @@ func (s *server) showPage(w http.ResponseWriter, r *http.Request, p Post) {
 	}
 	v := s.article(r.Context(), p)
 	v.Gate = gate
+	if r.URL.Path == "/" && p.Original == "" {
+		v.Canonical = s.site.BaseURL + "/"
+	}
 	s.render(w, r, http.StatusOK, "about", v)
 }
 
@@ -643,6 +668,7 @@ type sitemapURL struct {
 }
 
 func (s *server) sitemap(w http.ResponseWriter, r *http.Request) {
+	home := s.settings(r.Context()).Home
 	list, err := s.store.List(r.Context(), listLimit)
 	if err != nil {
 		s.fail(w, r, err)
@@ -661,7 +687,7 @@ func (s *server) sitemap(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		for _, p := range more {
-			if p.Slug != "about" { // listed already
+			if p.Slug != "about" && p.Slug != home { // listed already
 				list = append(list, p)
 			}
 		}
@@ -676,6 +702,9 @@ func (s *server) sitemap(w http.ResponseWriter, r *http.Request) {
 		if wrote[slug] {
 			set.URLs = append(set.URLs, sitemapURL{Loc: s.site.BaseURL + a.Path()})
 		}
+	}
+	for _, c := range s.settings(r.Context()).Collections {
+		set.URLs = append(set.URLs, sitemapURL{Loc: s.site.BaseURL + "/" + c.Path})
 	}
 	slices.SortFunc(set.URLs[3:], func(a, b sitemapURL) int { return strings.Compare(a.Loc, b.Loc) })
 	for _, p := range list {

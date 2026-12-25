@@ -1,0 +1,19 @@
+{{define "body"}}<div class="wrap page narrow">
+<h1 class="heading">Podcast</h1>
+{{template "lookNav" .}}
+<p class="lede">Every post with a sound file becomes an episode. Members get an address of their own, which also has the episodes for members.</p>
+{{with .OwnSite}}{{$o := .}}{{with .Podcast}}
+{{if and .On $.BlogURL}}<section class="panel"><h2>Address for podcast apps</h2>
+  <p><code class="secret">{{$.BlogURL}}/podcast.xml</code></p>
+  <p class="hint">Give it once to Apple Podcasts, Spotify and others. {{if eq $o.Episodes 1}}1 post has{{else}}{{$o.Episodes}} posts have{{end}} sound. Members make their own address in their account on the blog.</p></section>{{end}}
+<form class="panel" method="post" action="/podcast" enctype="multipart/form-data">{{template "csrf" $}}
+  <label class="check"><input type="checkbox" name="on" value="1"{{if .On}} checked{{end}}> Offer a podcast</label>
+  <label class="field">Title <input name="title" value="{{.Title}}" maxlength="150" autocomplete="off"></label>
+  <label class="field">About it <textarea name="about" rows="4" maxlength="2000">{{.About}}</textarea></label>
+  <label class="field">Category <select name="category"><option value="">Choose one</option>{{$now := .Category}}{{range $o.Categories}}<option{{if eq . $now}} selected{{end}}>{{.}}</option>{{end}}</select></label>
+  <label class="field">Posts <select name="topic"><option value="">Every post with sound</option>{{$now = .Topic}}{{range $o.Topics}}<option value="{{.}}"{{if eq . $now}} selected{{end}}>Only about {{.}}</option>{{end}}</select></label>
+  {{template "pic" (dict "Name" "cover" "Label" "Square picture, 1400 to 3000 pixels wide" "At" .Cover)}}
+  <label class="check"><input type="checkbox" name="explicit" value="1"{{if .Explicit}} checked{{end}}> It has strong language</label>
+  <p><button class="pill hot">Save</button></p>
+</form>{{end}}{{end}}
+</div>{{end}}

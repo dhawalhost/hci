@@ -527,24 +527,28 @@ type Settings struct {
 	AlertTo        string
 	Comments       bool // email the owner about new comments
 	SignUps        bool // and about new subscribers
+
+	Invites     bool  // members can bring friends
+	InviteCount int   // after so many of them
+	InviteLabel int64 // a member gets this label; 0: none
 }
 
 func (l List) Settings(ctx context.Context, ws string) (s Settings, err error) {
-	err = l.Pool.QueryRow(ctx, `SELECT ask_name, blocked_domains, alert_to, comments_told IS NOT NULL, sign_ups_told IS NOT NULL FROM newsletter_settings WHERE workspace_id=$1`, ws).
-		Scan(&s.AskName, &s.BlockedDomains, &s.AlertTo, &s.Comments, &s.SignUps)
+	err = l.Pool.QueryRow(ctx, `SELECT ask_name, blocked_domains, alert_to, comments_told IS NOT NULL, sign_ups_told IS NOT NULL, invites, invite_count, COALESCE(invite_label,0) FROM newsletter_settings WHERE workspace_id=$1`, ws).
+		Scan(&s.AskName, &s.BlockedDomains, &s.AlertTo, &s.Comments, &s.SignUps, &s.Invites, &s.InviteCount, &s.InviteLabel)
 	if errors.Is(err, pgx.ErrNoRows) {
-		err = nil
+		s.InviteCount, err = 3, nil
 	}
 	return s, err
 }
 
 // SaveSettings stores them. Turning an alert on starts it from now.
 func (l List) SaveSettings(ctx context.Context, ws string, s Settings) error {
-	_, err := l.Pool.Exec(ctx, `INSERT INTO newsletter_settings AS t (workspace_id, ask_name, blocked_domains, alert_to, comments_told, sign_ups_told)
-		VALUES ($1,$2,$3,$4,CASE WHEN $5 THEN now() END,CASE WHEN $6 THEN now() END)
-		ON CONFLICT (workspace_id) DO UPDATE SET ask_name=$2, blocked_domains=$3, alert_to=$4,
+	_, err := l.Pool.Exec(ctx, `INSERT INTO newsletter_settings AS t (workspace_id, ask_name, blocked_domains, alert_to, comments_told, sign_ups_told, invites, invite_count, invite_label)
+		VALUES ($1,$2,$3,$4,CASE WHEN $5 THEN now() END,CASE WHEN $6 THEN now() END,$7,$8,(SELECT id FROM newsletter_labels WHERE workspace_id=$1 AND id=$9))
+		ON CONFLICT (workspace_id) DO UPDATE SET ask_name=$2, blocked_domains=$3, alert_to=$4, invites=$7, invite_count=$8, invite_label=EXCLUDED.invite_label,
 			comments_told=CASE WHEN $5 THEN COALESCE(t.comments_told, now()) END, sign_ups_told=CASE WHEN $6 THEN COALESCE(t.sign_ups_told, now()) END`,
-		ws, s.AskName, s.BlockedDomains, s.AlertTo, s.Comments, s.SignUps)
+		ws, s.AskName, s.BlockedDomains, s.AlertTo, s.Comments, s.SignUps, s.Invites, min(max(s.InviteCount, 1), 1000), s.InviteLabel)
 	return err
 }
 

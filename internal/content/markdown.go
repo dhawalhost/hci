@@ -222,6 +222,10 @@ func splitFrontmatter(text string, lim Limits) (*frontmatter, string, error) {
 	if v, _ := obj["type"].(string); v == KindPage {
 		fm.meta.Kind = KindPage
 	}
+	// Other site builders use "layout" for theirs, which means nothing here.
+	if v, _ := obj["layout"].(string); validLayout(v) {
+		fm.meta.Layout = v
+	}
 	if v, ok := obj["date"].(string); ok {
 		if d, ok := ParseDate(v); ok {
 			fm.meta.Date = d

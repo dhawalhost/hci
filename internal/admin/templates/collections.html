@@ -1,0 +1,21 @@
+{{define "body"}}<div class="wrap page narrow">
+<h1 class="heading">Collections</h1>
+{{template "lookNav" .}}
+<p class="lede">A collection is a page that lists some of your posts, with its own feed. The posts keep their addresses.</p>
+{{with .OwnSite}}<form method="post" action="/collections">{{template "csrf" $}}
+  <section class="panel"><h2>Home page</h2>
+    <label class="field">Show <select name="home"><option value="">The posts</option>{{range .Pages}}<option value="{{.Slug}}"{{if eq .Slug $.OwnSite.Home}} selected{{end}}>The page “{{.Title}}”</option>{{end}}</select></label>
+    <p class="hint">{{if .Pages}}With a page at the front, the posts are under Archive, or in a collection without topics.{{else}}To put a page there, write one with New page and publish it on your blog.{{end}}</p></section>
+  {{range $i, $c := .Collections}}<fieldset class="recommended"><legend>{{if .Title}}{{.Title}}{{else}}Another collection{{end}}</legend>
+    <label class="field">Title <input name="title" value="{{.Title}}" maxlength="80" autocomplete="off"></label>
+    <label class="field">Address <input name="path" value="{{with .Path}}/{{.}}{{end}}" maxlength="81" placeholder="/short-notes" autocomplete="off" spellcheck="false"></label>
+    <label class="field">About it (optional) <input name="about" value="{{.About}}" maxlength="500" autocomplete="off"></label>
+    <label class="field">Topics, with commas between <input name="topics" value="{{range $n, $t := .Topics}}{{if $n}}, {{end}}{{$t}}{{end}}" list="topics" placeholder="Every post" autocomplete="off"></label>
+    <label class="check"><input type="checkbox" name="oldest_{{$i}}" value="1"{{if .Oldest}} checked{{end}}> Oldest first</label>
+    <label class="check"><input type="checkbox" name="apart_{{$i}}" value="1"{{if .Apart}} checked{{end}}> Keep its posts off the home page</label>
+    {{if and .Path $.BlogURL}}<p><a href="{{$.BlogURL}}/{{.Path}}" target="_blank" rel="noreferrer">Open it</a></p>{{end}}
+  </fieldset>{{end}}
+  <datalist id="topics">{{range .Topics}}<option value="{{.}}">{{end}}</datalist>
+  <p class="actions"><button class="pill hot">Save</button> <span class="account">Clear the title and address to remove one. Save to get another row.</span></p>
+</form>{{end}}
+</div>{{end}}

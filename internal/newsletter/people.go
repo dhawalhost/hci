@@ -28,6 +28,9 @@ type Person struct {
 	Seen               *time.Time // last on the blog, signed in
 	Comments           int
 	Fields             []Field
+	Inviter            string // who brought them
+	InviterID          int64
+	Friends            int // how many they brought
 }
 
 var ErrNobody = errors.New("newsletter: there is no such subscriber")
@@ -38,9 +41,9 @@ func (l List) Person(ctx context.Context, ws string, id int64) (p Person, err er
 			(SELECT count(*) FROM newsletter_deliveries WHERE subscriber_id=s.id AND state='sent'),
 			(SELECT count(*) FROM newsletter_feedback WHERE subscriber_id=s.id AND more), (SELECT count(*) FROM newsletter_feedback WHERE subscriber_id=s.id AND NOT more),
 			(SELECT count(*) FROM newsletter_step_sends WHERE subscriber_id=s.id AND ok), s.account_at, s.seen_at,
-			(SELECT count(*) FROM comments WHERE subscriber_id=s.id)
-		FROM newsletter_subscribers s WHERE s.workspace_id=$1 AND s.id=$2`, ws, id).
-		Scan(&p.ID, &p.Email, &p.Name, &p.Status, &p.Created, &p.Imported, &p.Confirmed, &p.Left, &p.Path, &p.Source, &p.Consent, &p.LabelIDs, &p.NewsIDs, &p.Emails, &p.More, &p.Less, &p.Automations, &p.Account, &p.Seen, &p.Comments)
+			(SELECT count(*) FROM comments WHERE subscriber_id=s.id), COALESCE(f.email,''), COALESCE(f.id,0), invited(s.id)
+		FROM newsletter_subscribers s LEFT JOIN newsletter_subscribers f ON f.id=s.invited_by WHERE s.workspace_id=$1 AND s.id=$2`, ws, id).
+		Scan(&p.ID, &p.Email, &p.Name, &p.Status, &p.Created, &p.Imported, &p.Confirmed, &p.Left, &p.Path, &p.Source, &p.Consent, &p.LabelIDs, &p.NewsIDs, &p.Emails, &p.More, &p.Less, &p.Automations, &p.Account, &p.Seen, &p.Comments, &p.Inviter, &p.InviterID, &p.Friends)
 	if errors.Is(err, pgx.ErrNoRows) {
 		err = ErrNobody
 	}

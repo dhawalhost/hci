@@ -34,6 +34,7 @@ type Post struct {
 	SearchDescription string
 	SocialImage       string
 	Access            []string // who may read all of it (see content.AccessMembers); empty: everybody
+	Layout            string   // see content.LayoutWide
 	Authors           []string // slugs of who wrote it; empty: the blog's own author
 }
 
@@ -70,7 +71,7 @@ type Site struct {
 }
 
 // taken are first words of addresses the blog itself uses.
-var taken = []string{"account", "api", "archive", "authors", "comments", "confirm", "covers", "email", "favicon", "feed", "fonts", "healthz", "indexnow", "media", "recommendations",
+var taken = []string{"account", "api", "archive", "authors", "comments", "confirm", "covers", "email", "podcast", "staff", "theme", "favicon", "feed", "fonts", "healthz", "indexnow", "media", "recommendations",
 	"feedback", "gift", "l", "posts", "preview", "readyz", "robots", "search", "series", "sign-in", "sign-out", "sitemap", "subscribe", "topics", "unsubscribe"}
 
 // Taken says a page cannot live at this address, because the blog's own is there.

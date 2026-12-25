@@ -521,3 +521,27 @@ form + .talks, form + .empty { margin-top: 2.5rem; }
 .recommended legend + * { clear: both; }
 .only input { padding: .45rem .75rem; border: 1px solid var(--edge); border-radius: 10px; background: transparent; color: var(--ink); font: 400 1rem var(--sans); }
 .parts em { color: var(--danger); font-style: normal; font-variant-numeric: tabular-nums; }
+
+/* Themes of one's own, collections, podcast, language */
+.admin .page .field.code textarea { width: 100%; font: .875rem/1.6 var(--mono); tab-size: 2; overflow: auto; }
+.page .notice { margin-bottom: 1.5rem; }
+.themes h2 a { color: inherit; }
+input.short { width: 7rem; padding: .3rem .6rem; border: 1px solid var(--edge); border-radius: 10px; background: transparent; color: inherit; font: inherit; }
+.phrases { margin: 0 0 1.25rem; padding: 0; list-style: none; }
+.phrases li { padding: .6rem 0; border-top: 1px solid var(--line); }
+.phrases label { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: .4rem 1.25rem; align-items: center; font-size: .925rem; }
+.phrases input:not([type=hidden]) { min-width: 0; padding: .45rem .75rem; border: 1px solid var(--edge); border-radius: 10px; background: transparent; color: var(--ink); font: 400 .95rem var(--sans); }
+
+/* Filters and changes to several posts */
+.narrowing, .several { margin: 0 0 1.5rem; font-size: .925rem; }
+.several { margin: 1.5rem 0 0; }
+.narrowing summary, .several summary { width: fit-content; color: var(--soft); cursor: pointer; }
+.narrowing[open] summary, .several[open] summary { margin-bottom: .9rem; color: var(--ink); }
+.narrowing form { display: flex; flex-wrap: wrap; gap: .75rem 1.25rem; align-items: end; margin: 0; }
+.narrowing label, .deeds label { display: grid; gap: .3rem; font-weight: 500; }
+.narrowing select, .deeds :is(select, input) { max-width: 16rem; padding: .45rem .75rem; border: 1px solid var(--edge); border-radius: 10px; background: transparent; color: inherit; font: 400 .925rem var(--sans); }
+.deeds { display: flex; flex-wrap: wrap; gap: .5rem .6rem; align-items: end; margin-top: 1rem; }
+.deeds .hint { margin: 0; align-self: center; }
+.choosebox { display: none; }
+.boardgrid:has(.several[open]) .board tbody th { position: relative; padding-left: 2.25rem; }
+.boardgrid:has(.several[open]) .choosebox { display: block; position: absolute; left: 0; top: 1.05rem; width: 1.15rem; height: 1.15rem; margin: 0; }

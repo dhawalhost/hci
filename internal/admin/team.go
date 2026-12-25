@@ -53,6 +53,7 @@ type teamPage struct {
 	Self       bool // the person looking at their own page
 	Mail       bool // invitations and alerts can go out by email
 	AuthorURL  string
+	Bar        string // a link just made that shows the bar on the blog
 }
 
 func (s *server) teamView(sess session, title, msg string, t *teamPage) page {
@@ -140,8 +141,8 @@ func (s *server) member(w http.ResponseWriter, r *http.Request, sess session) (s
 	return p, true
 }
 
-func (s *server) renderMember(w http.ResponseWriter, sess session, status int, msg string, p staff.Person) {
-	t := &teamPage{One: &p, Self: p.ID == sess.Who.ID}
+func (s *server) renderMember(w http.ResponseWriter, sess session, status int, msg string, p staff.Person, bar ...string) {
+	t := &teamPage{One: &p, Self: p.ID == sess.Who.ID, Bar: strings.Join(bar, "")}
 	if p.Slug != "" && s.svc.BlogURL != "" {
 		t.AuthorURL = strings.TrimRight(s.svc.BlogURL, "/") + "/authors/" + url.PathEscape(p.Slug)
 	}
@@ -447,7 +448,8 @@ var did = map[string]string{
 	"desk.automation": "changed an automation", "desk.automation_removed": "removed an automation", "desk.accounts": "changed the settings of accounts",
 	"desk.social": "changed the blog’s account on the social web", "desk.social_server": "changed the blocked servers", "desk.note": "wrote a note on the social web",
 	"desk.note_removed": "deleted a note on the social web", "desk.social_item": "answered, liked or shared on the social web", "desk.social_person": "changed whom the blog follows:",
-	"desk.sites":   "changed the recommended sites",
+	"desk.sites": "changed the recommended sites", "desk.theme": "changed the theme", "desk.theme_removed": "removed the theme", "desk.collections": "changed the collections or the home page",
+	"desk.podcast": "changed the podcast", "desk.language": "changed the words of the blog, in",
 	"desk.invited": "added", "desk.staff": "changed", "desk.staff_removed": "removed",
 }
 

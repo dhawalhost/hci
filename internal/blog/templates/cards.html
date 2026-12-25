@@ -7,9 +7,9 @@
   {{if .Cover}}<img src="{{sized .Cover 640}}" alt="" loading="lazy">{{end}}
 </li>{{end}}
 {{define "gate"}}{{with .Gate}}<aside class="gate">
-  <h2>{{.Heading}}</h2>
-  <p>{{.Text}}</p>
-  {{if .SignIn}}<p><a class="button" href="/sign-in?back={{.Back}}">Sign in or create an account</a></p>{{end}}
+  <h2>{{t .Heading}}</h2>
+  <p>{{t .Text}}</p>
+  {{if .SignIn}}<p><a class="button" href="/sign-in?back={{.Back}}">{{t "Sign in or create an account"}}</a></p>{{end}}
 </aside>
 {{end}}{{end}}
 {{define "face"}}{{if .Picture}}<img class="avatar" src="{{sized .Picture 640}}" alt="" loading="lazy">{{else}}<span class="avatar" aria-hidden="true">{{initial .Name}}</span>{{end}}{{end}}

@@ -12,6 +12,8 @@
   <dt>Emails</dt><dd>{{.Emails}} posts{{if .Automations}}, {{.Automations}} from automations{{end}}</dd>
   {{with .Account}}<dt>Account</dt><dd>since {{date .}}</dd>{{end}}
   {{with .Seen}}<dt>Last here</dt><dd>{{date .}}</dd>{{end}}
+  {{if .Inviter}}<dt>Brought by</dt><dd><a href="/subscribers/{{.InviterID}}">{{.Inviter}}</a></dd>{{end}}
+  {{with .Friends}}<dt>Friends brought</dt><dd>{{.}}</dd>{{end}}
   {{if .Comments}}<dt>Comments</dt><dd><a href="/comments?of={{.ID}}">{{.Comments}}</a></dd>{{end}}
   {{if or .More .Less}}<dt>Feedback</dt><dd>{{.More}} more like this, {{.Less}} less like this</dd>{{end}}
 </dl>

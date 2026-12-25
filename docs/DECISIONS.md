@@ -560,3 +560,23 @@ Items marked **[review]** need an owner ruling; they are not blocking.
      them would need the same moderation as comments. The number of likes and shares is shown.
 178. **The account's private key is in the encrypted store (#77)** as `SOCIAL_KEY`. If `HCI_SECRETS_KEY` is lost, the account
      cannot speak any more, and its followers have to follow a new one.
+179. **An own theme is a stylesheet, not HTML.** It sits on one of the blog's five layouts. The pages hold sign-in, comment and
+     member forms, so HTML from outside could break or misuse them. The text is checked before readers get it: no `@import`, no
+     address on another site, no escapes that would hide one, nothing left open. A draft is kept even when it is wrong.
+180. **A draft theme is seen only with its own fingerprint in the address.** Anybody may preview the five built-in themes; a
+     draft needs the hash of its text, so it cannot be guessed, and an old link stops working after the next save.
+181. **Collections list posts and do not move them.** A post keeps `/posts/name`, so links, feeds and the copies' canonical
+     addresses do not change with the way the blog is arranged. A page and a collection cannot share an address.
+182. **English phrases are the keys of a translation.** A phrase nobody translated shows in English, so a page is never empty.
+     A test reads the code and the templates and fails if a phrase is missing from the list. Emails stay in English for now.
+183. **The bar for the team opens nothing.** The blog and the editor are separate programs on separate hosts. A link that works
+     once, for ten minutes, puts a random value in one browser; the blog then draws links to the editor, which still asks who
+     is there. The bar goes when the person leaves the team. Pages with it are never cached, and visits with it are not counted.
+184. **A member's podcast address is their key.** Podcast apps cannot sign in. The address is random, only its hash is
+     stored, a new one ends the old one, and it stops with the account. Sound files keep their own unguessable addresses, so
+     somebody who shares a file's address shares the file.
+185. **A friend counts once they confirm their address, and the reward is a label.** Nothing is counted for one's own address.
+     Labels already decide who reads what, so no second system of rights is needed. A label is not taken back.
+186. **A change to several posts is an ordinary new version of each.** It goes through the same checks, and one that fails does
+     not stop the others. Sending after it reaches only places that already have the post, are behind, and need no decision,
+     and never turns a draft into a public post.

@@ -1,0 +1,47 @@
+/* What the owner can set about a theme, and how one page is laid out. */
+.set-covers-off .feed img { display: none; }
+.theme-studio.set-covers-off .home .feed.lead li:first-child { display: block; }
+
+.set-width-narrow .layout { grid-template-columns: minmax(0, 1fr) minmax(0, 38rem) minmax(0, 1fr); }
+.set-width-wide .layout { grid-template-columns: minmax(0, 1fr) minmax(0, 56rem) minmax(0, 1fr); }
+.set-width-narrow article.column { max-width: 38rem; }
+.set-width-wide article.column { max-width: 56rem; }
+
+.set-strands-off :is(.track, .arrive, .turn) :is(.s0, .s1, .s2, .s3, .s4) { display: none; }
+.set-summaries-off .feed.contents .summary { display: none; }
+@media (min-width: 60rem) {
+  .theme-notebook.set-rail-right .home { grid-template-columns: minmax(0, 1fr) 14rem; }
+  .theme-notebook.set-rail-right .rail { order: 1; }
+}
+.theme-dispatch.set-band-plain .band { background: transparent; color: var(--ink); }
+.theme-dispatch.set-band-plain .band :is(p, a) { color: inherit; }
+.theme-dispatch.set-band-plain .band input[type=email] { border-color: var(--line); background: transparent; color: inherit; }
+.theme-dispatch.set-band-plain .band .column button { border-color: var(--ink); background: var(--ink); color: var(--bg); }
+.theme-dispatch.set-band-plain .band :focus-visible { outline-color: var(--accent); }
+
+body.layout-wide .layout { grid-template-columns: minmax(0, 1fr) minmax(0, 72rem) minmax(0, 1fr); }
+body.layout-wide article.column { max-width: 72rem; }
+body.layout-wide .layout > .prose .wide { width: auto; margin-inline-start: 0; }
+.layout-bare :is(header.post, article.standalone > .heading) { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
+.layout-bare :is(figure.cover, .standfirst, .turn, .parts, .share, .beside, .next, .toc), .layout-bare article.standalone > p { display: none; }
+.layout-bare main { padding-top: 3rem; }
+
+.deskbar { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; align-items: center; padding: .5rem 1.5rem; background: var(--ink); color: var(--bg); font: .875rem/1.5 var(--sans); }
+.deskbar a { padding: .2rem 0; color: inherit; }
+.deskbar form { margin: 0; margin-inline-start: auto; }
+.deskbar button { padding: .2rem 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
+.deskbar :focus-visible { outline-color: var(--bg); }
+
+code.address { display: block; padding: .75rem 1rem; border-radius: 10px; background: var(--panel); overflow-wrap: anywhere; user-select: all; }
+
+/* Languages written from the right. The rest follows by itself. */
+[dir=rtl] :is(.theme-line .arrive, .theme-line .track, .theme-line .turn, .theme-line .lost) { scale: -1 1; }
+[dir=rtl] .prose :is(pre, code) { direction: ltr; text-align: left; }
+[dir=rtl] .prose :is(th, td) { padding: .6rem 0 .6rem 1.25rem; }
+[dir=rtl] .parts ol { padding: .75rem 2.5rem .75rem 1rem; }
+[dir=rtl] .theme-line .feed.numbered li { padding: 0 3.5rem 3rem 0; }
+[dir=rtl] .theme-line .parts li { padding: 0 2.25rem 1rem 0; }
+[dir=rtl] .theme-line .toc { padding: 0 0 0 1.5rem; }
+[dir=rtl] .theme-line .toc nav { padding: .5rem 2rem .5rem 0; }
+
+@media print { .deskbar { display: none; } }

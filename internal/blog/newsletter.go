@@ -19,6 +19,7 @@ type SignUp struct {
 	Email, Token, Name string
 	Letters            []int64 // newsletters chosen; none: the main one
 	Label              string  // from the form; ignored unless the owner allowed it
+	Friend             string  // the code of the reader who sent them
 }
 
 // Letter is a newsletter readers can choose.
@@ -46,7 +47,12 @@ func (s PostgresStore) Subscribe(ctx context.Context, in SignUp) error {
 	if in.Letters == nil {
 		in.Letters = []int64{}
 	}
-	_, err := s.Pool.Exec(ctx, `SELECT blog_sign_up($1,$2,$3,$4,$5,$6)`, s.WorkspaceID, in.Email, in.Token, in.Name, in.Letters, in.Label)
+	args := []any{s.WorkspaceID, in.Email, in.Token, in.Name, in.Letters, in.Label}
+	if in.Friend != "" {
+		_, err := s.Pool.Exec(ctx, `SELECT blog_sign_up($1,$2,$3,$4,$5,$6,$7)`, append(args, in.Friend)...)
+		return err
+	}
+	_, err := s.Pool.Exec(ctx, `SELECT blog_sign_up($1,$2,$3,$4,$5,$6)`, args...)
 	return err
 }
 
@@ -156,7 +162,7 @@ type notice struct {
 	Form                  bool   // show the sign-up form
 	Letters               []Letter
 	AskName               bool
-	Name, Label           string
+	Name, Label, Friend   string
 }
 
 func (s *server) say(w http.ResponseWriter, r *http.Request, status int, n notice) {
@@ -171,7 +177,7 @@ func (s *server) say(w http.ResponseWriter, r *http.Request, status int, n notic
 		if len(n.Letters) < 2 {
 			n.Letters = nil // nothing to choose
 		}
-		n.Label = r.FormValue("label")
+		n.Label, n.Friend = r.FormValue("label"), cut(r.FormValue("by"), 40)
 	}
 	s.render(w, r, status, "subscribe", page{Title: n.Heading + " · " + s.site.Title, Notice: n})
 }
@@ -208,7 +214,7 @@ func (s *server) subscribe(w http.ResponseWriter, r *http.Request) {
 		s.say(w, r, http.StatusTooManyRequests, notice{Heading: "Too many sign-ups", Text: "Try again in an hour."})
 		return
 	}
-	in := SignUp{Email: email, Token: rand.Text(), Name: readerName(r), Letters: chosen(r), Label: cut(strings.TrimSpace(r.PostFormValue("label")), 60)}
+	in := SignUp{Email: email, Token: rand.Text(), Name: readerName(r), Letters: chosen(r), Label: cut(strings.TrimSpace(r.PostFormValue("label")), 60), Friend: cut(r.PostFormValue("by"), 40)}
 	if err := s.site.Subscriptions.Subscribe(r.Context(), in); err != nil {
 		s.fail(w, r, err)
 		return
@@ -250,7 +256,7 @@ func (s *server) unsubscribePage(w http.ResponseWriter, r *http.Request) {
 		others := false
 		for _, l := range all {
 			if strconv.FormatInt(l.ID, 10) == n.Letter {
-				n.Text = "Press the button to stop getting “" + l.Name + "”."
+				n.Text = s.tell(r.Context(), "Press the button to stop getting “%s”.", l.Name)
 			} else if l.Chosen {
 				others = true
 			}

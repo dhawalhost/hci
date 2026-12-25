@@ -104,7 +104,7 @@
 .theme-line .mast:has(+ .none) .arrive { inset: auto 0 -11px; height: calc(100% + 11px); }
 .theme-line .lost { display: block; width: calc(50vw - 50% + 26rem); height: 8rem; margin: 4rem 0 -2rem calc(50% - 50vw); fill: none; stroke: var(--thread); stroke-width: 2.5; overflow: visible; }
 .theme-line .lost circle { stroke-dasharray: 5 6; }
-.theme-line .more { margin: 0; padding-left: calc(18% + clamp(1rem, 4vw, 3.5rem)); }
+.theme-line .more { margin: 0; padding-inline-start: calc(18% + clamp(1rem, 4vw, 3.5rem)); }
 /* Pointing at a topic picks out its strand. */
 .theme-line .home:has(.topics a:nth-child(2):is(:hover, :focus-visible, [aria-current])) .s0,
 .theme-line .home:has(.topics a:nth-child(3):is(:hover, :focus-visible, [aria-current])) .s1,
@@ -126,9 +126,9 @@
 /* A list read in order is a line of its own. */
 .theme-line .feed.numbered { padding-top: 2.5rem; }
 .theme-line .feed.numbered li { counter-increment: part; padding: 0 0 3rem 3.5rem; border: 0; }
-.theme-line .feed.numbered li::before { content: ""; position: absolute; left: 11px; top: 16px; bottom: -16px; width: 2px; background: var(--thread); }
+.theme-line .feed.numbered li::before { content: ""; position: absolute; inset-inline-start: 11px; top: 16px; bottom: -16px; width: 2px; background: var(--thread); }
 .theme-line .feed.numbered li:last-child::before { display: none; }
-.theme-line .feed.numbered li::after { content: ""; position: absolute; left: 3px; top: 7px; width: 18px; height: 18px; border: 2.5px solid var(--thread); border-radius: 50%; background: var(--bg); transition: background-color .3s; }
+.theme-line .feed.numbered li::after { content: ""; position: absolute; inset-inline-start: 3px; top: 7px; width: 18px; height: 18px; border: 2.5px solid var(--thread); border-radius: 50%; background: var(--bg); transition: background-color .3s; }
 .theme-line .feed.numbered li:hover::after { background: var(--thread); }
 .theme-line .feed.numbered li h2::before { counter-increment: none; }
 
@@ -148,7 +148,7 @@
 .theme-line .prose :is(strong, b) { font-weight: 500; }
 .theme-line .prose a:not(.button, .bookmark) { color: inherit; text-decoration-color: var(--thread); text-decoration-thickness: 2px; transition: background-color .2s; }
 .theme-line .prose a:not(.button, .bookmark):hover { background: color-mix(in oklab, var(--thread) 18%, transparent); }
-.theme-line .prose blockquote { padding-left: 1.75rem; border-left: 2px solid var(--thread); font-size: 1.4rem; line-height: 1.45; font-style: normal; letter-spacing: -.01em; }
+.theme-line .prose blockquote { padding-inline-start: 1.75rem; border-inline-start: 2px solid var(--thread); font-size: 1.4rem; line-height: 1.45; font-style: normal; letter-spacing: -.01em; }
 .theme-line .prose li::marker { color: var(--soft); }
 /* Code sits on ink in both modes, so its colours are always the dark set. */
 .theme-line .prose pre { color-scheme: dark; padding: 1.5rem 1.6rem; border-radius: 12px; background: light-dark(#1f100a, #2a1a12); color: #f3e9e1; font-size: .925rem; line-height: 1.7; }
@@ -163,14 +163,14 @@
 
 .theme-line .turn { display: none; }
 @media (min-width: 76rem) {
-  .theme-line .turn { display: block; width: calc(50% + 36.75rem); height: 9rem; margin: -1.5rem 0 0 calc(50% - 36.75rem); overflow: visible; }
+  .theme-line .turn { display: block; width: calc(50% + 36.75rem); height: 9rem; margin: -1.5rem 0 0; margin-inline-start: calc(50% - 36.75rem); overflow: visible; }
   .theme-line .toc { top: 3rem; padding: 0 1.5rem 0 0; font-size: .95rem; }
   .theme-line .toc nav { position: relative; padding: .5rem 0 .5rem 2rem; }
   .theme-line .toc h2 { margin-bottom: .75rem; font-size: .95rem; letter-spacing: 0; }
-  .theme-line .toc nav::before, .theme-line .toc nav::after { content: ""; position: absolute; left: -1px; top: 0; bottom: 0; width: 2px; background: var(--line); }
+  .theme-line .toc nav::before, .theme-line .toc nav::after { content: ""; position: absolute; inset-inline-start: -1px; top: 0; bottom: 0; width: 2px; background: var(--line); }
   .theme-line .toc nav::after { background: var(--thread); transform-origin: top; }
   .theme-line .toc a { position: relative; padding: .4rem 0; transition: color .2s; }
-  .theme-line .toc a::before { content: ""; position: absolute; z-index: 1; left: calc(-2rem - 6px); top: .72em; width: 12px; height: 12px; border: 2px solid var(--strand); border-radius: 50%; background: var(--bg); transition: background-color .25s, border-color .25s; }
+  .theme-line .toc a::before { content: ""; position: absolute; z-index: 1; inset-inline-start: calc(-2rem - 6px); top: .72em; width: 12px; height: 12px; border: 2px solid var(--strand); border-radius: 50%; background: var(--bg); transition: background-color .25s, border-color .25s; }
   .theme-line .toc a:hover::before { border-color: var(--thread); }
   /* Browsers that know which heading is being read say so. */
   .theme-line .toc ol { scroll-target-group: auto; }
@@ -185,20 +185,20 @@
 .theme-line .parts p { margin-bottom: 1rem; font-weight: 500; font-size: 1.05rem; }
 .theme-line .parts ol { padding: 0; background: none; list-style: none; font-size: 1.05rem; }
 .theme-line .parts li { position: relative; padding: 0 0 1rem 2.25rem; }
-.theme-line .parts li::before { content: ""; position: absolute; left: 6px; top: .8em; bottom: -.8em; width: 2px; background: var(--thread); }
+.theme-line .parts li::before { content: ""; position: absolute; inset-inline-start: 6px; top: .8em; bottom: -.8em; width: 2px; background: var(--thread); }
 .theme-line .parts li:last-child::before { display: none; }
-.theme-line .parts li::after { content: ""; position: absolute; left: 0; top: .4em; width: 14px; height: 14px; border: 2px solid var(--thread); border-radius: 50%; background: var(--bg); }
+.theme-line .parts li::after { content: ""; position: absolute; inset-inline-start: 0; top: .4em; width: 14px; height: 14px; border: 2px solid var(--thread); border-radius: 50%; background: var(--bg); }
 .theme-line .parts li:has([aria-current])::after { background: var(--thread); }
 .theme-line .parts [aria-current] { font-weight: 500; }
 /* The posts either side are the stops either side. */
 .theme-line .beside { position: relative; grid-template-columns: 1fr 1fr; gap: 2rem; margin-top: 4rem; }
-.theme-line .beside::before { content: ""; position: absolute; left: 7px; right: 7px; top: 7px; height: 2px; background: var(--thread); }
+.theme-line .beside::before { content: ""; position: absolute; inset-inline-start: 7px; inset-inline-end: 7px; top: 7px; height: 2px; background: var(--thread); }
 .theme-line .beside:not(:has(a + a))::before { display: none; }
 .theme-line .beside a { position: relative; padding: 2.25rem 0 0; border: 0; border-radius: 4px; font-weight: 500; font-size: 1.25rem; line-height: 1.25; letter-spacing: -.02em; }
-.theme-line .beside a::before { content: ""; position: absolute; left: 0; top: 0; width: 16px; height: 16px; border: 2.5px solid var(--thread); border-radius: 50%; background: var(--bg); transition: background-color .25s; }
+.theme-line .beside a::before { content: ""; position: absolute; inset-inline-start: 0; top: 0; width: 16px; height: 16px; border: 2.5px solid var(--thread); border-radius: 50%; background: var(--bg); transition: background-color .25s; }
 .theme-line .beside a:hover::before { background: var(--thread); }
-.theme-line .beside a[rel=next] { grid-column: 2; text-align: right; }
-.theme-line .beside a[rel=next]::before { left: auto; right: 0; }
+.theme-line .beside a[rel=next] { grid-column: 2; text-align: end; }
+.theme-line .beside a[rel=next]::before { inset-inline-start: auto; inset-inline-end: 0; }
 .theme-line .beside span { margin-bottom: .35rem; font-size: .95rem; letter-spacing: 0; }
 .theme-line .next { margin-top: 7rem; }
 .theme-line .next > h2, .theme-line .talk > h2 { font-size: 2.1rem; }

@@ -5,19 +5,35 @@
 <div class="filters">
   <h1 class="heading">{{.Home.Board.Headline}}</h1>
   <p class="topics">{{range .Tabs}}<a href="{{.URL}}" {{if .Current}}aria-current="page"{{end}}>{{.Name}} {{.Count}}</a>{{end}}</p>
-  <form method="get" action="/" role="search"><input type="hidden" name="show" value="{{.Show}}"><label class="visually-hidden" for="q">Search titles</label><input id="q" type="search" name="q" value="{{.Query}}" placeholder="Search"></form>
+  <form method="get" action="/" role="search"><input type="hidden" name="show" value="{{.Show}}">{{with .Home.Board.Filter}}{{with .Topic}}<input type="hidden" name="topic" value="{{.}}">{{end}}{{with .By}}<input type="hidden" name="by" value="{{.}}">{{end}}{{with .For}}<input type="hidden" name="for" value="{{.}}">{{end}}{{with .Order}}<input type="hidden" name="order" value="{{.}}">{{end}}{{end}}<label class="visually-hidden" for="q">Search titles</label><input id="q" type="search" name="q" value="{{.Query}}" placeholder="Search"></form>
 </div>
-{{with .Home.Board}}{{if .Rows}}<div class="boardgrid">
+{{with .Home.Board}}{{$f := .Filter}}<details class="narrowing"{{if $f.On}} open{{end}}><summary>Filter and sort</summary><form method="get" action="/">
+  {{with $.Show}}<input type="hidden" name="show" value="{{.}}">{{end}}{{with $.Query}}<input type="hidden" name="q" value="{{.}}">{{end}}
+  {{if $f.Topics}}<label>Topic <select name="topic"><option value="">Any</option>{{range $f.Topics}}<option{{if eq . $f.Topic}} selected{{end}}>{{.}}</option>{{end}}</select></label>{{end}}
+  {{if $f.Writers}}<label>Written by <select name="by"><option value="">Anybody</option><option value="-"{{if eq $f.By "-"}} selected{{end}}>The blog’s own name</option>{{range $f.Writers}}<option value="{{.Slug}}"{{if eq .Slug $f.By}} selected{{end}}>{{.Name}}</option>{{end}}</select></label>{{end}}
+  {{if $f.Everyone}}<label>Can be read by <select name="for"><option value="">Any</option>{{range $f.Everyone}}<option value="{{.Key}}"{{if eq .Key $f.For}} selected{{end}}>{{.Name}}</option>{{end}}</select></label>{{end}}
+  <label>Order <select name="order">{{range $f.Orders}}<option value="{{.Key}}"{{if eq .Key $f.Order}} selected{{end}}>{{.Name}}</option>{{end}}</select></label>
+  <button class="pill">Show</button>{{if $f.On}} <a href="{{.Clear}}">Clear</a>{{end}}</form></details>
+{{if .Rows}}<div class="boardgrid">
 <div>
 <div class="scroll"><table class="board">
   <caption class="visually-hidden">Where each post is published</caption>
   <thead><tr><th scope="col">Post</th>{{range .Columns}}<th scope="col">{{.Name}}</th>{{end}}</tr></thead>
   <tbody>{{range .Rows}}<tr>
-    <th scope="row"><a href="/posts/{{.ID}}">{{.Title}}</a><span>{{if .Page}}Page, version{{else}}Version{{end}} {{.Version}}, <span class="when">{{day .Updated}}</span></span></th>
+    <th scope="row">{{if $.Home.Board.Bulk}}<input class="choosebox" form="bulk" type="checkbox" name="post" value="{{.ID}}" aria-label="Choose {{.Title}}"><input form="bulk" type="hidden" name="listed" value="{{.ID}}">{{end}}<a href="/posts/{{.ID}}">{{.Title}}</a><span>{{if .Page}}Page, version{{else}}Version{{end}} {{.Version}}, <span class="when">{{day .Updated}}</span></span></th>
     {{range .Cells}}<td><a class="cell c-{{.Code}}{{if .Picked}} picked{{end}}" href="{{.URL}}" aria-label="{{.Place}}: {{.Name}}" title="{{.Place}}: {{.Name}}"{{if .Picked}} aria-current="true"{{end}}>{{.Mark}}</a></td>{{end}}
   </tr>{{end}}</tbody>
 </table></div>
 <ul class="legend" aria-label="What the marks mean">{{range .Legend}}<li><span class="cell small c-{{.Code}}" aria-hidden="true">{{.Mark}}</span>{{.Name}}</li>{{end}}</ul>
+{{if .Bulk}}{{$f := .Filter}}<details class="several"><summary>Change several posts</summary>
+<form id="bulk" method="post" action="{{.Bulk}}">{{template "csrf" $}}<input type="hidden" name="nonce" value="{{.Nonce}}">
+  <p class="hint">Tick the posts in the list. Each gets a new version, and the old one stays in its history.</p>
+  <label class="check"><input type="checkbox" name="all" value="1"> All {{len .Rows}} in this list</label>
+  <div class="deeds"><label>Topic <input name="topic" maxlength="60" list="topics" autocomplete="off"></label><datalist id="topics">{{range $f.Topics}}<option value="{{.}}">{{end}}</datalist> <button class="pill" name="do" value="add">Add topic</button> <button class="pill" name="do" value="drop">Remove topic</button></div>
+  {{if $f.Everyone}}<div class="deeds"><label>Can be read by <select name="access">{{range $f.Everyone}}<option value="{{.Key}}">{{.Name}}</option>{{end}}</select></label> <button class="pill" name="do" value="access">Set readers</button></div>{{end}}
+  {{if $f.Writers}}<div class="deeds"><label>Written by <select name="author"><option value="">The blog’s own name</option>{{range $f.Writers}}<option value="{{.Slug}}">{{.Name}}</option>{{end}}</select></label> <button class="pill" name="do" value="author">Set author</button></div>{{end}}
+  <div class="deeds"><button class="pill hot" name="do" value="send">Send new versions</button> <span class="hint">Only to places that already have the post.</span></div>
+</form></details>{{end}}
 </div>
 <aside class="picked-panel" id="panel">
 {{with .Picked}}
@@ -39,5 +55,5 @@
   <p>Pick a circle to see that copy.</p>
 {{end}}
 </aside>
-</div>{{else}}<p class="empty">{{if $.Query}}Nothing matches that search.{{else if eq $.Show "needs"}}Nothing needs you.{{else}}No posts here yet. Start with Write.{{end}}</p>{{end}}{{end}}
+</div>{{else}}<p class="empty">{{if .Filter.On}}No post matches. <a href="{{.Clear}}">Clear the filters</a>{{else if $.Query}}Nothing matches that search.{{else if eq $.Show "needs"}}Nothing needs you.{{else}}No posts here yet. Start with Write.{{end}}</p>{{end}}{{end}}
 </div>{{end}}

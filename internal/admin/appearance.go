@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"slices"
 
 	"github.com/jackc/pgx/v5"
 
@@ -32,6 +33,10 @@ type appearancePage struct {
 	Themes  []blog.Theme
 	Current string
 	Site    *sitePage
+	Own     []ownTheme
+	One     *ownTheme
+	Now     blog.Theme        // the one in use, for its settings
+	Set     map[string]string // the choices made about it
 }
 
 func (s *server) appearance(w http.ResponseWriter, r *http.Request, sess session) {
@@ -45,11 +50,7 @@ func (s *server) appearance(w http.ResponseWriter, r *http.Request, sess session
 // showAppearance shows the page, with what the owner just typed if it was refused.
 func (s *server) showAppearance(w http.ResponseWriter, r *http.Request, sess session, status int, msg string, typed *blog.Settings, redirects string) {
 	ctx := r.Context()
-	current, err := s.svc.Data.Theme(ctx, s.ws)
-	var v blog.Settings
-	if err == nil {
-		v, err = s.svc.Data.SiteSettings(ctx, s.ws)
-	}
+	v, err := s.svc.Data.SiteSettings(ctx, s.ws)
 	var topics []string
 	if err == nil {
 		topics, err = s.svc.Data.Topics(ctx, s.ws)
@@ -58,8 +59,15 @@ func (s *server) showAppearance(w http.ResponseWriter, r *http.Request, sess ses
 		s.fail(w, r, sess, err, "")
 		return
 	}
-	if !blog.ValidTheme(current) {
-		current = blog.Themes[0].Key
+	own, err := s.ownThemes(ctx)
+	if err != nil {
+		s.fail(w, r, sess, err, "")
+		return
+	}
+	now, err := s.current(ctx, own)
+	if err != nil {
+		s.fail(w, r, sess, err, "")
+		return
 	}
 	if typed != nil {
 		v = *typed
@@ -72,13 +80,29 @@ func (s *server) showAppearance(w http.ResponseWriter, r *http.Request, sess ses
 		s.fail(w, r, sess, err, "")
 		return
 	}
-	s.render(w, status, "appearance", page{Title: "Appearance", Email: sess.Email, CSRF: sess.CSRF, Section: "appearance", Message: msg,
-		Appearance: &appearancePage{Themes: blog.Themes, Current: current, Site: site}})
+	s.render(w, status, "appearance", page{Title: "Appearance", Email: sess.Email, CSRF: sess.CSRF, Section: "appearance", Part: "look", Message: msg,
+		Appearance: &appearancePage{Themes: blog.Themes, Current: now.Key, Site: site, Own: own, Now: now, Set: now.Set(v.Options[now.Key])}})
 }
 
 func (s *server) chooseTheme(w http.ResponseWriter, r *http.Request, sess session) {
 	key := r.PostForm.Get("theme")
-	if !blog.ValidTheme(key) {
+	own, err := s.ownThemes(r.Context())
+	if err != nil {
+		s.fail(w, r, sess, err, "")
+		return
+	}
+	i := slices.IndexFunc(own, func(t ownTheme) bool { return t.Key == key })
+	if i >= 0 && own[i].Live == "" { // using it for the first time puts it live
+		if own[i].Problem != "" {
+			s.showTheme(w, sess, http.StatusUnprocessableEntity, "Not in use yet: "+own[i].Problem+".", own[i])
+			return
+		}
+		if err := s.svc.Data.SaveTheme(r.Context(), s.ws, own[i].Slug, own[i].Draft, true); err != nil {
+			s.fail(w, r, sess, err, "")
+			return
+		}
+	}
+	if i < 0 && !blog.ValidTheme(key) {
 		s.message(w, r, http.StatusBadRequest, sess, "No such theme", "Choose one from the list.", "")
 		return
 	}

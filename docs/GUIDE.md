@@ -91,6 +91,11 @@ Add places under More, Connections. Keys are encrypted and never shown again.
   sooner.
 - **Take down** removes a post from a place. The post and its versions stay in HCI.
 
+**Several posts at once.** On the Posts page, **Filter and sort** narrows the list by topic, author and readers; the address
+keeps the choice, so you can bookmark it. Editors also have **Change several posts** under the list: tick up to 100, then add
+or remove a topic, choose who can read them, set the author, or send the new versions. Each post gets a new version, and
+readers see it once it is sent. Sending reaches only places that already have the post.
+
 ## Versions and conflicts
 
 Every save is a version, and no version is ever changed or lost. Open an old one from History and save it to bring it back.
@@ -104,9 +109,31 @@ so in Activity.
 Under More, Appearance:
 
 - **Theme:** Line (posts as stops on one flowing line, with a strand for each main topic; the default), Studio (a lead story over a grid), Journal (a quiet contents page by year), Notebook (dates, topics and series
-  at a glance) or Dispatch (sign-up first). Preview one without choosing it.
+  at a glance) or Dispatch (sign-up first). Preview one without choosing it. The theme in use has settings of its own, such
+  as pictures in lists, the width of the text or the strands of Line.
+- **Your own theme:** **Add your own theme** starts one from a small example, or from a `.css` file. It is one stylesheet over
+  one of the five layouts; **How a theme works** on its page explains the first lines, colours and settings. Save it as a
+  draft, preview it, then put it live. A theme that would fetch from another site, or has a mistake that breaks it, stays a
+  draft and says why. Hard-to-read colours give a warning. The HTML of the pages cannot be changed.
 - **Brand:** colour, fonts, logo, icon and cover. A colour too pale to read is refused.
 - **Menu, announcement line (for everybody or some readers), share links, topic pages and redirects.** A redirect works only where no page exists.
+
+Beside it, on the same page:
+
+- **Collections:** a page that lists posts with topics you choose, or all of them, with its own feed. It can start with the
+  oldest, and keep its posts off the home page. Posts keep their addresses. Here you also choose a page to be the home page.
+- **Podcast:** every post with a sound file becomes an episode. Give `/podcast.xml` to Apple Podcasts, Spotify and others. It
+  needs a title, a few words, a category and a square picture of 1400 to 3000 pixels. A member can make an address of their
+  own in their account, which also has the episodes for members. A new address ends the old one.
+- **Language:** English, Spanish, French or German, or any other by its code. You can change every phrase; what you do not
+  translate shows in English. Languages written from right to left turn the page around. Have a native speaker read the
+  three translations before you rely on them. Your posts are not translated, and emails stay in English.
+
+**Layout of one post or page.** In the editor, under **Layout**: usual, wide without a list of contents, or only the text.
+
+**A bar on the blog.** Under More, your profile, **Show it in this browser** gives a link that works once. After it, your
+browser shows a thin bar on the blog with links to edit what you are looking at. Readers never see it, and your visits from
+that browser are not counted. It lasts 30 days, or until you hide it.
 
 Readers get search, an archive, topic and series pages, light and dark colours and a larger text size (the Aa button at the top), RSS for the whole blog
 and for each topic, and a Markdown view of each post. Search engines get a sitemap, structured data and social previews;
@@ -177,6 +204,10 @@ counts how often it was opened, and works until you stop it.
 **About each person.** Add up to 10 fields, such as a city, and choose whether readers fill them in or only you do. Filter by
 them, find who has an account, and import and export them. **See the blog as this person** opens the blog with their rights,
 to look only.
+
+**Bring a friend.** Under Subscribers, Newsletters, **Sign-ups and alerts**, give members a link of their own. A friend counts
+once they confirm their address. After as many friends as you say, the member gets a label, and a post for that label is
+their reward. Changing the number does not go back over earlier friends. Each person's page shows who brought them.
 
 If you turn accounts off, posts for members show only their public part.
 
@@ -269,7 +300,8 @@ must run on the same computer as HCI. To connect one, see [P4_PLAN.md](P4_PLAN.m
 
 ## What HCI does not do yet
 
-- Your own themes, a public read API.
+- Changing the HTML of a theme, a public read API.
+- Emails in another language than English.
 - Showing answers from the social web under a post. You read them in the editor.
 - Payments of any kind.
 - Deleting a post for good.

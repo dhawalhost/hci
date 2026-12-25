@@ -35,7 +35,14 @@ type DocumentMetadata struct {
 	Access []string `json:"access,omitempty"`
 	// Authors are the slugs of who wrote it, first one first. Empty: the blog's own author.
 	Authors []string `json:"authors,omitempty"`
+	// Layout is how the blog sets the page: LayoutWide, LayoutBare, or empty for the usual way.
+	Layout string `json:"layout,omitempty"`
 }
+
+const (
+	LayoutWide = "wide" // the whole width, without a list of contents
+	LayoutBare = "bare" // only the text: no title, picture, names or dates to be seen
+)
 
 // KindPage marks a document that stands on its own, such as "Now" or "Contact".
 const KindPage = "page"

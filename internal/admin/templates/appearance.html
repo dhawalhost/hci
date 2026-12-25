@@ -1,5 +1,6 @@
 {{define "body"}}<div class="wrap page">
 <h1 class="heading">Appearance</h1>
+{{template "lookNav" .}}
 <p class="lede">How your blog looks. Your posts and their addresses stay the same.</p>
 <ul class="themes">{{range .Appearance.Themes}}<li>
   <div class="sketch sketch-{{.Key}}" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
@@ -12,7 +13,25 @@
     </form>{{end}}
     {{if $.BlogURL}}<a class="pill" href="{{$.BlogURL}}/?theme={{.Key}}" target="_blank" rel="noreferrer">Preview {{.Name}}</a>{{end}}
   </div>
+</li>{{end}}
+{{range .Appearance.Own}}<li>
+  <div class="sketch sketch-{{.Layout}}" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+  <h2><a href="/themes/{{.Slug}}">{{.Name}}</a>{{if .Used}} <span class="account">in use</span>{{end}}</h2>
+  <p>{{with .About}}{{.}}{{else}}Your own theme.{{end}}{{if .Problem}} It cannot go live yet.{{else if .Waiting}} It has changes that are not live.{{end}}</p>
+  <div class="actions">
+    {{if and (not .Used) (not .Problem)}}<form method="post" action="/appearance">{{template "csrf" $}}<input type="hidden" name="theme" value="{{.Key}}"><button class="pill hot">Use {{.Name}}</button></form>{{end}}
+    <a class="pill" href="/themes/{{.Slug}}">Change {{.Name}}</a>
+  </div>
 </li>{{end}}</ul>
+<details class="panel"><summary>Add your own theme</summary><form method="post" action="/themes" enctype="multipart/form-data">{{template "csrf" .}}
+  <p class="hint">Start from a small example and change it here, or upload a .css file.</p>
+  <label class="field">Name <input name="name" maxlength="40" autocomplete="off"></label>
+  <label class="field">Layout to start from <select name="layout">{{range .Appearance.Themes}}<option value="{{.Key}}">{{.Name}}</option>{{end}}</select></label>
+  <label class="field">Or a file <input type="file" name="file" accept=".css,text/css"></label>
+  <p><button class="pill">Add it</button></p></form></details>
+{{with .Appearance}}{{if .Now.Options}}<form class="panel" method="post" action="/appearance/options">{{template "csrf" $}}<h2>Settings of {{.Now.Name}}</h2><input type="hidden" name="theme" value="{{.Now.Key}}">
+  {{range $o := .Now.Options}}{{$set := index $.Appearance.Set .Key}}<label class="field">{{.Name}} <select name="option_{{.Key}}">{{range .Choices}}<option value="{{.Key}}"{{if eq .Key $set}} selected{{end}}>{{.Name}}</option>{{end}}</select></label>{{end}}
+  <p><button class="pill hot">Save settings</button></p></form>{{end}}{{end}}
 {{with .Appearance.Site}}<form class="site" method="post" action="/appearance/site" enctype="multipart/form-data">
   <input type="hidden" name="csrf" value="{{$.CSRF}}">
   <section class="panel"><h2>Brand</h2>
@@ -49,4 +68,3 @@
   <p class="actions"><button class="pill hot">Save</button></p>
 </form>{{end}}
 </div>{{end}}
-{{define "pic"}}<div class="pick">{{if .At}}<img src="{{.At}}" alt="">{{end}}<label class="field">{{.Label}} <input type="file" name="{{.Name}}" accept="image/jpeg,image/png,image/gif,image/webp"></label>{{if .At}}<label class="check"><input type="checkbox" name="{{.Name}}_remove" value="1"> Remove</label>{{end}}</div>{{end}}

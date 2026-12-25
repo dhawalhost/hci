@@ -14,6 +14,11 @@
   {{if not $t.Self}}{{template "roles" $t}}{{end}}
   <p><button class="pill hot">Save</button></p>
 </form>{{end}}
+{{if and $t.Self $p.BlogURL}}<section class="panel"><h2>Bar on the blog</h2>
+{{if $t.Bar}}<p><a class="pill hot" href="{{$t.Bar}}" target="_blank" rel="noreferrer">Open the blog with the bar</a></p>
+<p class="hint">Works once, in the next 10 minutes. The bar stays in that browser for 30 days, or until you hide it.</p>
+{{else}}<p class="hint">A thin bar at the top of the blog, with links to edit what you are looking at. Only your browser shows it, and your visits are not counted there.</p>
+<form method="post" action="/me/bar">{{template "csrf" $p}}<button class="pill">Show it in this browser</button></form>{{end}}</section>{{end}}
 {{if $t.Self}}<section class="panel"><h2>Emails to you</h2>
 {{if $t.Mail}}<form method="post" action="/me/alerts">{{template "csrf" $p}}
   <label class="check"><input type="checkbox" name="comments" value="1"{{if .Alerts.Comments}} checked{{end}}> when somebody comments on {{if $p.May "editor"}}a post{{else}}one of your posts{{end}}</label>

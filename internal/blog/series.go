@@ -124,7 +124,7 @@ func (s *server) archive(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	s.render(w, r, http.StatusOK, "archive", page{Title: "Archive · " + s.site.Title, Description: "Every post",
+	s.render(w, r, http.StatusOK, "archive", page{Title: "Archive · " + s.site.Title, Description: s.tell(r.Context(), "Every post"),
 		Canonical: s.site.BaseURL + "/archive", Posts: posts, Years: byYear(posts), Series: seriesList(posts), Topics: topics(posts)})
 }
 
@@ -137,7 +137,7 @@ func (s *server) series(w http.ResponseWriter, r *http.Request) {
 	name := r.PathValue("name")
 	for _, one := range seriesList(posts) {
 		if one.Name == name {
-			s.render(w, r, http.StatusOK, "series", page{Title: name + " · " + s.site.Title, Description: "The series " + name,
+			s.render(w, r, http.StatusOK, "series", page{Title: name + " · " + s.site.Title, Description: s.tell(r.Context(), "The series %s", name),
 				Canonical: s.site.BaseURL + "/series/" + url.PathEscape(name), Posts: one.Posts})
 			return
 		}
@@ -169,7 +169,7 @@ func (s *server) markdown(w http.ResponseWriter, r *http.Request, slug string) {
 	w.Header().Set("Cache-Control", "public, max-age=60")
 	// The page is the one search engines should list.
 	w.Header().Set("Link", "<"+s.at(p)+`>; rel="canonical"`)
-	_, _ = w.Write([]byte("# " + p.Title + "\n\n" + names(s.writtenBy(p, s.authors(r.Context()))) + ", " + p.Published.UTC().Format(time.DateOnly) +
+	_, _ = w.Write([]byte("# " + p.Title + "\n\n" + names(s.writtenBy(p, s.authors(r.Context())), "and") + ", " + p.Published.UTC().Format(time.DateOnly) +
 		"\n" + s.at(p) + "\n\n" + body))
 }
 

@@ -1,29 +1,37 @@
 {{define "main"}}
 <div class="column notice-page account">
   {{with .Account}}
-  <h1 class="heading">Your account</h1>
-  <p>You are signed in as {{.Email}}.</p>
-  {{with .Said}}<p class="said" role="status">{{.}}{{with $.Account.Back}} <a href="{{.}}">Go back to where you were</a>{{end}}</p>{{end}}
-  {{with .Problem}}<p class="problem" role="alert">{{.}}</p>{{end}}
+  <h1 class="heading">{{t "Your account"}}</h1>
+  <p>{{t "You are signed in as %s." .Email}}</p>
+  {{with .Said}}<p class="said" role="status">{{t .}}{{with $.Account.Back}} <a href="{{.}}">{{t "Go back to where you were"}}</a>{{end}}</p>{{end}}
+  {{with .Problem}}<p class="problem" role="alert">{{t .}}</p>{{end}}
   <form class="choices" method="post" action="/account">
-    <label>Your name, if you like <input name="name" value="{{.Name}}" maxlength="80" autocomplete="name"></label>
+    <label>{{t "Your name, if you like"}} <input name="name" value="{{.Name}}" maxlength="80" autocomplete="name"></label>
     {{range .Fields}}{{if eq .Kind "yes"}}<label class="choice"><input type="checkbox" name="field-{{.ID}}" value="yes"{{if .Value}} checked{{end}}> <span>{{.Name}}</span></label>
     {{else}}<label>{{.Name}} <input name="field-{{.ID}}" value="{{.Value}}" maxlength="300"></label>
-    {{end}}{{end}}<fieldset><legend>By email</legend>
+    {{end}}{{end}}<fieldset><legend>{{t "By email"}}</legend>
     {{range .Letters}}<label class="choice"><input type="checkbox" name="letter" value="{{.ID}}"{{if .Chosen}} checked{{end}}> <span>{{.Name}}{{with .About}} <small>{{.}}</small>{{end}}</span></label>
-    {{end}}<label class="choice"><input type="checkbox" name="replies" value="1"{{if .Replies}} checked{{end}}> <span>Answers to my comments</span></label></fieldset>
-    <button{{if .Only}} disabled{{end}}>Save</button>
+    {{end}}<label class="choice"><input type="checkbox" name="replies" value="1"{{if .Replies}} checked{{end}}> <span>{{t "Answers to my comments"}}</span></label></fieldset>
+    <button{{if .Only}} disabled{{end}}>{{t "Save"}}</button>
   </form>
-  <h2>Sign out</h2>
+  {{with .Invite}}<h2>{{t "Bring a friend"}}</h2>
+  <p>{{t "Friends who sign up with your link count for you."}} {{count .Friends "1 friend so far." "%s friends so far."}}{{if .Reward}} {{if .Left}}{{t "Friends still needed for “%s”: %s." .Reward .Left}}{{else}}{{t "You have earned: %s." .Reward}}{{end}}{{end}}</p>
+  <p><code class="address">{{$.Site.BaseURL}}/subscribe?by={{.Code}}</code></p>
+  {{end}}{{if .Podcast}}<h2>{{t "Podcast"}}</h2>
+  {{if .PodcastURL}}<p><code class="address">{{.PodcastURL}}</code></p>
+  <p>{{t "Paste it into your podcast app, where it says add by address. Keep it to yourself."}}</p>
+  {{else if not .Only}}<p>{{t "An address of your own for your podcast app, with the episodes for members."}}</p>
+  <form method="post" action="/account/podcast"><button>{{t "Make my podcast address"}}</button></form>{{end}}
+  {{end}}<h2>{{t "Sign out"}}</h2>
   <form method="post" action="/sign-out">
-    <button>Sign out</button>
-    {{if not .Only}}<button class="plain" name="everywhere" value="1">Sign out on all devices</button>{{end}}
+    <button>{{t "Sign out"}}</button>
+    {{if not .Only}}<button class="plain" name="everywhere" value="1">{{t "Sign out on all devices"}}</button>{{end}}
   </form>
-  {{if not .Only}}<details><summary>Delete my account</summary>
+  {{if not .Only}}<details><summary>{{t "Delete my account"}}</summary>
   <form class="choices" method="post" action="/account/delete">
-    <p>This removes your address, your answers and your comments for good. You also stop getting emails.</p>
-    <label class="choice"><input type="checkbox" name="sure" value="1" required> <span>Yes, delete it all</span></label>
-    <button>Delete my account</button>
+    <p>{{t "This removes your address, your answers and your comments for good. You also stop getting emails."}}</p>
+    <label class="choice"><input type="checkbox" name="sure" value="1" required> <span>{{t "Yes, delete it all"}}</span></label>
+    <button>{{t "Delete my account"}}</button>
   </form></details>{{end}}
   {{end}}
 </div>

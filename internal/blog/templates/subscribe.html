@@ -1,14 +1,14 @@
 {{define "main"}}
 <div class="column notice-page">
   {{with .Notice}}
-  <h1 class="heading">{{.Heading}}</h1>
-  <p>{{.Text}}</p>
-  {{if .Form}}{{if or .Letters .AskName .Label}}<form class="choices" method="post" action="/subscribe">
-    <label>Your email <input type="email" name="email" required maxlength="254" autocomplete="email"></label>
+  <h1 class="heading">{{t .Heading}}</h1>
+  <p>{{t .Text}}</p>
+  {{if .Form}}{{if or .Letters .AskName .Label .Friend}}<form class="choices" method="post" action="/subscribe">
+    <label>{{t "Your email"}} <input type="email" name="email" required maxlength="254" autocomplete="email"></label>
     {{template "choices" .}}
-    <p class="visually-hidden" aria-hidden="true"><label>Leave this empty <input name="website" tabindex="-1" autocomplete="off"></label></p>
-    {{with .Label}}<input type="hidden" name="label" value="{{.}}">{{end}}
-    <button>Subscribe</button>
+    <p class="visually-hidden" aria-hidden="true"><label>{{t "Leave this empty"}} <input name="website" tabindex="-1" autocomplete="off"></label></p>
+    {{with .Label}}<input type="hidden" name="label" value="{{.}}">{{end}}{{with .Friend}}<input type="hidden" name="by" value="{{.}}">{{end}}
+    <button>{{t "Subscribe"}}</button>
   </form>{{else}}{{template "signup" .}}{{end}}{{end}}
   {{if .Action}}<form{{if .Letters}} class="choices"{{end}} method="post" action="{{.Action}}">
     <input type="hidden" name="token" value="{{.Token}}">
@@ -16,12 +16,12 @@
     {{with .Letter}}<input type="hidden" name="letter" value="{{.}}">{{end}}
     {{with .Post}}<input type="hidden" name="post" value="{{.}}">{{end}}
     {{with .More}}<input type="hidden" name="more" value="{{.}}">{{end}}
-    <button>{{.Button}}</button>
+    <button>{{t .Button}}</button>
   </form>{{end}}
-  {{if .Manage}}<p><a href="/email?token={{.Token}}">Change what you get</a></p>{{end}}
+  {{if .Manage}}<p><a href="/email?token={{.Token}}">{{t "Change what you get"}}</a></p>{{end}}
   {{end}}
 </div>
 {{end}}
-{{define "choices"}}{{if .AskName}}<label>Your name, if you like <input name="name" value="{{.Name}}" maxlength="80" autocomplete="name"></label>{{end}}
+{{define "choices"}}{{if .AskName}}<label>{{t "Your name, if you like"}} <input name="name" value="{{.Name}}" maxlength="80" autocomplete="name"></label>{{end}}
     {{range .Letters}}<label class="choice"><input type="checkbox" name="letter" value="{{.ID}}"{{if .Chosen}} checked{{end}}> <span>{{.Name}}{{with .About}} <small>{{.}}</small>{{end}}</span></label>
     {{end}}{{end}}

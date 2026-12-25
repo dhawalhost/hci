@@ -106,7 +106,7 @@ func (s *server) visitor(ctx context.Context, store visitStore, r *http.Request)
 func (s *server) seen(r *http.Request) {
 	store, ok := s.store.(visitStore)
 	reader := readerOf(r)
-	if !ok || r.Method != http.MethodGet || !person(r) || reader != nil && reader.Viewer {
+	if !ok || r.Method != http.MethodGet || !person(r) || reader != nil && reader.Viewer || s.deskPass(r) != "" {
 		return
 	}
 	select {

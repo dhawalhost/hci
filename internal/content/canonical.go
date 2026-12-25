@@ -77,6 +77,7 @@ func CanonicalJSON(doc CanonicalDocument, ver int) ([]byte, error) {
 	writeString(&b, doc.Metadata.Description)
 	b.WriteByte(',')
 	optional("kind", doc.Metadata.Kind)
+	optional("layout", doc.Metadata.Layout)
 	b.WriteString(`"locale":`)
 	writeString(&b, doc.Metadata.Locale)
 	b.WriteByte(',')

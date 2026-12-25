@@ -1,24 +1,24 @@
 {{define "main"}}
 <div class="column notice-page">
   {{with .SignIn}}
-  <h1 class="heading">{{.Heading}}</h1>
-  {{with .Text}}<p>{{.}}</p>{{end}}
-  {{with .Problem}}<p class="problem" role="alert">{{.}}</p>{{end}}
+  <h1 class="heading">{{t .Heading}}</h1>
+  {{with .Text}}<p>{{t .}}</p>{{end}}
+  {{with .Problem}}<p class="problem" role="alert">{{t .}}</p>{{end}}
   {{if .Email}}<form class="choices" method="post" action="/sign-in">
-    <label>Your email <input type="email" name="email" required maxlength="254" autocomplete="email"></label>
-    <p class="visually-hidden" aria-hidden="true"><label>Leave this empty <input name="website" tabindex="-1" autocomplete="off"></label></p>
+    <label>{{t "Your email"}} <input type="email" name="email" required maxlength="254" autocomplete="email"></label>
+    <p class="visually-hidden" aria-hidden="true"><label>{{t "Leave this empty"}} <input name="website" tabindex="-1" autocomplete="off"></label></p>
     <input type="hidden" name="back" value="{{.Back}}">
-    <button>Email me a code</button>
+    <button>{{t "Email me a code"}}</button>
   </form>{{end}}
   {{if .Ask}}<form class="choices" method="post" action="/sign-in/code">
-    <label>The code from the email <input name="code" required inputmode="numeric" maxlength="12" autocomplete="one-time-code"></label>
+    <label>{{t "The code from the email"}} <input name="code" required inputmode="numeric" maxlength="12" autocomplete="one-time-code"></label>
     <input type="hidden" name="ask" value="{{.Ask}}"><input type="hidden" name="back" value="{{.Back}}">
-    <button>Sign in</button>
+    <button>{{t "Sign in"}}</button>
   </form>
-  <p>Or open the link in the email. Both work for 20 minutes. If nothing arrives, look in your spam folder or <a href="/sign-in">try again</a>.</p>{{end}}
+  <p>{{t "Or open the link in the email. Both work for 20 minutes. If nothing arrives, look in your spam folder."}} <a href="/sign-in">{{t "Try again"}}</a></p>{{end}}
   {{if .Token}}<form method="post" action="/sign-in/link">
     <input type="hidden" name="token" value="{{.Token}}">
-    <button>Sign in</button>
+    <button>{{t "Sign in"}}</button>
   </form>{{end}}
   {{end}}
 </div>

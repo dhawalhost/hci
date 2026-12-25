@@ -1,0 +1,18 @@
+{{define "body"}}<div class="wrap page narrow">
+<h1 class="heading">Language</h1>
+{{template "lookNav" .}}
+<p class="lede">The words around your posts, such as menus, buttons and messages. Your posts and your emails stay as you wrote them.</p>
+{{with .OwnSite}}<form method="post" action="/language">{{template "csrf" $}}
+  <section class="panel">
+    <fieldset><legend>Your blog speaks</legend>{{range .Langs}}<label class="check"><input type="radio" name="lang" value="{{.Key}}"{{if eq .Key $.OwnSite.Lang}} checked{{end}}> {{.Name}}</label>{{end}}
+      <label class="check"><input type="radio" name="lang" value="other"{{if .Other}} checked{{end}}> Another language, with the code <input class="short" name="other" value="{{if .Other}}{{.Lang}}{{end}}" maxlength="35" placeholder="pt-BR" aria-label="Code of the language" autocomplete="off"></label></fieldset>
+    <p class="hint">{{if .Left}}{{.Left}} phrases are still in English. Write them below.{{else}}Languages written from right to left turn the page around by themselves.{{end}}</p>
+    <p><button class="pill hot">Save</button></p>
+  </section>
+  <details class="panel"{{if .Left}} open{{end}}><summary>Change the words</summary>
+    <p class="hint">Leave a field empty to keep what it shows. %s stands for a name or a number, so keep it. After you choose another language, what you wrote here is cleared.</p>
+    <ul class="phrases">{{range .Phrases}}<li><label>{{.English}} <input type="hidden" name="phrase" value="{{.English}}"><input name="say" value="{{.Said}}" placeholder="{{or .Ours .English}}" maxlength="600" autocomplete="off"></label></li>{{end}}</ul>
+    <p><button class="pill hot">Save</button></p>
+  </details>
+</form>{{end}}
+</div>{{end}}

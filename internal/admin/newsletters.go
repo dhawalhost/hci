@@ -163,7 +163,9 @@ var domainRe = regexp.MustCompile(`^[a-z0-9-]+(\.[a-z0-9-]+)+$`)
 
 func (s *server) saveMailSettings(w http.ResponseWriter, r *http.Request, sess session) {
 	v := newsletter.Settings{AskName: r.PostForm.Get("ask_name") != "", AlertTo: strings.TrimSpace(r.PostForm.Get("alert_to")),
-		Comments: r.PostForm.Get("comments") != "", SignUps: r.PostForm.Get("sign_ups") != ""}
+		Comments: r.PostForm.Get("comments") != "", SignUps: r.PostForm.Get("sign_ups") != "", Invites: r.PostForm.Get("invites") != ""}
+	v.InviteCount, _ = strconv.Atoi(r.PostForm.Get("invite_count"))
+	v.InviteLabel, _ = strconv.ParseInt(r.PostForm.Get("invite_label"), 10, 64)
 	domains := strings.Fields(strings.ToLower(strings.NewReplacer(",", " ", "@", " ").Replace(r.PostForm.Get("blocked"))))
 	v.BlockedDomains = strings.Join(domains, "\n")
 	refuse := func(msg string) {

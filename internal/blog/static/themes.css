@@ -1,7 +1,7 @@
 /* Shared by every theme */
 .column.wide { max-width: 72rem; }
 /* How the reader likes to read: one button in the header, and a panel with what each choice looks like. */
-header.site nav { margin-left: auto; }
+header.site nav { margin-inline-start: auto; }
 .lookbutton { display: grid; flex: none; place-items: center; width: 2.75rem; height: 2.75rem; padding: 0; border: 1px solid var(--edge, var(--line)); border-radius: 50%; background: none; color: var(--ink); font: 500 1.05rem/1 var(--sans); cursor: pointer; transition: background-color .2s, color .2s; }
 .lookbutton:hover { background: var(--panel); }
 header.site:has(.reading:popover-open) .lookbutton { background: var(--ink); color: var(--bg); }
@@ -21,14 +21,14 @@ header.site:has(.reading:popover-open) .lookbutton { background: var(--ink); col
 .letter.big { font-size: 2.1rem; }
 @supports (position-area: bottom) {
   .lookbutton { anchor-name: --look; }
-  .reading { position-anchor: --look; position-area: bottom span-left; inset: auto; margin: .6rem 0; }
+  .reading { position-anchor: --look; position-area: block-end span-inline-start; inset: auto; margin: .6rem 0; }
 }
 @media (prefers-reduced-motion: no-preference) {
   .reading { opacity: 0; transform: translateY(-8px) scale(.97); transform-origin: top right; transition: opacity .18s, transform .22s cubic-bezier(.22, .8, .24, 1), display .22s allow-discrete, overlay .22s allow-discrete; }
   .reading:popover-open { opacity: 1; transform: none; }
   @starting-style { .reading:popover-open { opacity: 0; transform: translateY(-8px) scale(.97); } }
 }
-@media (max-width: 40rem) { header.site nav { order: 1; flex-basis: 100%; margin-left: 0; } }
+@media (max-width: 40rem) { header.site nav { order: 1; flex-basis: 100%; margin-inline-start: 0; } }
 
 .parts { margin-bottom: 2.5rem; }
 .parts p { margin: 0 auto .5rem; font-weight: 600; font-size: .95rem; }
@@ -74,12 +74,12 @@ ul.plain span, ul.plain time { flex: none; color: var(--soft); font-size: .875re
 .theme-journal header.site { flex-direction: column; border-bottom: 3px double var(--line); }
 .theme-journal header.site { position: relative; }
 .theme-journal header.site nav { flex-basis: auto; justify-content: center; margin: 0; }
-.theme-journal .lookbutton { position: absolute; top: .9rem; right: max(1.15rem, calc((100% - 69rem) / 2)); }
+.theme-journal .lookbutton { position: absolute; top: .9rem; inset-inline-end: max(1.15rem, calc((100% - 69rem) / 2)); }
 .theme-journal header.site .name { font-size: 1.9rem; font-weight: 600; }
 .theme-journal .masthead { text-align: center; }
 .theme-journal .masthead h1 { max-width: 26ch; margin-inline: auto; font-weight: 500; font-style: italic; }
 .theme-journal .masthead .field-row { margin-inline: auto; justify-content: center; }
-.theme-journal .topics { justify-content: center; }
+.theme-journal .topics { justify-content: safe center; }
 .theme-journal .year h2 { margin-top: 3.5rem; color: var(--soft); font-weight: 500; text-align: center; }
 .theme-journal .feed.contents li { grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 1.5rem; padding: 1.1rem 0; border-bottom-style: dotted; }
 .theme-journal .feed.contents h3 { margin: 0; font-size: 1.4rem; font-weight: 600; line-height: 1.3; }
@@ -90,7 +90,7 @@ ul.plain span, ul.plain time { flex: none; color: var(--soft); font-size: .875re
 .theme-journal .feed.contents time { color: var(--soft); font-size: .875rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .theme-journal header.post { text-align: center; }
 .theme-journal header.post h1 { font-weight: 600; }
-.theme-journal header.post .byline { justify-content: center; text-align: left; }
+.theme-journal header.post .byline { justify-content: center; text-align: start; }
 
 /* Notebook: an index rail and a dated log. */
 .theme-notebook { --bg: light-dark(#ffffff, #0f1417); --ink: light-dark(#16232b, #e2eaee); --soft: light-dark(#5a6b75, #93a5ae); --line: light-dark(#dde5e9, #26333a); --panel: light-dark(#eff4f6, #172026); --accent: light-dark(#0a6c74, #6fd3d8); --head: var(--sans); }
@@ -112,7 +112,7 @@ ul.plain span, ul.plain time { flex: none; color: var(--soft); font-size: .875re
 .theme-notebook .feed.log h2 { font-size: 1.2rem; }
 .theme-notebook .feed.log .summary { margin-bottom: .4rem; font: 1rem/1.55 var(--sans); }
 .theme-notebook .prose { font-family: var(--sans); font-size: 1.125rem; }
-.theme-notebook .prose pre { border-left: 3px solid var(--accent); border-radius: 0 4px 4px 0; }
+.theme-notebook .prose pre { border-inline-start: 3px solid var(--accent); border-radius: 0 4px 4px 0; }
 @media (max-width: 40rem) { .theme-notebook .feed.log li { grid-template-columns: minmax(0, 1fr); gap: .25rem; } }
 
 /* Dispatch: sign-up first, then letters. */
@@ -132,7 +132,7 @@ ul.plain span, ul.plain time { flex: none; color: var(--soft); font-size: .875re
 .theme-dispatch .feed.letters .summary { max-width: 34rem; margin: .5rem auto 0; }
 
 @media (max-width: 40rem) {
-  .column.wide { padding-left: 1.15rem; padding-right: 1.15rem; }
+  .column.wide { padding-inline-start: 1.15rem; padding-inline-end: 1.15rem; }
   .theme-studio .home .feed li.pictured { grid-template-columns: minmax(0, 1fr); }
 }
 /* Comments */
@@ -141,15 +141,15 @@ ul.plain span, ul.plain time { flex: none; color: var(--soft); font-size: .875re
 .talk ol { margin: 0 0 2rem; padding: 0; list-style: none; }
 .talk li { padding: 1rem 0; border-bottom: 1px solid var(--line); }
 .talk .words { margin: .35rem 0 0; white-space: pre-line; overflow-wrap: anywhere; }
-.talk .reply { margin: .9rem 0 0; padding-left: 1rem; border-left: 3px solid var(--accent); }
+.talk .reply { margin: .9rem 0 0; padding-inline-start: 1rem; border-inline-start: 3px solid var(--accent); }
 .talk form { display: grid; gap: .4rem; justify-items: start; }
 .talk label { font-weight: 600; font-size: .9rem; }
 .talk textarea, .talk input[name=name] { width: 100%; padding: .65rem .9rem; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); font: 1rem/1.5 var(--sans); }
 .talk input[name=name] { max-width: 20rem; margin-bottom: .5rem; }
 .talk textarea { resize: vertical; margin-bottom: .5rem; }
 .talk .said, .talk .problem { padding: .75rem 1rem; border-radius: 6px; background: var(--panel); }
-.talk .problem { border-left: 3px solid var(--danger); }
-.talk li ol { margin: 1rem 0 0; padding-left: 1.25rem; border-left: 1px solid var(--line); }
+.talk .problem { border-inline-start: 3px solid var(--danger); }
+.talk li ol { margin: 1rem 0 0; padding-inline-start: 1.25rem; border-inline-start: 1px solid var(--line); }
 .talk li:last-child { border-bottom: 0; }
 .talk li:target > .words { text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: .25em; }
 .talk .sorts { margin: 0 0 1rem; }
@@ -168,7 +168,7 @@ ul.plain span, ul.plain time { flex: none; color: var(--soft); font-size: .875re
 
 /* Sign-in and account */
 .notice-page .said, .notice-page .problem { padding: .75rem 1rem; border-radius: 6px; background: var(--panel); color: var(--ink); }
-.notice-page .problem { border-left: 3px solid var(--danger); }
+.notice-page .problem { border-inline-start: 3px solid var(--danger); }
 .account h2 { margin: 2.5rem 0 0; font-size: 1.25rem; }
 .account form { margin-top: 1rem; }
 .account fieldset { display: grid; gap: .6rem; margin: 0; padding: 0; border: 0; }
@@ -180,7 +180,7 @@ ul.plain span, ul.plain time { flex: none; color: var(--soft); font-size: .875re
 .announce button { padding: .1rem .6rem; border: 1px solid currentcolor; border-radius: 99px; background: none; color: inherit; font: inherit; cursor: pointer; }
 
 /* The writer's view of parts that only some readers get */
-.prose .only { margin: 0 0 1.4rem; padding-left: 1rem; border-left: 3px dashed var(--line); }
+.prose .only { margin: 0 0 1.4rem; padding-inline-start: 1rem; border-inline-start: 3px dashed var(--line); }
 .prose .onlyfor { margin: 0 0 .5rem; color: var(--soft); font: .85rem var(--sans); }
 .prose .onlyfor.cut { margin: 2rem 0; padding-top: .5rem; border-top: 2px dashed var(--line); }
 

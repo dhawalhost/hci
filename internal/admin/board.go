@@ -108,6 +108,9 @@ type board struct {
 	Picked   *pickedCell
 	Headline string
 	Nonce    string
+	Filter   filter
+	Clear    string // the board without filters
+	Bulk     string // where a change to several posts goes; empty: not for this role
 }
 
 // columns are the workspace's destinations, the blog first, then email.
@@ -185,13 +188,7 @@ func pick(rows []row, cols []column, want string, query url.Values) *pickedCell 
 	for i := range rows {
 		for j := range rows[i].Cells {
 			id := rows[i].ID.String() + ":" + cols[j].Key
-			q := url.Values{"pick": {id}}
-			for _, k := range []string{"show", "q"} {
-				if v := query.Get(k); v != "" {
-					q.Set(k, v)
-				}
-			}
-			rows[i].Cells[j].URL = "/?" + q.Encode() + "#panel"
+			rows[i].Cells[j].URL = boardURL(query, url.Values{"pick": {id}}) + "#panel"
 			if id == want {
 				ri, ci = i, j
 			}

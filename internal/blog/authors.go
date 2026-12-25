@@ -57,13 +57,13 @@ func (s *server) writtenBy(p Post, known map[string]Author) []Author {
 }
 
 // names writes authors as a sentence does: "Ada", "Ada and Lin", "Ada, Lin and Sam".
-func names(list []Author) string {
+func names(list []Author, and string) string {
 	var b strings.Builder
 	for i, a := range list {
 		switch {
 		case i == 0:
 		case i == len(list)-1:
-			b.WriteString(" and ")
+			b.WriteString(" " + and + " ")
 		default:
 			b.WriteString(", ")
 		}
@@ -106,7 +106,7 @@ func (s *server) author(w http.ResponseWriter, r *http.Request) {
 	}
 	about := a.Bio
 	if about == "" {
-		about = "Posts by " + a.Name
+		about = s.tell(r.Context(), "Posts by %s", a.Name)
 	}
 	at := s.site.BaseURL + a.Path()
 	s.render(w, r, http.StatusOK, "author", page{Title: a.Name + " · " + s.site.Title, Description: strings.Join(strings.Fields(about), " "),

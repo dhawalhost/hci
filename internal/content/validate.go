@@ -63,6 +63,9 @@ func ValidateDocument(doc CanonicalDocument, lim Limits) error {
 	if m.Kind != "" && m.Kind != KindPage {
 		return invalid("metadata.kind", "must be page or empty")
 	}
+	if m.Layout != "" && !validLayout(m.Layout) {
+		return invalid("metadata.layout", "must be wide, bare or empty")
+	}
 	if m.Date != "" && !validDate(m.Date) {
 		return invalid("metadata.date", "must be an RFC 3339 time in UTC")
 	}
@@ -224,6 +227,8 @@ func validCover(c string) bool {
 	}
 	return strings.HasPrefix(c, "https://") || (strings.HasPrefix(c, "/media/") && !strings.Contains(c, ".."))
 }
+
+func validLayout(s string) bool { return s == LayoutWide || s == LayoutBare }
 
 const maxAuthors = 10
 

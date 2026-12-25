@@ -80,11 +80,11 @@ form for places that cannot show it.
 | Featured post | Have | – | – | Through the `featured` tag |
 | Excerpt, address, cover | Have | – | – | The address is fixed after the first save |
 | Change the publish date | Have | – | – | The date readers see; not in the future |
-| Choose a page template | No | M | 6 | |
+| Choose a page template | Have | – | – | Usual, wide, or only the text |
 | Several authors on a post, author pages | Have | – | – | `/authors/name`, with picture, text and website |
 | Post access: public, members, paid, chosen tiers | Have | – | – | Everybody, members, or members with chosen labels. Paid waits for phase 5 |
 | Delete a post for good | No | S | 1 | Conflicts with "revisions never change"; needs a decision |
-| Content filters, bulk edit | No | M | 6 | Bulk edit is from general knowledge |
+| Content filters, bulk edit | Have | – | – | Topic, author, readers and order. Up to 100 posts at once: topics, readers, author, send new versions |
 
 ## 3. Design and site
 
@@ -98,12 +98,12 @@ form for places that cannot show it.
 | Announcement bar | Have | – | – | For everybody, visitors, members or a label |
 | Redirects | Have | – | – | |
 | Share buttons | Have | – | – | Plain links, no scripts |
-| Theme settings | No | M | 6 | |
-| Upload a theme, edit theme code, theme checks | No | L | 6 | |
-| Custom routes and collections | No | M | 6 | Series cover part of the need |
+| Theme settings | Have | – | – | Each theme has its own, such as pictures, width or strands |
+| Upload a theme, edit theme code, theme checks | Part | – | – | A theme is one stylesheet over one of the five layouts, written or uploaded in the editor, checked and previewed first. The HTML of the pages cannot be changed |
+| Custom routes and collections | Part | – | – | Pages that list some posts, with their own feed; any page as the home page. Posts stay at `/posts/name` |
 | Code injection | No | S | Skip | |
-| Toolbar for staff on the live site | No | S | 6 | |
-| Site in any language | No | M | 6 | |
+| Toolbar for staff on the live site | Have | – | – | Turned on for one browser, from your profile |
+| Site in any language | Have | – | – | Spanish, French and German come with it, not yet read by native speakers; any other by translating the phrases. Right to left too. Emails stay in English |
 
 ## 4. Search engines and AI search
 
@@ -161,8 +161,8 @@ form for places that cannot show it.
 | Gift subscriptions | No | M | 5 | |
 | Apple Pay, Google Pay, checkout branding | No | S | 5 | From the payment provider |
 | Shipping address at checkout | No | S | 5 | |
-| Members-only podcasts (Transistor) | No | M | 6 | |
-| Referral programme (First Promoter) | No | M | 6 | |
+| Members-only podcasts (Transistor) | Have | – | – | No outside service: a public feed, and an address for each member |
+| Referral programme (First Promoter) | Have | – | – | A link for each member; a label as the reward. No money |
 
 ## 7. Comments, community and social
 
@@ -248,7 +248,7 @@ Phase 1 is built. Left over from it: tables and footnotes in the rich editor,
 and deleting a post for good, which needs a decision because versions never change.
 Phase 3 is built.
 Phase 4 is built. Left over from it: everything about paying, which is phase 5. A label does the work of a tier until then.
-Phase 6 is being built in slices. The first three, files and media, the team, and the social web, are done. GIF search and Unsplash wait for outside keys.
+Phase 6 is being built in slices. The first four, files and media, the team, the social web, and own themes and site features, are done. The developer APIs and some cards are left. GIF search and Unsplash wait for outside keys.
 
 ## Decisions needed before some phases
 

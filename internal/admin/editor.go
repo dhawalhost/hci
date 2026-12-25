@@ -18,7 +18,6 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/dhawalhost/hci/internal/adapters/ownedblog"
-	"github.com/dhawalhost/hci/internal/blog"
 	"github.com/dhawalhost/hci/internal/content"
 	"github.com/dhawalhost/hci/internal/identity"
 	"github.com/dhawalhost/hci/internal/newsletter"
@@ -34,6 +33,8 @@ type form struct {
 	Date                           string // the day readers see, if not the day it was published
 	SearchTitle, SearchDescription string
 	Canonical, SocialImage         string
+
+	Layout string // see content.LayoutWide; empty: the usual one
 
 	Access  []string // who may read all of it; empty: everybody
 	Authors []string // slugs; empty: the blog's own author
@@ -105,7 +106,7 @@ func formFrom(r *http.Request) form {
 	return form{Access: access, Title: line("title"), Slug: f("slug"), Description: line("description"), Tags: f("tags"), Cover: f("cover"),
 		Body: strings.ReplaceAll(r.PostForm.Get("body"), "\r\n", "\n"),
 		Page: f("page") != "", Date: f("date"), SearchTitle: line("search_title"), SearchDescription: line("search_description"),
-		Canonical: f("canonical_url"), SocialImage: f("social_image")}
+		Canonical: f("canonical_url"), SocialImage: f("social_image"), Layout: f("layout")}
 }
 
 // extras reads the fields saved versions may lack, because they were written
@@ -194,7 +195,7 @@ func compose(f form, old string) ([]byte, error) {
 	// A value HCI could not read was never shown, so an empty field must not delete it.
 	for _, x := range []struct{ key, now, was string }{{"search_title", f.SearchTitle, was.SearchTitle},
 		{"search_description", f.SearchDescription, was.SearchDescription}, {"canonical_url", f.Canonical, was.CanonicalURL},
-		{"social_image", f.SocialImage, was.SocialImage}, {"date", f.Date, day(was.Date)}} {
+		{"social_image", f.SocialImage, was.SocialImage}, {"date", f.Date, day(was.Date)}, {"layout", f.Layout, was.Layout}} {
 		if x.now != x.was {
 			set(x.key, x.now, x.now == "")
 		}
@@ -231,7 +232,7 @@ func formOf(rev content.Revision, slug string) form {
 	}
 	return form{Access: more.Access, Authors: more.Authors, Title: m.Title, Slug: slug, Description: m.Description, Tags: strings.Join(m.Tags, ", "), Cover: m.Cover, Body: body,
 		Page: more.Kind == content.KindPage, Date: day(more.Date), SearchTitle: more.SearchTitle, SearchDescription: more.SearchDescription,
-		Canonical: more.CanonicalURL, SocialImage: more.SocialImage}
+		Canonical: more.CanonicalURL, SocialImage: more.SocialImage, Layout: more.Layout}
 }
 
 var errNoLabel = errors.New("admin: no label chosen")
@@ -314,6 +315,14 @@ func (s *server) show(w http.ResponseWriter, sess session, status int, title, ms
 }
 
 func (s *server) list(w http.ResponseWriter, r *http.Request, sess session) {
+	msg := ""
+	if r.URL.Query().Get("queued") != "" {
+		msg = "Sent for publishing. It usually takes a few seconds."
+	}
+	s.showBoard(w, r, sess, http.StatusOK, msg)
+}
+
+func (s *server) showBoard(w http.ResponseWriter, r *http.Request, sess session, status int, msg string) {
 	all, err := s.svc.Posts.Entries(r.Context(), s.ws)
 	if err != nil {
 		s.fail(w, r, sess, err, "")
@@ -343,7 +352,16 @@ func (s *server) list(w http.ResponseWriter, r *http.Request, sess session) {
 	}
 	rows := makeRows(all, cols)
 	b := &board{Columns: cols, Legend: legend, Headline: headline(rows), Nonce: token()}
-	p := page{Title: "Posts", Email: sess.Email, CSRF: sess.CSRF, Section: "posts", Query: q, Show: show, Home: &homePage{Board: b}}
+	b.Filter = boardFilter(query, all)
+	if err := s.choices(r.Context(), &b.Filter); err != nil {
+		s.fail(w, r, sess, err, "")
+		return
+	}
+	b.Clear = boardURL(query, url.Values{"topic": nil, "by": nil, "for": nil, "order": nil})
+	if s.svc.Data.Pool != nil && sess.Who.Role >= staff.Editor {
+		b.Bulk = "/posts/bulk" + strings.TrimPrefix(boardURL(query, nil), "/")
+	}
+	p := page{Title: "Posts", Message: msg, Email: sess.Email, CSRF: sess.CSRF, Section: "posts", Query: q, Show: show, Home: &homePage{Board: b}}
 	for _, t := range []struct{ key, name, url string }{{"", "All", "/"}, {"needs", "Needs you", "/?show=needs"},
 		{"drafts", "Drafts", "/?show=drafts"}, {"published", "Published", "/?show=published"},
 		{"scheduled", "Scheduled", "/?show=scheduled"}, {"pages", "Pages", "/?show=pages"}} {
@@ -359,10 +377,11 @@ func (s *server) list(w http.ResponseWriter, r *http.Request, sess session) {
 		p.Tabs = append(p.Tabs, tab{Name: t.name, URL: t.url, Count: n, Current: t.key == show})
 	}
 	for _, x := range rows {
-		if keep[show](x) && strings.Contains(strings.ToLower(x.Title), strings.ToLower(q)) {
+		if keep[show](x) && b.Filter.keeps(x.Entry) && strings.Contains(strings.ToLower(x.Title), strings.ToLower(q)) {
 			b.Rows = append(b.Rows, x)
 		}
 	}
+	b.Filter.sort(b.Rows)
 	b.Picked = pick(b.Rows, cols, query.Get("pick"), query)
 	if b.Picked != nil && sess.Who.Role < staff.Editor {
 		if b.Picked.Link == "/activity" {
@@ -378,10 +397,7 @@ func (s *server) list(w http.ResponseWriter, r *http.Request, sess session) {
 			return
 		}
 	}
-	if query.Get("queued") != "" {
-		p.Message = "Sent for publishing. It usually takes a few seconds."
-	}
-	s.render(w, http.StatusOK, "home", p)
+	s.render(w, status, "home", p)
 }
 
 func (s *server) newPost(w http.ResponseWriter, r *http.Request, sess session) {
@@ -418,8 +434,15 @@ func (s *server) createPost(w http.ResponseWriter, r *http.Request, sess session
 	}
 	if err == nil {
 		msg := check(f, parsed.Document.Metadata, time.Now())
-		if f.Page && blog.Taken(f.Slug) {
-			msg = "The blog itself uses /" + f.Slug + ". Choose another address for this page."
+		if f.Page {
+			used, err := s.taken(r.Context(), f.Slug)
+			if err != nil {
+				s.fail(w, r, sess, err, f.Body)
+				return
+			}
+			if used != "" {
+				msg = used
+			}
 		}
 		if msg != "" {
 			s.show(w, sess, http.StatusUnprocessableEntity, "New post", msg, e)
@@ -751,10 +774,33 @@ func (s *server) deliver(w http.ResponseWriter, r *http.Request, sess session, d
 // send queues one operation and waits briefly for it. A non-empty message is
 // something the writer can act on.
 func (s *server) send(ctx context.Context, r *http.Request, sess session, id, head identity.ID, t target, down bool) (msg string, queued bool, err error) {
+	msg, op, err := s.queue(ctx, sess, r.PostForm.Get("nonce"), r.PostForm.Get("draft") != "", id, head, t, down)
+	if err != nil || msg != "" {
+		return msg, false, err
+	}
+	// Give the worker a moment, so the page usually shows the outcome.
+	for range 20 {
+		got, err := s.svc.Publishing.GetOperation(ctx, s.ws, op)
+		if err != nil {
+			return "", true, err
+		}
+		if got.Status != publishing.OpQueued && got.Status != publishing.OpRunning {
+			if got.Status == publishing.OpFailedTerminal || got.Status == publishing.OpNeedsReconcile || got.LastErrorMessage != "" && got.Status == publishing.OpRetryWait {
+				return "Did not succeed: " + got.LastErrorMessage, true, nil
+			}
+			break
+		}
+		time.Sleep(200 * time.Millisecond)
+	}
+	return "", true, nil
+}
+
+// queue leaves one operation for the worker.
+func (s *server) queue(ctx context.Context, sess session, nonce string, draft bool, id, head identity.ID, t target, down bool) (msg string, op identity.ID, err error) {
 	_, act := actor(sess)
 	pubs, err := s.svc.Publishing.ListPublications(ctx, s.ws, id)
 	if err != nil {
-		return "", queued, err
+		return "", op, err
 	}
 	var pub publishing.Publication
 	for _, p := range pubs {
@@ -764,13 +810,13 @@ func (s *server) send(ctx context.Context, r *http.Request, sess session, id, he
 	}
 	if pub.ID.IsZero() {
 		if down {
-			return "This post is not published there.", false, nil
+			return "This post is not published there.", op, nil
 		}
 		canonical := ""
 		if t.Canonical { // point readers and search engines at the blog copy
 			targets, err := s.targets(ctx, id, head)
 			if err != nil {
-				return "", queued, err
+				return "", op, err
 			}
 			for _, other := range targets {
 				if other.Name == destinationNames[ownedblog.Kind] && strings.HasPrefix(other.URL, "https://") {
@@ -781,7 +827,7 @@ func (s *server) send(ctx context.Context, r *http.Request, sess session, id, he
 		pub, err = s.svc.Publishing.CreatePublication(ctx, publishing.CreatePublicationCommand{WorkspaceID: s.ws, Actor: act,
 			RequestID: "admin", AssetID: id, DestinationID: t.ID, CanonicalURL: canonical})
 		if err != nil {
-			return "", queued, err
+			return "", op, err
 		}
 	}
 	cmd := publishing.EnqueueCommand{WorkspaceID: s.ws, Actor: act, RequestID: "admin", PublicationID: pub.ID}
@@ -793,38 +839,23 @@ func (s *server) send(ctx context.Context, r *http.Request, sess session, id, he
 	default:
 		cmd.Type, cmd.DesiredRevisionID = publishing.OpUpdate, &head
 	}
-	if cmd.Type != publishing.OpDelete && t.Devto && r.PostForm.Get("draft") != "" && (pub.RemoteContentID == "" || pub.Draft) {
+	if cmd.Type != publishing.OpDelete && t.Devto && draft && (pub.RemoteContentID == "" || pub.Draft) {
 		cmd.Draft = true
 	}
-	cmd.IdempotencyKey = onceKey("publish", r.PostForm.Get("nonce"), pub.ID.String(), string(cmd.Type), head.String(),
+	cmd.IdempotencyKey = onceKey("publish", nonce, pub.ID.String(), string(cmd.Type), head.String(),
 		fmt.Sprint(cmd.Draft))
 	res, err := s.svc.Publishing.EnqueueOperation(ctx, cmd)
 	if err != nil {
 		if msg := explain(err); msg != "" {
-			return msg, false, nil
+			return msg, op, nil
 		}
 		switch {
 		case errors.Is(err, publishing.ErrStateInvalid):
-			return fmt.Sprintf("Not possible in the post's current state (%s).", t.Status), false, nil
+			return fmt.Sprintf("Not possible in the post's current state (%s).", t.Status), op, nil
 		case errors.Is(err, publishing.ErrCapability):
-			return "That is not supported there.", false, nil
+			return "That is not supported there.", op, nil
 		}
-		return "", queued, err
+		return "", op, err
 	}
-	queued = true
-	// Give the worker a moment, so the page usually shows the outcome.
-	for range 20 {
-		op, err := s.svc.Publishing.GetOperation(ctx, s.ws, res.Operation.ID)
-		if err != nil {
-			return "", queued, err
-		}
-		if op.Status != publishing.OpQueued && op.Status != publishing.OpRunning {
-			if op.Status == publishing.OpFailedTerminal || op.Status == publishing.OpNeedsReconcile || op.LastErrorMessage != "" && op.Status == publishing.OpRetryWait {
-				return "Did not succeed: " + op.LastErrorMessage, true, nil
-			}
-			break
-		}
-		time.Sleep(200 * time.Millisecond)
-	}
-	return "", true, nil
+	return "", res.Operation.ID, nil
 }

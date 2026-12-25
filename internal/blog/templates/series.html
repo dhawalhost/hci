@@ -1,7 +1,7 @@
 {{define "main"}}
 <div class="column">
   <h1 class="heading">{{(index .Posts 0) | seriesOf}}</h1>
-  <p class="found">{{len .Posts}} {{if eq (len .Posts) 1}}post{{else}}posts{{end}}, in reading order</p>
+  <p class="found">{{count (len .Posts) "1 post, in reading order" "%s posts, in reading order"}}</p>
   <ol class="feed numbered">{{range .Posts}}{{template "card" .}}{{end}}</ol>
 </div>
 {{end}}

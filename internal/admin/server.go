@@ -65,6 +65,8 @@ type Entry struct {
 	Version int64      // number of the latest saved revision
 	Head    string     // id of that revision
 	Authors []string   // slugs of who wrote it
+	Tags    []string
+	Access  []string // who may read all of it; empty: everybody
 }
 
 // State is how one post stands at one destination.
@@ -180,7 +182,7 @@ func NewHandler(ctx context.Context, c Config, svc Services, log *slog.Logger, c
 			}
 			return string(st)
 		}, "date": func(t time.Time) string { return t.UTC().Format("2 Jan 2006 15:04") + " UTC" }}
-	for _, name := range []string{"signin", "home", "editor", "message", "connections", "activity", "conflicts", "conflict", "sources", "source", "approvals", "approval", "subscribers", "plugins", "plugin", "appearance", "comments", "snippets", "files", "transfer", "readers", "person", "newsletters", "newsletter", "automations", "automation", "email", "accounts", "team", "member", "log", "social", "sites"} {
+	for _, name := range []string{"signin", "home", "editor", "message", "connections", "activity", "conflicts", "conflict", "sources", "source", "approvals", "approval", "subscribers", "plugins", "plugin", "appearance", "comments", "snippets", "files", "transfer", "readers", "person", "newsletters", "newsletter", "automations", "automation", "email", "accounts", "team", "member", "log", "social", "sites", "theme", "collections", "podcast", "language"} {
 		t, err := template.New("layout.html").Funcs(funcs).ParseFS(bundled, "templates/layout.html", "templates/"+name+".html")
 		if err != nil {
 			return nil, err
@@ -259,6 +261,10 @@ func NewHandler(ctx context.Context, c Config, svc Services, log *slog.Logger, c
 	if svc.Data.Pool != nil {
 		s.teamRoutes(mux)
 		s.socialRoutes(mux)
+		s.themeRoutes(mux)
+		s.ownSiteRoutes(mux)
+		s.barRoutes(mux)
+		mux.HandleFunc("POST /posts/bulk", s.signedIn(s.bulk))
 		mux.HandleFunc("GET /comments", s.signedIn(s.comments))
 		mux.HandleFunc("POST /comments", s.signedIn(s.openComments))
 		mux.HandleFunc("POST /comments/{id}", s.signedIn(s.decideComment))
@@ -432,6 +438,7 @@ type page struct {
 	Part        string // which page of the section
 	Home        *homePage
 	Appearance  *appearancePage
+	OwnSite     *ownSitePage
 	Comments    *commentsPage
 	Accounts    *accountsPage
 	Plugins     *pluginsPage

@@ -108,6 +108,9 @@
       {{if .AccountsOn}}<p class="hint">Others see the title, the summary and the text above “End of the public part”. Add that line with / where you want it. Save and publish to change who can read it.</p>
       {{else}}<p class="hint">Readers cannot sign in yet. {{if $p.May "administrator"}}<a href="/accounts">Turn on accounts</a>{{else}}An administrator has to turn on accounts{{end}} before you publish a post for members.</p>{{end}}
     </details>{{end}}
+    <details class="margin"{{if .Form.Layout}} open{{end}}><summary>Layout</summary>
+      <label class="field">On the blog <select form="write" name="layout"><option value="">Usual</option><option value="wide"{{if eq .Form.Layout "wide"}} selected{{end}}>Wide, without a list of contents</option><option value="bare"{{if eq .Form.Layout "bare"}} selected{{end}}>Only the text, without title or picture</option></select></label>
+    </details>
     <details class="margin"{{if or .Form.SearchTitle .Form.SearchDescription .Form.Canonical .Form.SocialImage .Form.Date}} open{{end}}><summary>Date, search and social</summary>
       <label class="field">Date readers see <input form="write" type="date" name="date" value="{{.Form.Date}}"></label>
       <label class="field">Title for search <input form="write" name="search_title" value="{{.Form.SearchTitle}}" maxlength="300" placeholder="The title" autocomplete="off"></label>

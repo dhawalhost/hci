@@ -16,6 +16,10 @@
   <label class="check"><input type="checkbox" name="comments" value="1"{{if .Comments}} checked{{end}}> when somebody comments</label>
   <label class="check"><input type="checkbox" name="sign_ups" value="1"{{if .SignUps}} checked{{end}}> when somebody subscribes</label>
   <p class="hint">At most one email every ten minutes, with everything new in it.</p>
+  <label class="check"><input type="checkbox" name="invites" value="1"{{if .Invites}} checked{{end}}> Give members a link to bring friends</label>
+  <label class="field">After this many friends <input type="number" name="invite_count" value="{{.InviteCount}}" min="1" max="1000"></label>
+  <label class="field">They get the label {{$now := .InviteLabel}}<select name="invite_label"><option value="0">None</option>{{range $p.Letters.Labels}}<option value="{{.ID}}"{{if eq .ID $now}} selected{{end}}>{{.Name}}</option>{{end}}</select></label>
+  <p class="hint">A friend counts once they confirm their address. Keep a post for that label to make it the reward. Members find their link in their account.</p>
   <p><button class="pill">Save</button></p>{{end}}</form></details>
 <details class="panel"><summary>A form for another site</summary>
   <p class="hint">Paste this into any page. To label who signs up there, allow the label under People, Labels, and add <code>&lt;input type="hidden" name="label" value="your label"&gt;</code> inside the form.</p>

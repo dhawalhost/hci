@@ -1,0 +1,29 @@
+{{define "body"}}{{$p := .}}<div class="wrap page">{{with .Appearance.One}}
+<p class="up"><a href="/appearance">Appearance</a></p>
+<h1 class="heading long">{{.Name}}</h1>
+<p class="lede">{{with .About}}{{.}} {{end}}{{if .Used}}Your blog uses this theme.{{else if .Live}}Ready to use.{{else}}Nobody sees it yet.{{end}}{{if and .Live .Waiting}} The text below has changes that are not live.{{end}}</p>
+{{if and .Problem (not $p.Message)}}<p class="notice" role="alert">This cannot go live yet: {{.Problem}}.</p>{{end}}
+{{if .Warnings}}<section class="panel"><h2>Worth a look</h2><ul>{{range .Warnings}}<li>{{.}}</li>{{end}}</ul></section>{{end}}
+<form method="post" action="/themes/{{.Slug}}">{{template "csrf" $p}}
+  <label class="field code">Stylesheet <textarea name="css" rows="28" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off">{{.Draft}}</textarea></label>
+  {{if not .Used}}<label class="check"><input type="checkbox" name="use" value="1"> Use this theme when I put it live</label>{{end}}
+  <p class="actions"><button class="pill hot" name="do" value="save">Save draft</button> <button class="pill" name="do" value="live">Put live</button>
+    {{with .Preview}}<a class="pill" href="{{.}}" target="_blank" rel="noreferrer">Preview the saved draft</a>{{end}} <a class="pill" href="/themes/{{.Slug}}/theme.css">Download</a></p>
+</form>
+<details class="panel"><summary>How a theme works</summary>
+  <p>A theme is one stylesheet on top of a layout that comes with the blog. The first comment says what it is:</p>
+  <pre class="secret">/*
+Name: Ink
+About: Black on white, for long reads.
+Layout: journal
+Option: columns | Columns | one: One | two: Two
+*/</pre>
+  <ul>
+    <li>Layout is line, studio, journal, notebook or dispatch.</li>
+    <li>Each Option becomes a setting under Appearance. Its choice is a class on the page, here .set-columns-one or .set-columns-two. The first choice is the usual one.</li>
+    <li>Colours are --bg, --ink, --soft, --line, --panel and --accent. Write light-dark(#ffffff, #111114) to give the light and the dark one.</li>
+    <li>Pictures and fonts must be your own. Upload them under Files and use their /files/ address.</li>
+    <li>The pages themselves cannot be changed, because they hold the sign-in and comment forms.</li>
+  </ul></details>
+{{if not .Used}}<form class="panel" method="post" action="/themes/{{.Slug}}/remove">{{template "csrf" $p}}<p class="hint">Removes the theme and its text for good. Download it first to keep a copy.</p><button class="pill danger">Remove this theme</button></form>{{end}}
+{{end}}</div>{{end}}

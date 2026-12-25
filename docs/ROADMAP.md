@@ -2,7 +2,7 @@
 
 Status, 24 December 2026: this proposal set the position and the ideas below. The build now follows the feature packs in
 [GHOST_FEATURES.md](GHOST_FEATURES.md#build-order): write and publish (v0.3.0), know your readers (v0.4.0) and newsletters
-(v0.5.0) are built, and so are members (v0.6.0), files (v0.9.0), the team (v0.10.0) and the social web (v0.11.0); themes and developer features are next. Payments wait. It widens the scope in
+(v0.5.0) are built, and so are members (v0.6.0), files (v0.9.0), the team (v0.10.0) and the social web (v0.11.0); own themes and site features (v0.12.0) are built; developer features are next. Payments wait. It widens the scope in
 [PRODUCT.md](PRODUCT.md), which also asks for developer interviews before large work.
 
 ## Position
@@ -34,8 +34,8 @@ publishes everywhere, and can see what happened in each place, with their own bl
 | Area | Has | Missing |
 | --- | --- | --- |
 | Writing | Editor, Markdown, covers, topics, full version history, merge, blocks, snippets, scheduling, pages | Command palette, tables in the rich editor |
-| Blog | Posts, topics, series, search, RSS, sitemap, code highlighting, four themes, branding, menu, redirects, comments, Markdown view | Custom themes |
-| Audience | Several newsletters, groups, automations, import and export, reader accounts, posts for members | Payments |
+| Blog | Posts, topics, series, search, RSS, sitemap, code highlighting, five themes and your own, collections, a podcast, other languages, branding, menu, redirects, comments, Markdown view | Changing the HTML of a theme |
+| Audience | Several newsletters, groups, automations, import and export, reader accounts, posts for members, links to bring friends | Payments |
 | Analytics | Visitors, sources, countries, growth, email clicks, sign-up credit | Figures from other places |
 | Money | None | All of it |
 | Distribution | Blog, DEV.to, WordPress, Ghost, Hashnode; plugins | Per-place variants, social posts, ActivityPub |

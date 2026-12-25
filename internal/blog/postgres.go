@@ -46,13 +46,14 @@ func scanPost(row pgx.Row, extra ...any) (Post, error) {
 		SocialImage       string    `json:"social_image"`
 		Access            []string  `json:"access"`
 		Authors           []string  `json:"authors"`
+		Layout            string    `json:"layout"`
 	}
 	if err := json.Unmarshal(meta, &m); err != nil {
 		return p, err
 	}
 	p.Description, p.Tags, p.Cover = m.Description, m.Tags, m.Cover
 	p.Page, p.Original, p.SocialImage = m.Kind == content.KindPage, m.CanonicalURL, m.SocialImage
-	p.Access, p.Authors = m.Access, m.Authors
+	p.Access, p.Authors, p.Layout = m.Access, m.Authors, m.Layout
 	p.SearchTitle, p.SearchDescription = m.SearchTitle, m.SearchDescription
 	if !m.Date.IsZero() {
 		p.Published = m.Date

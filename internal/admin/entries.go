@@ -23,6 +23,7 @@ func (s PostList) Entries(ctx context.Context, ws identity.ID) ([]Entry, error) 
 		       COALESCE(a.head_revision_id::text,''), COALESCE(d.id::text,''), COALESCE(p.remote_url,''), COALESCE(p.draft AND p.remote_content_id IS NOT NULL, false)
 		       , COALESCE(r.document->'metadata'->>'kind','')='page', sp.publish_at, COALESCE(sp.destinations,'{}'), COALESCE(sp.email,false)
 		       , COALESCE(r.document->'metadata'->'authors','[]')
+		       , COALESCE(r.document->'metadata'->'tags','[]'), COALESCE(r.document->'metadata'->'access','[]')
 		FROM (SELECT * FROM content_assets WHERE workspace_id=$1 AND deleted_at IS NULL ORDER BY updated_at DESC, id DESC LIMIT 200) a
 		LEFT JOIN content_revisions r ON r.workspace_id=a.workspace_id AND r.id=a.head_revision_id
 		LEFT JOIN scheduled_posts sp ON sp.workspace_id=a.workspace_id AND sp.asset_id=a.id AND sp.problem=''
@@ -45,7 +46,7 @@ func (s PostList) Entries(ctx context.Context, ws identity.ID) ([]Entry, error) 
 			draft        bool
 		)
 		if err := rows.Scan(&id, &e.Title, &e.Slug, &e.Version, &e.Cover, &e.Updated, &kind, &status, &behind, &e.Emailed, &live,
-			&e.Head, &dest, &remote, &draft, &e.Page, &e.At, &e.For, &e.Mailed, &e.Authors); err != nil {
+			&e.Head, &dest, &remote, &draft, &e.Page, &e.At, &e.For, &e.Mailed, &e.Authors, &e.Tags, &e.Access); err != nil {
 			return nil, err
 		}
 		if e.ID, err = identity.Parse(id); err != nil {

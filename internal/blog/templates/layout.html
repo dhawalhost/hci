@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-mode="{{.Reading.Mode}}" data-size="{{.Reading.Size}}">
+<html lang="{{.Lang}}"{{if ne .Dir "ltr"}} dir="{{.Dir}}"{{end}} data-mode="{{.Reading.Mode}}" data-size="{{.Reading.Size}}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -17,33 +17,35 @@
 <meta name="twitter:card" content="summary_large_image">{{else}}<meta name="twitter:card" content="summary">{{end}}
 <link rel="alternate" type="application/atom+xml" title="{{.Site.Title}}" href="/feed.xml">
 {{with .ActivityURL}}<link rel="alternate" type="application/activity+json" href="{{.}}">
-{{end}}{{with .Feed}}<link rel="alternate" type="application/atom+xml" title="{{$.Topic}}" href="{{.}}">
+{{end}}{{with .Feed}}<link rel="alternate" type="application/atom+xml" title="{{$.Heading}}" href="{{.}}">
 {{end}}{{if and (eq .Type "article") (not .Hidden) (not .Post.Page)}}<link rel="alternate" type="text/markdown" href="/posts/{{.Post.Slug}}.md">
 {{end}}{{if eq .Theme "line"}}<link rel="preconnect" href="https://cdn.fontshare.com" crossorigin>
 {{else}}<link rel="preload" href="/fonts/bricolage-1.ttf" as="font" type="font/ttf" crossorigin>
 {{end}}<link rel="stylesheet" href="/style.css?v={{.CSSVersion}}">
-{{with .Look.Style}}<link rel="stylesheet" href="{{.}}">
+{{with .ThemeStyle}}<link rel="stylesheet" href="{{.}}">
+{{end}}{{with .Look.Style}}<link rel="stylesheet" href="{{.}}">
 {{end}}{{with .Data}}<script type="application/ld+json">{{.}}</script>
 {{end}}</head>
-<body class="theme-{{.Theme}}">
-<a class="skip" href="#main">Skip to content</a>
-{{if eq .Type "article"}}<div class="progress" aria-hidden="true"></div>
-{{end}}{{with .Reader}}{{if .Viewer}}<form class="announce draft" method="post" action="/sign-out">You see the blog as {{.Email}} does. Nothing you do here counts. <button>Stop</button></form>
+<body class="theme-{{.Theme}}{{with .Class}} {{.}}{{end}}">
+<a class="skip" href="#main">{{t "Skip to content"}}</a>
+{{with .Desk}}<nav class="deskbar" aria-label="{{t "For the team"}}">{{if $.Post.ID}}<a href="{{.}}/open?at={{$.Post.Path}}">{{t "Edit this"}}</a>{{end}}<a href="{{.}}/">{{t "All posts"}}</a><a href="{{.}}/new">{{t "Write"}}</a><form method="post" action="/staff/leave"><input type="hidden" name="back" value="{{$.Path}}"><button>{{t "Hide this bar"}}</button></form></nav>
+{{end}}{{if eq .Type "article"}}<div class="progress" aria-hidden="true"></div>
+{{end}}{{with .Reader}}{{if .Viewer}}<form class="announce draft" method="post" action="/sign-out">{{t "You see the blog as %s does. Nothing you do here counts." .Email}} <button>{{t "Stop"}}</button></form>
 {{end}}{{end}}{{with .Look.Announcement}}{{if .Label}}<p class="announce">{{if .URL}}<a href="{{.URL}}">{{.Label}}</a>{{else}}{{.Label}}{{end}}</p>
 {{end}}{{end}}<header class="site">
   <a class="name" href="/">{{if .Look.Logo}}<img src="{{.Look.Logo}}" alt="{{.Site.Title}}">{{else}}{{.Site.Title}}{{end}}</a>
-  <nav aria-label="Main">{{if .Look.Menu}}{{range .Look.Menu}}<a href="{{.URL}}"{{if here $.Path .URL}} aria-current="page"{{end}}>{{.Label}}</a>{{end}}{{else}}<a href="/"{{if here .Path "/"}} aria-current="page"{{end}}>Writing</a><a href="/archive"{{if here .Path "/archive"}} aria-current="page"{{end}}>Archive</a><a href="/about"{{if here .Path "/about"}} aria-current="page"{{end}}>About</a><a href="/search"{{if here .Path "/search"}} aria-current="page"{{end}}>Search</a>{{if .Site.Subscriptions}}<a href="/subscribe">Subscribe</a>{{else}}<a href="/feed.xml">Feed</a>{{end}}{{end}}{{if .Accounts}}{{if .Reader}}<a href="/account">Account</a>{{else}}<a href="/sign-in">Sign in</a>{{end}}{{end}}</nav>
-  <button class="lookbutton" type="button" popovertarget="look" aria-label="Colours and text size" title="Colours and text size"><span aria-hidden="true">Aa</span></button>
+  <nav aria-label="{{t "Main"}}">{{if .Look.Menu}}{{range .Look.Menu}}<a href="{{.URL}}"{{if here $.Path .URL}} aria-current="page"{{end}}>{{.Label}}</a>{{end}}{{else}}{{if not .Look.Home}}<a href="/"{{if here .Path "/"}} aria-current="page"{{end}}>{{t "Writing"}}</a>{{else if ne .Look.Writing "/archive"}}<a href="{{.Look.Writing}}"{{if here .Path .Look.Writing}} aria-current="page"{{end}}>{{t "Writing"}}</a>{{end}}<a href="/archive"{{if here .Path "/archive"}} aria-current="page"{{end}}>{{t "Archive"}}</a><a href="/about"{{if here .Path "/about"}} aria-current="page"{{end}}>{{t "About"}}</a><a href="/search"{{if here .Path "/search"}} aria-current="page"{{end}}>{{t "Search"}}</a>{{if .Site.Subscriptions}}<a href="/subscribe">{{t "Subscribe"}}</a>{{else}}<a href="/feed.xml">{{t "Feed"}}</a>{{end}}{{end}}{{if .Accounts}}{{if .Reader}}<a href="/account">{{t "Account"}}</a>{{else}}<a href="/sign-in">{{t "Sign in"}}</a>{{end}}{{end}}</nav>
+  <button class="lookbutton" type="button" popovertarget="look" aria-label="{{t "Colours and text size"}}" title="{{t "Colours and text size"}}"><span aria-hidden="true">Aa</span></button>
   <form class="reading" id="look" popover method="post" action="/appearance">
     <input type="hidden" name="back" value="{{.Path}}">
-    <fieldset><legend>Colours</legend>
-      <button name="mode" value="auto" aria-pressed="{{eq .Reading.Mode "auto"}}"><span class="mini both" aria-hidden="true"><i></i><i></i></span>Auto</button>
-      <button name="mode" value="light" aria-pressed="{{eq .Reading.Mode "light"}}"><span class="mini light" aria-hidden="true"><i></i></span>Light</button>
-      <button name="mode" value="dark" aria-pressed="{{eq .Reading.Mode "dark"}}"><span class="mini dark" aria-hidden="true"><i></i></span>Dark</button>
+    <fieldset><legend>{{t "Colours"}}</legend>
+      <button name="mode" value="auto" aria-pressed="{{eq .Reading.Mode "auto"}}"><span class="mini both" aria-hidden="true"><i></i><i></i></span>{{t "Auto"}}</button>
+      <button name="mode" value="light" aria-pressed="{{eq .Reading.Mode "light"}}"><span class="mini light" aria-hidden="true"><i></i></span>{{t "Light"}}</button>
+      <button name="mode" value="dark" aria-pressed="{{eq .Reading.Mode "dark"}}"><span class="mini dark" aria-hidden="true"><i></i></span>{{t "Dark"}}</button>
     </fieldset>
-    <fieldset><legend>Text size</legend>
-      <button name="size" value="normal" aria-pressed="{{eq .Reading.Size "normal"}}"><span class="letter" aria-hidden="true">A</span>Normal</button>
-      <button name="size" value="large" aria-pressed="{{eq .Reading.Size "large"}}"><span class="letter big" aria-hidden="true">A</span>Large</button>
+    <fieldset><legend>{{t "Text size"}}</legend>
+      <button name="size" value="normal" aria-pressed="{{eq .Reading.Size "normal"}}"><span class="letter" aria-hidden="true">A</span>{{t "Normal"}}</button>
+      <button name="size" value="large" aria-pressed="{{eq .Reading.Size "large"}}"><span class="letter big" aria-hidden="true">A</span>{{t "Large"}}</button>
     </fieldset>
   </form>
 </header>
@@ -52,9 +54,10 @@
 </main>
 <footer class="site">
   <p>{{.Site.Title}}</p>
-  {{with .Social}}<p>Follow from Mastodon and others: <strong class="handle">{{.Handle}}</strong></p>
-  {{end}}{{if .Look.Sites}}<p><a href="/recommendations">Sites we recommend</a></p>
-  {{end}}<p><a href="/feed.xml">Get new posts in your feed reader</a></p>
+  {{with .Social}}<p>{{before "Follow from Mastodon and others: %s"}}<strong class="handle">{{.Handle}}</strong>{{after "Follow from Mastodon and others: %s"}}</p>
+  {{end}}{{if .Look.Sites}}<p><a href="/recommendations">{{t "Sites we recommend"}}</a></p>
+  {{end}}{{if .Look.Podcast.On}}<p><a href="/podcast.xml">{{t "Podcast"}}</a></p>
+  {{end}}<p><a href="/feed.xml">{{t "Get new posts in your feed reader"}}</a></p>
 </footer>
 </body>
 </html>
