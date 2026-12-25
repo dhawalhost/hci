@@ -62,7 +62,7 @@ blog:
   author: "Dhawal Dyavanpalli"
   # Markdown. A page named "about" published from the editor replaces it.
   about: |-
-    I'm Dhawal, a senior backend engineer in Pune, India. I've worked in Go since 2019, on classrooms that keep teaching when the internet drops, sign-in for millions of people, and services for AI models.
+    I'm Dhawal, a senior backend engineer in Pune, India. I've worked in Go since 2019, on interactive classrooms that students join from their phones, sign-in for enterprise users, a templating engine for marketing models, and observability for a media supply chain.
 
     This is where I write down what I learn. Expect posts about Go, PostgreSQL, keeping systems reliable, and using AI in real software.
 
