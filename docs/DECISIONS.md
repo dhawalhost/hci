@@ -642,3 +642,9 @@ Items marked **[review]** need an owner ruling; they are not blocking.
      fill the database. Changing the session key makes such apps register again. Newer apps use the https address of a page
      about them, which is read only after somebody signed in, and never from inside our network. If anything about a request
      is wrong the person is told here and sent nowhere, so the address cannot be used to send people to other sites.
+210. **An effect, such as snow, is one stylesheet over any theme.** No script, so the blog's rule against scripts stands, and only
+     transforms move, so it costs little. It lies behind the words. A new effect is a file and a line in the list of effects.
+     Readers can stop it, because anything that moves for longer than five seconds needs a way to stop it (WCAG 2.2.2).
+211. **`/effect` on the blog gives the effect in use, or an empty stylesheet.** The portfolio links to it, so one switch in the
+     editor serves every site and the portfolio needs no release to turn snow on or off. It loads after the page, so the
+     portfolio does not wait for the blog. The address has no `.css`, because Cloudflare keeps those for four hours.

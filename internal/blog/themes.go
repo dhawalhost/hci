@@ -136,7 +136,10 @@ func bare(posts []Post) []Post {
 }
 
 // appearance is how one reader likes to read. It lives only in their browser.
-type appearance struct{ Mode, Size string }
+type appearance struct {
+	Mode, Size string
+	Still      bool // no effects, please
+}
 
 const appearanceCookie = "reading"
 
@@ -151,7 +154,9 @@ func readAppearance(r *http.Request) appearance {
 	if err != nil {
 		return a
 	}
-	mode, size, _ := strings.Cut(c.Value, ".")
+	mode, rest, _ := strings.Cut(c.Value, ".")
+	size, still, _ := strings.Cut(rest, ".")
+	a.Still = still == "still"
 	if slices.Contains(modes, mode) {
 		a.Mode = mode
 	}
@@ -171,7 +176,14 @@ func (s *server) setAppearance(w http.ResponseWriter, r *http.Request) {
 	if v := r.PostFormValue("size"); slices.Contains(sizes, v) {
 		a.Size = v
 	}
-	http.SetCookie(w, &http.Cookie{Name: appearanceCookie, Value: a.Mode + "." + a.Size, Path: "/", MaxAge: 365 * 24 * 3600,
+	if v := r.PostFormValue("effects"); v != "" {
+		a.Still = v == "off"
+	}
+	value := a.Mode + "." + a.Size
+	if a.Still {
+		value += ".still"
+	}
+	http.SetCookie(w, &http.Cookie{Name: appearanceCookie, Value: value, Path: "/", MaxAge: 365 * 24 * 3600,
 		HttpOnly: true, SameSite: http.SameSiteLaxMode, Secure: strings.HasPrefix(s.site.BaseURL, "https://")})
 	// Only a path on this site: never somewhere the form names.
 	http.Redirect(w, r, localPath(r.PostFormValue("back")), http.StatusSeeOther)

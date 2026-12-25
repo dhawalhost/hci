@@ -140,6 +140,12 @@ so in Activity.
 
 Under More, Appearance:
 
+- **Effects** adds something seasonal, such as snow, on top of whatever theme you use. It can come back every year on its own
+  days (1 December to 6 January for snow) or stay until you turn it off, and it can show in the editor too, except while you
+  write. **Preview** shows it to you alone. Readers turn it off with the Aa button, and nobody sees it who asked their device
+  for less motion. Your other sites can follow the same switch: load the stylesheet `https://your-blog/effect`, which is
+  empty when there is no effect, and add `<div class="effect" aria-hidden="true"><i></i><i></i><i></i></div>`.
+
 - **Theme:** Line (posts as stops on one flowing line, with a strand for each main topic; the default), Studio (a lead story over a grid), Journal (a quiet contents page by year), Notebook (dates, topics and series
   at a glance) or Dispatch (sign-up first). Preview one without choosing it. The theme in use has settings of its own, such
   as pictures in lists, the width of the text or the strands of Line.

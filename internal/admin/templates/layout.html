@@ -8,7 +8,8 @@
 <link rel="preconnect" href="https://cdn.fontshare.com" crossorigin>
 <link rel="stylesheet" href="/style.css">
 <link rel="stylesheet" href="/admin.css">
-</head>
+{{with .Effect}}<link rel="stylesheet" href="{{.Style}}">
+{{end}}</head>
 <body class="admin">
 <a class="skip" href="#main">Skip to content</a>
 {{if and .Email (not .Editor)}}<header class="top">
@@ -50,7 +51,8 @@
 {{if .Message}}<div class="wrap"><p class="notice" role="status">{{.Message}}</p></div>{{end}}
 {{block "body" .}}{{end}}
 </main>
-{{if .Email}}<script src="/palette.js"></script>{{end}}
+{{if .Effect}}<div class="effect" aria-hidden="true"><i></i><i></i><i></i></div>
+{{end}}{{if .Email}}<script src="/palette.js"></script>{{end}}
 </body>
 </html>
 {{define "mailchoice"}}{{if gt (len .Letters) 1}}<label class="field">Newsletter <select name="newsletter">{{$c := .Chosen}}{{range .Letters}}<option value="{{.ID}}"{{if eq .ID $c.Newsletter}} selected{{end}}>{{.Name}} ({{.Members}})</option>{{end}}</select></label>{{end}}

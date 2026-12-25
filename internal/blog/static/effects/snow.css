@@ -1,0 +1,68 @@
+/* Snow: three sheets of flakes, the near one large and quick, the far one small
+   and slow. A sheet is one square of scattered flakes, repeated, that falls by
+   exactly its own height, so the loop has no seam. Only transforms move, which
+   the graphics card does alone. A flake is white with a faint shaded edge, to
+   show on light paper as well as on dark. */
+.effect { --effect: "Snow"; position: fixed; inset: 0; z-index: var(--effect-layer, -1); overflow: hidden; pointer-events: none; contain: strict; }
+.effect i { position: absolute; inset: calc(-1 * var(--tile)) -3rem 0; background-size: var(--tile) var(--tile);
+  animation: effect-fall var(--time) linear infinite, effect-sway 9s ease-in-out infinite alternate; }
+.effect i:nth-child(1) { --tile: 620px; --time: 50s; --rim: rgb(74 92 122 / 0.26); opacity: .8; animation-delay: -8s, 0s; background-image:
+  radial-gradient(circle at 495px 285px, #fff 1.1px, var(--rim) 1.7px, transparent 2.9px),
+  radial-gradient(circle at 368px 156px, #fff 1.0px, var(--rim) 1.6px, transparent 2.7px),
+  radial-gradient(circle at 393px 504px, #fff 0.9px, var(--rim) 1.5px, transparent 2.5px),
+  radial-gradient(circle at 581px 11px, #fff 1.1px, var(--rim) 1.7px, transparent 2.9px),
+  radial-gradient(circle at 158px 460px, #fff 0.9px, var(--rim) 1.5px, transparent 2.5px),
+  radial-gradient(circle at 70px 600px, #fff 1.1px, var(--rim) 1.7px, transparent 2.9px),
+  radial-gradient(circle at 355px 424px, #fff 1.1px, var(--rim) 1.7px, transparent 2.9px),
+  radial-gradient(circle at 238px 103px, #fff 1.2px, var(--rim) 1.8px, transparent 3.0px),
+  radial-gradient(circle at 148px 562px, #fff 0.9px, var(--rim) 1.5px, transparent 2.5px),
+  radial-gradient(circle at 581px 177px, #fff 1.2px, var(--rim) 1.8px, transparent 3.0px),
+  radial-gradient(circle at 498px 403px, #fff 1.0px, var(--rim) 1.6px, transparent 2.7px),
+  radial-gradient(circle at 94px 206px, #fff 1.2px, var(--rim) 1.8px, transparent 3.0px),
+  radial-gradient(circle at 277px 374px, #fff 1.2px, var(--rim) 1.8px, transparent 3.0px),
+  radial-gradient(circle at 404px 327px, #fff 0.8px, var(--rim) 1.4px, transparent 2.4px),
+  radial-gradient(circle at 38px 400px, #fff 1.1px, var(--rim) 1.7px, transparent 2.9px),
+  radial-gradient(circle at 450px 43px, #fff 1.0px, var(--rim) 1.6px, transparent 2.7px),
+  radial-gradient(circle at 237px 447px, #fff 0.8px, var(--rim) 1.4px, transparent 2.4px),
+  radial-gradient(circle at 290px 47px, #fff 1.0px, var(--rim) 1.6px, transparent 2.7px),
+  radial-gradient(circle at 497px 502px, #fff 0.9px, var(--rim) 1.5px, transparent 2.5px),
+  radial-gradient(circle at 572px 382px, #fff 0.9px, var(--rim) 1.5px, transparent 2.5px),
+  radial-gradient(circle at 193px 257px, #fff 1.1px, var(--rim) 1.7px, transparent 2.9px),
+  radial-gradient(circle at 245px 549px, #fff 1.0px, var(--rim) 1.6px, transparent 2.7px),
+  radial-gradient(circle at 37px 144px, #fff 1.0px, var(--rim) 1.6px, transparent 2.7px),
+  radial-gradient(circle at 329px 287px, #fff 1.2px, var(--rim) 1.8px, transparent 3.0px),
+  radial-gradient(circle at 604px 261px, #fff 0.8px, var(--rim) 1.4px, transparent 2.4px),
+  radial-gradient(circle at 155px 102px, #fff 1.1px, var(--rim) 1.7px, transparent 2.9px); }
+.effect i:nth-child(2) { --tile: 790px; --time: 36s; --rim: rgb(74 92 122 / 0.24); opacity: .9; animation-delay: -21s, -4s; background-image:
+  radial-gradient(circle at 328px 722px, #fff 1.6px, var(--rim) 2.2px, transparent 3.7px),
+  radial-gradient(circle at 704px 685px, #fff 1.9px, var(--rim) 2.5px, transparent 4.2px),
+  radial-gradient(circle at 456px 384px, #fff 1.6px, var(--rim) 2.2px, transparent 3.7px),
+  radial-gradient(circle at 224px 509px, #fff 1.9px, var(--rim) 2.5px, transparent 4.2px),
+  radial-gradient(circle at 507px 193px, #fff 1.5px, var(--rim) 2.1px, transparent 3.5px),
+  radial-gradient(circle at 618px 359px, #fff 1.8px, var(--rim) 2.4px, transparent 4.1px),
+  radial-gradient(circle at 345px 109px, #fff 2.1px, var(--rim) 2.7px, transparent 4.6px),
+  radial-gradient(circle at 17px 378px, #fff 1.7px, var(--rim) 2.3px, transparent 3.9px),
+  radial-gradient(circle at 631px 522px, #fff 2.0px, var(--rim) 2.6px, transparent 4.4px),
+  radial-gradient(circle at 480px 60px, #fff 2.0px, var(--rim) 2.6px, transparent 4.4px),
+  radial-gradient(circle at 560px 725px, #fff 2.0px, var(--rim) 2.6px, transparent 4.4px),
+  radial-gradient(circle at 414px 543px, #fff 1.9px, var(--rim) 2.5px, transparent 4.2px),
+  radial-gradient(circle at 689px 63px, #fff 2.1px, var(--rim) 2.7px, transparent 4.6px),
+  radial-gradient(circle at 184px 149px, #fff 1.8px, var(--rim) 2.4px, transparent 4.1px),
+  radial-gradient(circle at 138px 275px, #fff 1.9px, var(--rim) 2.5px, transparent 4.2px),
+  radial-gradient(circle at 35px 578px, #fff 1.7px, var(--rim) 2.3px, transparent 3.9px),
+  radial-gradient(circle at 23px 185px, #fff 1.6px, var(--rim) 2.2px, transparent 3.7px); }
+.effect i:nth-child(3) { --tile: 1010px; --time: 26s; --rim: rgb(74 92 122 / 0.2); opacity: 1; animation-delay: -9s, -7s; background-image:
+  radial-gradient(circle at 211px 743px, #fff 3.2px, var(--rim) 3.8px, transparent 6.4px),
+  radial-gradient(circle at 959px 204px, #fff 3.4px, var(--rim) 4.0px, transparent 6.8px),
+  radial-gradient(circle at 802px 329px, #fff 2.9px, var(--rim) 3.5px, transparent 5.9px),
+  radial-gradient(circle at 32px 631px, #fff 3.3px, var(--rim) 3.9px, transparent 6.6px),
+  radial-gradient(circle at 520px 559px, #fff 2.6px, var(--rim) 3.2px, transparent 5.4px),
+  radial-gradient(circle at 310px 488px, #fff 2.8px, var(--rim) 3.4px, transparent 5.8px),
+  radial-gradient(circle at 31px 957px, #fff 2.6px, var(--rim) 3.2px, transparent 5.4px),
+  radial-gradient(circle at 785px 886px, #fff 2.8px, var(--rim) 3.4px, transparent 5.8px),
+  radial-gradient(circle at 366px 73px, #fff 2.6px, var(--rim) 3.2px, transparent 5.4px),
+  radial-gradient(circle at 713px 711px, #fff 3.0px, var(--rim) 3.6px, transparent 6.1px),
+  radial-gradient(circle at 566px 860px, #fff 2.7px, var(--rim) 3.3px, transparent 5.6px); }
+@keyframes effect-fall { to { translate: 0 var(--tile); } }
+@keyframes effect-sway { from { transform: translateX(-2.5rem); } to { transform: translateX(2.5rem); } }
+@media (prefers-reduced-motion: reduce), print { .effect { display: none; } }

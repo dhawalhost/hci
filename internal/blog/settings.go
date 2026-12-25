@@ -47,6 +47,7 @@ type Settings struct {
 	Collections []Collection                 `json:"collections,omitempty"`
 	Home        string                       `json:"home,omitempty"` // the page shown as the home page; empty: the posts
 	Podcast     Podcast                      `json:"podcast,omitzero"`
+	Effect      EffectChoice                 `json:"effect,omitzero"`
 }
 
 // Link is words with an address. The address may be empty for an announcement.
@@ -199,6 +200,9 @@ func (s Settings) Check() error {
 		if slices.ContainsFunc(s.Collections[:i], func(o Collection) bool { return o.Path == c.Path }) {
 			return fmt.Errorf("two collections have the address /%s", c.Path)
 		}
+	}
+	if err := s.Effect.check(); err != nil {
+		return err
 	}
 	if err := s.Podcast.check(); err != nil {
 		return err

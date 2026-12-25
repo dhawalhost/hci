@@ -21,7 +21,7 @@ import (
 	"github.com/dhawalhost/hci/internal/social"
 )
 
-//go:embed templates/*.html static/style.css static/themes.css static/line.css static/options.css static/bricolage-1.ttf static/OFL.txt static/client.js
+//go:embed templates/*.html static/style.css static/themes.css static/line.css static/options.css static/bricolage-1.ttf static/OFL.txt static/client.js static/effects/*.css
 var files embed.FS
 
 const (
@@ -95,6 +95,7 @@ type page struct {
 	About    TopicInfo
 	Feed     string // a feed of just these posts
 
+	Effect      *Effect     // nil: none
 	Social      *socialView // nil: not on the social web
 	Note        *Note
 	ActivityURL string // the same thing, for other servers
@@ -213,6 +214,8 @@ func NewHandler(site Site, store Store, log *slog.Logger, ping func(context.Cont
 	mux.HandleFunc("GET /robots.txt", s.robots)
 	mux.HandleFunc("GET /indexnow/{file}", s.indexNowKey)
 	mux.HandleFunc("GET /style.css", s.style)
+	mux.HandleFunc("GET /effect", s.currentEffect)
+	effectRoutes(mux)
 	// The number in the name changes when the file does, so it can be cached for good.
 	font, err := files.ReadFile("static/bricolage-1.ttf")
 	if err != nil {
@@ -288,6 +291,9 @@ func (s *server) render(w http.ResponseWriter, r *http.Request, status int, name
 		p.Image = s.absolute(p.Look.SocialImage)
 	}
 	p.Reading, p.Path = readAppearance(r), r.URL.RequestURI()
+	var tried bool
+	p.Effect, tried = effect(r, p.Look.Effect)
+	p.Preview = p.Preview || tried
 	if p.Type == "" {
 		p.Type = "website"
 	}

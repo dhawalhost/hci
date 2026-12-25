@@ -208,6 +208,7 @@ func NewHandler(ctx context.Context, c Config, svc Services, log *slog.Logger, c
 	assets := blog.Assets()
 	mux.Handle("GET /style.css", assets)
 	mux.Handle("GET /fonts/", assets)
+	mux.Handle("GET /effects/", assets)
 	mux.HandleFunc("GET /admin.css", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/css; charset=utf-8")
 		_, _ = w.Write(css)
@@ -444,7 +445,8 @@ type page struct {
 	Show    string
 	Tabs    []tab
 
-	Next        string // where signing in starts
+	Next        string       // where signing in starts
+	Effect      *blog.Effect // what moves behind the page; nil: nothing
 	Assistants  *assistantsPage
 	Section     string // which menu entry is current
 	Connections *connectionsPage
@@ -510,6 +512,7 @@ func (s *server) render(w http.ResponseWriter, status int, name string, p page) 
 		if p.May("editor") {
 			s.badges(&p)
 		}
+		p.Effect = s.effect()
 		p.HasTeam = s.svc.Data.Pool != nil
 		p.HasPictures = s.svc.Media != nil
 		p.HasPlugins, p.HasFiles, p.HasSocial = s.svc.Plugins != nil, s.svc.Files != nil, s.svc.Social != nil
@@ -527,6 +530,24 @@ func (s *server) render(w http.ResponseWriter, status int, name string, p page) 
 }
 
 // badges counts what waits, for the menu. A failure only hides the numbers.
+// effect is the blog's, if the owner wants it here too. Never while writing.
+func (s *server) effect() *blog.Effect {
+	if s.svc.Data.Pool == nil {
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	v, err := s.svc.Data.SiteSettings(ctx, s.ws)
+	if err != nil {
+		s.log.Warn("effect unavailable", "err", err.Error())
+		return nil
+	}
+	if !v.Effect.Desk {
+		return nil
+	}
+	return v.Effect.Now(time.Now())
+}
+
 func (s *server) badges(p *page) {
 	if s.svc.Data.Pool == nil {
 		return

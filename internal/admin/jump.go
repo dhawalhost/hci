@@ -39,7 +39,7 @@ func (s *server) places(role staff.Role) []place {
 		{"Comments", "/comments", "moderate", data},
 		{"Social web", "/social", "activitypub mastodon followers notes", s.svc.Social != nil},
 		{"Recommended sites", "/sites", "links blogroll", data},
-		{"Appearance", "/appearance", "theme design colours menu logo redirects announcement settings", data},
+		{"Appearance", "/appearance", "theme design colours menu logo redirects announcement settings effects snow christmas", data},
 		{"Collections", "/collections", "home page lists settings", data},
 		{"Podcast", "/podcast", "audio episodes settings", data},
 		{"Language", "/language", "words translate settings", data},

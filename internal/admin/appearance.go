@@ -37,6 +37,8 @@ type appearancePage struct {
 	One     *ownTheme
 	Now     blog.Theme        // the one in use, for its settings
 	Set     map[string]string // the choices made about it
+	Effects []blog.Effect
+	Effect  blog.EffectChoice
 }
 
 func (s *server) appearance(w http.ResponseWriter, r *http.Request, sess session) {
@@ -81,7 +83,7 @@ func (s *server) showAppearance(w http.ResponseWriter, r *http.Request, sess ses
 		return
 	}
 	s.render(w, status, "appearance", page{Title: "Appearance", Email: sess.Email, CSRF: sess.CSRF, Section: "appearance", Part: "look", Message: msg,
-		Appearance: &appearancePage{Themes: blog.Themes, Current: now.Key, Site: site, Own: own, Now: now, Set: now.Set(v.Options[now.Key])}})
+		Appearance: &appearancePage{Themes: blog.Themes, Current: now.Key, Site: site, Own: own, Now: now, Set: now.Set(v.Options[now.Key]), Effects: blog.Effects, Effect: v.Effect}})
 }
 
 func (s *server) chooseTheme(w http.ResponseWriter, r *http.Request, sess session) {
@@ -111,4 +113,18 @@ func (s *server) chooseTheme(w http.ResponseWriter, r *http.Request, sess sessio
 		return
 	}
 	http.Redirect(w, r, "/appearance?saved=1", http.StatusSeeOther)
+}
+
+func (s *server) saveEffect(w http.ResponseWriter, r *http.Request, sess session) {
+	v, err := s.svc.Data.SiteSettings(r.Context(), s.ws)
+	if err != nil {
+		s.fail(w, r, sess, err, "")
+		return
+	}
+	v.Effect = blog.EffectChoice{Key: r.PostForm.Get("effect"), Always: r.PostForm.Get("when") == "always", Desk: r.PostForm.Get("desk") != ""}
+	if err := v.Check(); err != nil {
+		s.showAppearance(w, r, sess, http.StatusUnprocessableEntity, "Not saved: "+err.Error()+".", nil, "")
+		return
+	}
+	s.done(w, r, sess, s.svc.Data.SetSiteSettings(r.Context(), s.ws, v), "/appearance?saved=1")
 }

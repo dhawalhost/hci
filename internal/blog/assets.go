@@ -2,7 +2,7 @@ package blog
 
 import "net/http"
 
-// Assets serves the blog's stylesheet (/style.css) and fonts (/fonts/) for
+// Assets serves the blog's stylesheet (/style.css), effects (/effects/) and fonts (/fonts/) for
 // programs that preview posts, such as the editor.
 func Assets() http.Handler {
 	mux := http.NewServeMux()
@@ -19,5 +19,6 @@ func Assets() http.Handler {
 	serve("/style.css", "static/style.css", "text/css; charset=utf-8")
 	serve("/fonts/bricolage-1.ttf", "static/bricolage-1.ttf", "font/ttf")
 	serve("/fonts/OFL.txt", "static/OFL.txt", "text/plain; charset=utf-8")
+	effectRoutes(mux)
 	return mux
 }

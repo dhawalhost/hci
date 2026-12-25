@@ -51,6 +51,7 @@ func (q Queries) RemoveTheme(ctx context.Context, ws identity.ID, slug string) e
 
 func (s *server) themeRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /appearance/options", s.signedIn(s.saveOptions))
+	mux.HandleFunc("POST /appearance/effect", s.signedIn(s.saveEffect))
 	mux.HandleFunc("POST /themes", s.signedIn(s.addTheme))
 	mux.HandleFunc("GET /themes/{slug}", s.signedIn(s.themePage))
 	mux.HandleFunc("GET /themes/{slug}/theme.css", s.signedIn(s.downloadTheme))

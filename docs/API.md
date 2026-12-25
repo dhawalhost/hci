@@ -94,7 +94,7 @@ The API cannot bring back somebody who unsubscribed. Only that person can.
 ### Settings
 
 `GET /settings` gives them all. `PATCH /settings` replaces the ones you send and leaves the rest: colour, logo, fonts, menu,
-announcement, topics, recommended sites, redirects, theme options, collections, the home page and the podcast. A list is
+announcement, topics, recommended sites, redirects, theme options, collections, the home page, the podcast and the effect. A list is
 replaced whole, so read it, change it, and send it back. The same checks run as in the editor.
 
 ### When something is wrong

@@ -131,7 +131,7 @@ func (s *server) saveSite(w http.ResponseWriter, r *http.Request, sess session) 
 	}
 	f := func(k string) string { return strings.Join(strings.Fields(r.PostForm.Get(k)), " ") }
 	v := blog.Settings{Logo: old.Logo, Icon: old.Icon, SocialImage: old.SocialImage, HeadFont: f("head_font"), BodyFont: f("body_font"),
-		Sites: old.Sites, Options: old.Options, Collections: old.Collections, Home: old.Home, Podcast: old.Podcast,
+		Sites: old.Sites, Options: old.Options, Collections: old.Collections, Home: old.Home, Podcast: old.Podcast, Effect: old.Effect,
 		Announcement: blog.Link{Label: f("announcement"), URL: f("announcement_url")}, AnnouncementFor: f("announcement_for"), Share: f("share") != "", Topics: map[string]blog.TopicInfo{}}
 	if f("own_accent") != "" {
 		v.Accent = strings.ToLower(f("accent"))

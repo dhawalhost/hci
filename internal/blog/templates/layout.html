@@ -24,6 +24,7 @@
 {{end}}<link rel="stylesheet" href="/style.css?v={{.CSSVersion}}">
 {{with .ThemeStyle}}<link rel="stylesheet" href="{{.}}">
 {{end}}{{with .Look.Style}}<link rel="stylesheet" href="{{.}}">
+{{end}}{{if and .Effect (not .Reading.Still)}}<link rel="stylesheet" href="{{.Effect.Style}}">
 {{end}}{{with .Data}}<script type="application/ld+json">{{.}}</script>
 {{end}}</head>
 <body class="theme-{{.Theme}}{{with .Class}} {{.}}{{end}}">
@@ -46,7 +47,11 @@
     <fieldset><legend>{{t "Text size"}}</legend>
       <button name="size" value="normal" aria-pressed="{{eq .Reading.Size "normal"}}"><span class="letter" aria-hidden="true">A</span>{{t "Normal"}}</button>
       <button name="size" value="large" aria-pressed="{{eq .Reading.Size "large"}}"><span class="letter big" aria-hidden="true">A</span>{{t "Large"}}</button>
-    </fieldset>
+    </fieldset>{{if .Effect}}
+    <fieldset><legend>{{t "Effects"}}</legend>
+      <button name="effects" value="on" aria-pressed="{{not .Reading.Still}}">{{t "On"}}</button>
+      <button name="effects" value="off" aria-pressed="{{.Reading.Still}}">{{t "Off"}}</button>
+    </fieldset>{{end}}
   </form>
 </header>
 <main id="main">
@@ -59,5 +64,6 @@
   {{end}}{{if .Look.Podcast.On}}<p><a href="/podcast.xml">{{t "Podcast"}}</a></p>
   {{end}}<p><a href="/feed.xml">{{t "Get new posts in your feed reader"}}</a></p>
 </footer>
-</body>
+{{if and .Effect (not .Reading.Still)}}<div class="effect" aria-hidden="true"><i></i><i></i><i></i></div>
+{{end}}</body>
 </html>

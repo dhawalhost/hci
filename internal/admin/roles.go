@@ -169,6 +169,7 @@ var deeds = map[string]string{
 	"POST /appearance":                "desk.appearance",
 	"POST /appearance/site":           "desk.appearance",
 	"POST /appearance/options":        "desk.appearance",
+	"POST /appearance/effect":         "desk.appearance",
 	"POST /themes":                    "desk.theme",
 	"POST /themes/{slug}":             "desk.theme",
 	"POST /themes/{slug}/remove":      "desk.theme_removed",

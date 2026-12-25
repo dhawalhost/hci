@@ -32,6 +32,12 @@
 {{with .Appearance}}{{if .Now.Options}}<form class="panel" method="post" action="/appearance/options">{{template "csrf" $}}<h2>Settings of {{.Now.Name}}</h2><input type="hidden" name="theme" value="{{.Now.Key}}">
   {{range $o := .Now.Options}}{{$set := index $.Appearance.Set .Key}}<label class="field">{{.Name}} <select name="option_{{.Key}}">{{range .Choices}}<option value="{{.Key}}"{{if eq .Key $set}} selected{{end}}>{{.Name}}</option>{{end}}</select></label>{{end}}
   <p><button class="pill hot">Save settings</button></p></form>{{end}}{{end}}
+<form class="panel" id="effects" method="post" action="/appearance/effect">{{template "csrf" .}}<h2>Effects</h2>
+  <p class="hint">Something that moves behind your pages, on top of any theme. Readers can turn it off, and people who asked their device for less motion never see it.</p>
+  {{$on := .Appearance.Effect}}<label class="field">Effect <select name="effect"><option value="">None</option>{{range .Appearance.Effects}}<option value="{{.Key}}"{{if eq .Key $on.Key}} selected{{end}}>{{.Name}} ({{.Season}})</option>{{end}}</select></label>
+  <label class="field">When <select name="when"><option value="season">Every year, on those days</option><option value="always"{{if $on.Always}} selected{{end}}>Until I turn it off</option></select></label>
+  <label class="check"><input type="checkbox" name="desk" value="1"{{if or $on.Desk (not $on.Key)}} checked{{end}}> Show it in the editor too, except while writing</label>
+  <p class="actions"><button class="pill hot">Save effect</button>{{if .BlogURL}}{{range .Appearance.Effects}} <a class="pill" href="{{$.BlogURL}}/?effect={{.Key}}" target="_blank" rel="noreferrer">Preview {{.Name}}</a>{{end}}{{end}}</p></form>
 {{with .Appearance.Site}}<form class="site" method="post" action="/appearance/site" enctype="multipart/form-data">
   <input type="hidden" name="csrf" value="{{$.CSRF}}">
   <section class="panel"><h2>Brand</h2>
