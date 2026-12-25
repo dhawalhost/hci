@@ -8,7 +8,7 @@ Content has an identity and lifecycle independent of the platform where it lives
 
 **Write once. Live everywhere. Know what drifted.**
 
-## Where it stands (v0.10.0, December 2026)
+## Where it stands (v0.11.0, December 2026)
 A working blog, editor and newsletter for one author, self-hosted. See the [guide](GUIDE.md) for what it does and the
 [Ghost comparison](GHOST_FEATURES.md) for what is missing.
 
@@ -19,11 +19,13 @@ A working blog, editor and newsletter for one author, self-hosted. See the [guid
 - **Readers:** email newsletters, automations, comments with approval, and figures without cookies. Reader accounts
   with posts for members, off until the owner turns them on.
 - **Team:** owner, administrator, editor, author and contributor, bylines with author pages, and a log of who did what.
+- **Social web:** people on Mastodon and other servers can follow the blog, like, share and answer its posts. The owner reads and
+  answers in the editor, writes notes and follows others. Off until it is turned on.
 
 ## Direction
 - First customer: developers. India first (INR pricing), international in USD. How HCI earns is not decided; payments wait.
 - The owner decided in December 2026 to build all of Ghost's features except payments, in packs. Four of five are built.
-  Of the last, files and the team are built; next come social web, themes and developer features.
+  Of the last, files, the team and the social web are built; next come themes and developer features.
 - AI-native: assistants (Claude, Grok or similar) research and draft, then work with HCI through a connector. A human
   approves before anything goes public. The connector works on the same computer today; sign-in for a remote one is planned.
 - The service will be public one day, with managed sign-in (Google, GitHub, email and password).

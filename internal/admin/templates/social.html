@@ -1,0 +1,84 @@
+{{define "face"}}{{if .Avatar}}<img class="face" src="{{.Avatar}}" alt="" loading="lazy" referrerpolicy="no-referrer">{{else}}<span class="face" aria-hidden="true"></span>{{end}}{{end}}
+{{define "who"}}<a href="{{.Profile}}" target="_blank" rel="noreferrer"><strong>{{.Name}}</strong></a> <span class="account">@{{.Handle}}</span>{{end}}
+{{define "content"}}{{$i := .I}}
+  {{with $i.Title}}<h2><a href="{{$i.URL}}" target="_blank" rel="noreferrer">{{.}}</a></h2>{{end}}
+  {{if $i.Warning}}<details><summary>{{$i.Warning}}</summary>{{end}}
+  <div class="words{{if $i.Title}} long{{end}}">{{.S.HTML $i}}</div>
+  {{with $i.Pictures}}<div class="pictures">{{range .}}<a href="{{.URL}}" target="_blank" rel="noreferrer"><img src="{{.URL}}" alt="{{.Alt}}" loading="lazy" referrerpolicy="no-referrer"></a>{{end}}</div>{{end}}
+  {{if $i.Warning}}</details>{{end}}{{end}}
+{{define "acts"}}{{$i := .I}}<form class="acts" method="post" action="/social/items/{{$i.ID}}"><input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="from" value="{{.From}}">
+    <button class="pill" name="do" value="{{if $i.Liked}}unlike{{else}}like{{end}}" aria-pressed="{{$i.Liked}}">Like</button>
+    {{if not $i.Private}}<button class="pill" name="do" value="{{if $i.Boosted}}unboost{{else}}boost{{end}}" aria-pressed="{{$i.Boosted}}">Share</button>{{end}}
+    <a class="account" href="{{$i.URL}}" target="_blank" rel="noreferrer">{{date $i.At}}</a></form>
+  <details class="answer"><summary>Answer</summary><form method="post" action="/social/items/{{$i.ID}}"><input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="from" value="{{.From}}">
+    <label class="visually-hidden" for="reply-{{$i.ID}}">Your answer to {{$i.Name}}</label>
+    <textarea id="reply-{{$i.ID}}" name="reply" rows="3" required maxlength="{{.S.Max}}"></textarea>
+    <p class="hint">{{if $i.Private}}Only they see it.{{else}}Everybody can see it, as your blog’s answer.{{end}}</p>
+    <button class="pill hot" name="do" value="reply">Send answer</button></form></details>{{end}}
+{{define "person"}}<li>{{template "face" (dict "Avatar" .P.Picture)}}<div><p>{{template "who" (dict "Profile" .P.URL "Name" .P.Name "Handle" .P.Handle)}}</p>
+  <form class="acts" method="post" action="/social/people/{{.P.ID}}"><input type="hidden" name="csrf" value="{{.CSRF}}">
+    {{if .P.Blocked}}<button class="pill" name="do" value="unblock">Unblock</button>
+    {{else}}{{if .P.Followed}}<button class="pill" name="do" value="unfollow">Stop following</button>{{if eq .P.Followed "asked"}} <span class="account">Waiting for their yes</span>{{end}}
+    {{else}}<button class="pill hot" name="do" value="follow">Follow{{if .P.Follower}} back{{end}}</button>{{end}}
+    <button class="pill danger" name="do" value="block">Block</button>{{end}}</form></div></li>{{end}}
+{{define "body"}}<div class="wrap page narrow">{{with .Social}}{{$s := .}}
+<h1 class="heading">Social web</h1>
+{{if .Account.On}}<nav class="parts" aria-label="Social web"><a href="/social" {{if eq .Part "reader"}}aria-current="true"{{end}}>Reader</a> <a href="/social/notices" {{if eq .Part "notices"}}aria-current="true"{{end}}>Notifications{{if ne .Part "notices"}}{{with $.News}} <em>{{.}}</em>{{end}}{{end}}</a> <a href="/social/notes" {{if eq .Part "notes"}}aria-current="true"{{end}}>Notes</a> <a href="/social/people" {{if eq .Part "people"}}aria-current="true"{{end}}>People</a>{{if $.May "administrator"}} <a href="/social/setup" {{if eq .Part "setup"}}aria-current="true"{{end}}>Settings</a>{{end}}</nav>{{end}}
+
+{{if eq .Part "reader"}}
+<p class="lede">New posts by people your blog follows.</p>
+{{if .Items}}<ul class="talks">{{range .Items}}<li id="item-{{.ID}}">{{template "face" .}}<div>
+  {{with .Booster}}<p class="account">{{.}} shared</p>{{end}}<p>{{template "who" .}}</p>
+  {{template "content" (dict "I" . "S" $s)}}{{template "acts" (dict "I" . "S" $s "CSRF" $.CSRF "From" "reader")}}</div></li>{{end}}</ul>
+{{else}}<p class="empty">Nothing here yet. <a href="/social/people">Find somebody to follow</a>.</p>{{end}}
+
+{{else if eq .Part "notices"}}
+<p class="lede">What people did with your posts and notes.</p>
+{{if .Notices}}<ul class="talks">{{range .Notices}}{{$n := .}}<li{{if .Item}} id="item-{{.Item}}"{{end}}{{if not .Seen}} class="fresh"{{end}}>{{template "face" .}}<div>
+  <p>{{template "who" .}} {{if eq .Kind "follow"}}follows your blog{{else if eq .Kind "like"}}likes{{else if eq .Kind "boost"}}shared{{else if eq .Kind "reply"}}answered{{else}}mentioned you{{end}}
+    {{if .PostTitle}}<a href="{{$.BlogURL}}/posts/{{.Post}}" target="_blank" rel="noreferrer">{{.PostTitle}}</a>{{else if or (eq .Kind "like") (eq .Kind "boost") (eq .Kind "reply")}}a note of yours{{end}}{{with .About}}{{if .Private}}, <strong>only to you</strong>{{end}}{{end}}{{if not .Seen}} <span class="visually-hidden">(new)</span>{{end}}</p>
+  {{if .About}}{{if .About.Person}}{{template "content" (dict "I" .About "S" $s)}}{{template "acts" (dict "I" .About "S" $s "CSRF" $.CSRF "From" "notices")}}{{else}}<blockquote class="words">{{$s.HTML .About}}</blockquote>{{end}}{{end}}
+  {{if or (not .About) (not .About.Person)}}<p class="account">{{date .At}}</p>{{end}}</div></li>{{end}}</ul>
+{{else}}<p class="empty">Nothing yet. Others can find your blog by searching for <strong class="handle">{{.Handle}}</strong> on their server.</p>{{end}}
+
+{{else if eq .Part "notes"}}
+<p class="lede">Short messages to your followers. Posts go to them by themselves.</p>
+<form method="post" action="/social/notes">{{template "csrf" $}}
+  <label class="field">New note <textarea name="note" rows="4" required maxlength="{{.Max}}">{{.Typed}}</textarea></label>
+  <p class="hint">Up to {{.Max}} characters. Write @name@server to mention somebody.</p>
+  <button class="pill hot">Send</button></form>
+{{if .Items}}<ul class="talks own">{{range .Items}}<li><div>{{if .Answers}}<p class="account">An answer{{if .Private}}, only to them{{end}}</p>{{end}}{{template "content" (dict "I" . "S" $s)}}
+  <form class="acts" method="post" action="/social/notes/{{.ID}}/remove">{{template "csrf" $}}{{if .Private}}<span class="account">{{date .At}}</span>{{else}}<a class="account" href="{{.URL}}" target="_blank" rel="noreferrer">{{date .At}}</a>{{end}} <button class="pill quiet danger">Delete</button></form></div></li>{{end}}</ul>
+{{else}}<p class="empty">No notes yet.</p>{{end}}
+
+{{else if eq .Part "people"}}
+<form class="only" method="post" action="/social/people">{{template "csrf" $}}<label>Find somebody <input name="who" value="{{.Asked}}" placeholder="@name@server" required maxlength="300" autocapitalize="none" autocomplete="off" spellcheck="false"></label> <button class="pill hot">Find</button></form>
+{{with .Found}}<ul class="talks">{{template "person" (dict "P" . "CSRF" $.CSRF)}}</ul>{{end}}
+<h2>Your blog follows</h2>{{if .Following}}<ul class="talks">{{range .Following}}{{template "person" (dict "P" . "CSRF" $.CSRF)}}{{end}}</ul>{{else}}<p class="empty">Nobody yet.</p>{{end}}
+<h2>Followers{{with len .Followers}} ({{.}}){{end}}</h2>{{if .Followers}}<ul class="talks">{{range .Followers}}{{template "person" (dict "P" . "CSRF" $.CSRF)}}{{end}}</ul>{{else}}<p class="empty">Nobody yet. Others can find your blog by searching for <strong class="handle">{{.Handle}}</strong> on their server.</p>{{end}}
+{{if .Blocked}}<h2>Blocked</h2><ul class="talks">{{range .Blocked}}{{template "person" (dict "P" . "CSRF" $.CSRF)}}{{end}}</ul>{{end}}
+
+{{else}}
+{{if .Account.On}}<p class="lede">Your blog is <strong class="handle">{{.Handle}}</strong>. New posts go to its followers by themselves.</p>
+{{else}}<p class="lede">People on Mastodon, Threads and other servers can follow your blog, like and share its posts, and answer them. You read and answer here.</p>{{end}}
+{{if $.May "administrator"}}<form method="post" action="/social/setup">{{template "csrf" $}}<input type="hidden" name="on" value="1">
+  {{if .Account.PublicKey}}{{else}}<label class="field">Name of the account <input name="handle" value="{{.Suggest}}" required maxlength="30" pattern="[a-z0-9]([a-z0-9_]*[a-z0-9])?" autocapitalize="none" autocomplete="off" spellcheck="false"></label>
+  <p class="hint">Small letters, digits and _. It cannot be changed later, because followers know your blog by it. It will be @name{{slice .Handle 1}}.</p>{{end}}
+  <label class="field">About your blog <textarea name="about" rows="3" maxlength="{{.Max}}">{{.Account.About}}</textarea></label>
+  <p class="hint">{{if .HasIcon}}The picture is the icon under <a href="/appearance">Appearance</a>.{{else}}Give your blog an icon under <a href="/appearance">Appearance</a>. It is the picture others see, and Bluesky needs one.{{end}}</p>
+  <button class="pill hot">{{if .Account.On}}Save{{else}}Turn on{{end}}</button></form>
+{{if .Account.On}}<section class="panel"><h2>Bluesky</h2>
+  {{if and .Bridge .Bridge.Followed}}<p>{{if eq .Bridge.Followed "yes"}}Your blog is linked to Bridgy Fed, which copies its public posts to Bluesky.{{else}}Waiting for Bridgy Fed to answer.{{end}}</p>
+  <form method="post" action="/social/people/{{.Bridge.ID}}">{{template "csrf" $}}<input type="hidden" name="from" value="setup"><button class="pill" name="do" value="block">Stop</button></form>
+  {{else}}<p>Bridgy Fed, a free service by other people, can copy your public posts and notes to Bluesky, and bring answers back. Your account must have a picture.</p>
+  <form method="post" action="/social/setup">{{template "csrf" $}}<button class="pill" name="do" value="bridge">Link to Bluesky</button></form>{{end}}</section>
+<section class="panel"><h2>Blocked servers</h2>
+  <p>Nothing is taken from anybody there, and what they wrote is deleted here.</p>
+  {{with .Servers}}<ul class="cards">{{range .}}<li class="subscriber"><span>{{.}}</span><form method="post" action="/social/servers">{{template "csrf" $}}<input type="hidden" name="server" value="{{.}}"><button class="pill" name="do" value="unblock">Unblock</button></form></li>{{end}}</ul>{{end}}
+  <form method="post" action="/social/servers">{{template "csrf" $}}<label class="field">Server <input name="server" placeholder="example.social" required maxlength="253" autocapitalize="none" autocomplete="off" spellcheck="false"></label><button class="pill danger">Block</button></form></section>
+<section class="panel"><h2>Turn it off</h2>
+  <p>Nothing comes in or goes out while it is off, and other servers may forget your blog after a while. Followers are kept here.</p>
+  <form method="post" action="/social/setup">{{template "csrf" $}}<input type="hidden" name="about" value="{{.Account.About}}"><input type="hidden" name="on" value="0"><button class="pill danger">Turn off</button></form></section>{{end}}
+{{else}}<p class="empty">An administrator can turn this on.</p>{{end}}{{end}}
+{{with .Older}}<p class="actions"><a class="pill" href="?before={{.}}">Earlier</a></p>{{end}}
+{{end}}</div>{{end}}

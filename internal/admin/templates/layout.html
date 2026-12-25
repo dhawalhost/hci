@@ -24,6 +24,8 @@
         <a href="/approvals">Approvals{{with .Asking}} <em>{{.}}</em>{{end}}</a>
         <a href="/conflicts">Conflicts{{with .Clashing}} <em>{{.}}</em>{{end}}</a>
         <a href="/comments" {{if eq .Section "comments"}}aria-current="page"{{end}}>Comments{{with .Commented}} <em>{{.}}</em>{{end}}</a>
+        {{if .HasSocial}}<a href="/social" {{if eq .Section "social"}}aria-current="page"{{end}}>Social web{{with .News}} <em>{{.}}</em>{{end}}</a>{{end}}
+        <a href="/sites" {{if eq .Section "sites"}}aria-current="page"{{end}}>Recommended sites</a>
         {{if .May "administrator"}}<a href="/appearance" {{if eq .Section "appearance"}}aria-current="page"{{end}}>Appearance</a>{{end}}
         <a href="/snippets" {{if eq .Section "snippets"}}aria-current="page"{{end}}>Snippets</a>
         {{if .HasFiles}}<a href="/files" {{if eq .Section "files"}}aria-current="page"{{end}}>Files</a>{{end}}

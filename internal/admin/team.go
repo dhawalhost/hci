@@ -445,6 +445,9 @@ var did = map[string]string{
 	"desk.subscribers_imported": "imported subscribers", "desk.subscribers_marked": "changed several subscribers", "desk.groups": "changed a saved group", "desk.labels": "changed a label",
 	"desk.newsletter": "changed a newsletter", "desk.newsletter_removed": "removed a newsletter", "desk.sign_up_rules": "changed the sign-up settings",
 	"desk.automation": "changed an automation", "desk.automation_removed": "removed an automation", "desk.accounts": "changed the settings of accounts",
+	"desk.social": "changed the blog’s account on the social web", "desk.social_server": "changed the blocked servers", "desk.note": "wrote a note on the social web",
+	"desk.note_removed": "deleted a note on the social web", "desk.social_item": "answered, liked or shared on the social web", "desk.social_person": "changed whom the blog follows:",
+	"desk.sites":   "changed the recommended sites",
 	"desk.invited": "added", "desk.staff": "changed", "desk.staff_removed": "removed",
 }
 

@@ -119,7 +119,7 @@ func (s *server) saveSite(w http.ResponseWriter, r *http.Request, sess session) 
 	}
 	f := func(k string) string { return strings.Join(strings.Fields(r.PostForm.Get(k)), " ") }
 	v := blog.Settings{Logo: old.Logo, Icon: old.Icon, SocialImage: old.SocialImage, HeadFont: f("head_font"), BodyFont: f("body_font"),
-		Announcement: blog.Link{Label: f("announcement"), URL: f("announcement_url")}, AnnouncementFor: f("announcement_for"), Share: f("share") != "", Topics: map[string]blog.TopicInfo{}}
+		Sites: old.Sites, Announcement: blog.Link{Label: f("announcement"), URL: f("announcement_url")}, AnnouncementFor: f("announcement_for"), Share: f("share") != "", Topics: map[string]blog.TopicInfo{}}
 	if f("own_accent") != "" {
 		v.Accent = strings.ToLower(f("accent"))
 	}
@@ -172,6 +172,10 @@ func (s *server) saveSite(w http.ResponseWriter, r *http.Request, sess session) 
 	if err := s.svc.Data.SetSiteSettings(ctx, s.ws, v); err != nil {
 		s.fail(w, r, sess, err, "")
 		return
+	}
+	if v.Icon != old.Icon || v.SocialImage != old.SocialImage { // the pictures of the account on the social web
+		s.socialChanged(ctx)
+		s.wake()
 	}
 	http.Redirect(w, r, "/appearance?saved=1", http.StatusSeeOther)
 }

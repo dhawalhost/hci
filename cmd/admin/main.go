@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -25,6 +26,7 @@ import (
 	"github.com/dhawalhost/hci/internal/platform/logging"
 	"github.com/dhawalhost/hci/internal/platform/wake"
 	"github.com/dhawalhost/hci/internal/plugins"
+	"github.com/dhawalhost/hci/internal/social"
 	"github.com/dhawalhost/hci/internal/version"
 )
 
@@ -70,12 +72,16 @@ func run() error {
 		ping = nil
 	}
 	devtoAPI := devto.New("https://dev.to", sec)
+	var people *social.Service
+	if base := strings.TrimRight(os.Getenv("HCI_BLOG_BASE_URL"), "/"); base != "" && sec.Stored != nil {
+		people = app.NewSocial(db, sec, base, log)(cfg.WorkspaceID)
+	}
 	handler, err := admin.NewHandler(cctx, admin.Config{BaseURL: cfg.BaseURL, Issuer: cfg.Issuer, ClientID: cfg.ClientID,
 		ClientSecret: cfg.ClientSecret, AllowedEmails: cfg.AllowedEmails, SessionKey: cfg.SessionKey, WorkspaceID: cfg.WorkspaceID},
 		admin.Services{Content: app.NewContentService(db, ids, time.Now),
 			Publishing: app.WithPlugins(app.NewPublishingService(db, ids, time.Now, app.WithSites(app.WithDevTo(app.NewAdapters(db, ids, time.Now, ""), "https://dev.to", sec), sec)),
 				app.NewPluginDirectory(db, sec, time.Now)),
-			Keys: sec.Stored, Plugins: app.NewPluginService(db, ids, sec.Stored, time.Now), DevTo: devtoAPI, Sites: admin.DefaultSites(plugins.NewClient(plugins.WithTimeout(30*time.Second)), plugins.NewClient().CheckURL), Data: admin.Queries{Pool: db.Pool}, BlogURL: os.Getenv("HCI_BLOG_BASE_URL"), BlogTitle: os.Getenv("HCI_BLOG_TITLE"), Newsletter: subscriberList(db.Pool),
+			Social: people, Keys: sec.Stored, Plugins: app.NewPluginService(db, ids, sec.Stored, time.Now), DevTo: devtoAPI, Sites: admin.DefaultSites(plugins.NewClient(plugins.WithTimeout(30*time.Second)), plugins.NewClient().CheckURL), Data: admin.Queries{Pool: db.Pool}, BlogURL: os.Getenv("HCI_BLOG_BASE_URL"), BlogTitle: os.Getenv("HCI_BLOG_TITLE"), Newsletter: subscriberList(db.Pool),
 			Fetch: plugins.NewClient(plugins.WithTimeout(8 * time.Second)), Wake: wake.Notify(os.Getenv("HCI_WORKER_WAKE_URL")),
 			Posts: admin.PostList{Pool: db.Pool}, Media: &media.Store{Pool: db.Pool, WorkspaceID: cfg.WorkspaceID.String()}, Files: &files.Store{Pool: db.Pool, WorkspaceID: cfg.WorkspaceID.String(), Bucket: bucket}, Ping: ping}, log, time.Now)
 	if err != nil {

@@ -133,3 +133,11 @@ func (c Combined) Resolve(ws identity.ID, ref string) (string, error) {
 	}
 	return c.Stored.get(ws, m[1])
 }
+
+// Put stores a secret, if there is somewhere to store it.
+func (c Combined) Put(ctx context.Context, ws identity.ID, name, value string) (string, error) {
+	if c.Stored == nil {
+		return "", ErrNoMasterKey
+	}
+	return c.Stored.Put(ctx, ws, name, value)
+}

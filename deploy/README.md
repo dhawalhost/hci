@@ -97,6 +97,10 @@ tagline, author and about text, commit and push.
 In Cloudflare, add an `A` (or `CNAME`) record `blog` pointing to the ingress controller's external address. Leave it
 "DNS only" until the certificate is issued.
 
+If you use the [social web](../docs/GUIDE.md#the-social-web), other servers, not browsers, send `POST /ap/inbox` and read
+`/.well-known/webfinger` and `/ap/`. Bot rules, challenges and page caching in Cloudflare must leave these paths alone. The editor and
+the worker need `HCI_SECRETS_KEY`, and must reach other servers over HTTPS.
+
 ## Publishing
 Write and publish in the [editor](#editor). Without it, with the port-forward running, use the API (`api/openapi.yaml`): create an asset, create a publication for the blog
 destination, then create a `create` operation.

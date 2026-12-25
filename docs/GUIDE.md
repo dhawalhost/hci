@@ -223,6 +223,26 @@ A change of role works at once. Contributors and authors see only posts that nam
 - **What people did:** under Activity, for administrators. Who did what and when, without the text.
 - **When somebody leaves:** remove them and they are out at once. Their posts and their name on them stay.
 
+## The social web
+
+People on Mastodon and other servers can follow your blog without leaving their own app. Under More, **Social web**:
+
+- **Turn it on:** an administrator chooses a name once; it cannot be changed later. Your blog becomes `@name@your-blog`,
+  shown at the foot of every page. Give the blog an icon under Appearance: it is the picture others see.
+- **Posts** go to followers when they are published, changed or removed. Posts that were live before you turned it on, or dated
+  more than a week back, are not sent. Of a post for members only the open part goes out.
+- **Notifications:** who follows, likes, shares, answers or mentions you. You can like, share and answer from there. A message
+  only to you is marked, and your answer goes only to them.
+- **Reader:** what the people you follow write. Things nobody touched are forgotten after 60 days.
+- **Notes:** up to 500 characters to your followers. Deleting one asks other servers to delete it too; they may not.
+- **People:** find somebody by `@name@server`, follow, or block. Under Settings an administrator can block a whole server.
+- **Bluesky:** the button under Settings follows Bridgy Fed, a free service by other people, which copies your public posts
+  there. It needs an icon, and a new account may have to wait.
+- **Turn it off** and nothing goes in or out. Your followers are kept for when you turn it on again.
+
+Editors can read, answer, write notes and follow. **Recommended sites**, also under More, lists other sites you like on a page
+of your blog.
+
 ## Import and export
 
 Under More, Import and export:
@@ -249,7 +269,8 @@ must run on the same computer as HCI. To connect one, see [P4_PLAN.md](P4_PLAN.m
 
 ## What HCI does not do yet
 
-- Following from Mastodon, your own themes, a public read API.
+- Your own themes, a public read API.
+- Showing answers from the social web under a post. You read them in the editor.
 - Payments of any kind.
 - Deleting a post for good.
 

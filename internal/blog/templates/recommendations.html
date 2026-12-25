@@ -1,0 +1,11 @@
+{{define "main"}}
+<div class="column standalone">
+  <h1 class="heading">Recommended</h1>
+  <p class="standfirst">Other sites worth your time.</p>
+  <ul class="sites">{{range .Look.Sites}}<li>
+    <h2><a href="{{.URL}}" rel="noreferrer">{{.Name}}</a></h2>
+    {{with .Why}}<p>{{.}}</p>{{end}}
+    <p class="meta">{{bare .URL}}</p>
+  </li>{{end}}</ul>
+</div>
+{{end}}

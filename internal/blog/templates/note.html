@@ -1,0 +1,8 @@
+{{define "main"}}
+<article class="column standalone social-note">
+  <h1 class="visually-hidden">A note</h1>
+  <div class="prose">{{.Body}}</div>
+  <p class="meta"><span>{{.Site.Title}}</span><time datetime="{{iso .Note.At}}">{{date .Note.At}}</time></p>
+  {{with .Social}}<p class="meta">Answer it from Mastodon and others: search there for the address of this page, or follow <strong class="handle">{{.Handle}}</strong>.</p>{{end}}
+</article>
+{{end}}

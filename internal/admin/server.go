@@ -28,6 +28,7 @@ import (
 	"github.com/dhawalhost/hci/internal/plugins"
 	"github.com/dhawalhost/hci/internal/publishing"
 	"github.com/dhawalhost/hci/internal/secrets"
+	"github.com/dhawalhost/hci/internal/social"
 	"github.com/dhawalhost/hci/internal/staff"
 )
 
@@ -103,6 +104,8 @@ type Services struct {
 
 	Plugins *plugins.Service // nil: the Plugins page is off
 
+	Social *social.Service // nil: no blog address, or no HCI_SECRETS_KEY
+
 	Fetch *plugins.Client // reads link previews; nil: links are added without one
 	Wake  func()          // tells the worker a time was set; may be nil
 }
@@ -177,7 +180,7 @@ func NewHandler(ctx context.Context, c Config, svc Services, log *slog.Logger, c
 			}
 			return string(st)
 		}, "date": func(t time.Time) string { return t.UTC().Format("2 Jan 2006 15:04") + " UTC" }}
-	for _, name := range []string{"signin", "home", "editor", "message", "connections", "activity", "conflicts", "conflict", "sources", "source", "approvals", "approval", "subscribers", "plugins", "plugin", "appearance", "comments", "snippets", "files", "transfer", "readers", "person", "newsletters", "newsletter", "automations", "automation", "email", "accounts", "team", "member", "log"} {
+	for _, name := range []string{"signin", "home", "editor", "message", "connections", "activity", "conflicts", "conflict", "sources", "source", "approvals", "approval", "subscribers", "plugins", "plugin", "appearance", "comments", "snippets", "files", "transfer", "readers", "person", "newsletters", "newsletter", "automations", "automation", "email", "accounts", "team", "member", "log", "social", "sites"} {
 		t, err := template.New("layout.html").Funcs(funcs).ParseFS(bundled, "templates/layout.html", "templates/"+name+".html")
 		if err != nil {
 			return nil, err
@@ -255,6 +258,7 @@ func NewHandler(ctx context.Context, c Config, svc Services, log *slog.Logger, c
 	}
 	if svc.Data.Pool != nil {
 		s.teamRoutes(mux)
+		s.socialRoutes(mux)
 		mux.HandleFunc("GET /comments", s.signedIn(s.comments))
 		mux.HandleFunc("POST /comments", s.signedIn(s.openComments))
 		mux.HandleFunc("POST /comments/{id}", s.signedIn(s.decideComment))
@@ -436,6 +440,7 @@ type page struct {
 	Transfer    *transferPage
 	Team        *teamPage
 	Log         *logPage
+	Social      *socialPage
 	Open        string // the bundled plugin whose form was just submitted
 	Plugin      *pluginPage
 
@@ -443,10 +448,11 @@ type page struct {
 	HasPlugins bool // the menu shows Plugins
 	HasFiles   bool
 	HasTeam    bool
+	HasSocial  bool
 	Me         staff.Person // who is looking
 
-	Waiting, Asking, Clashing, Commented int // menu marks
-	BlogURL, Blog                        string
+	Waiting, Asking, Clashing, Commented, News int // menu marks
+	BlogURL, Blog                              string
 }
 
 type tab struct {
@@ -471,7 +477,7 @@ func (s *server) render(w http.ResponseWriter, status int, name string, p page) 
 			s.badges(&p)
 		}
 		p.HasTeam = s.svc.Data.Pool != nil
-		p.HasPlugins, p.HasFiles = s.svc.Plugins != nil, s.svc.Files != nil
+		p.HasPlugins, p.HasFiles, p.HasSocial = s.svc.Plugins != nil, s.svc.Files != nil, s.svc.Social != nil
 	}
 	p.CanShare = s.svc.Data.Pool != nil && s.svc.BlogURL != ""
 	var b strings.Builder
@@ -492,6 +498,11 @@ func (s *server) badges(p *page) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
+	if s.svc.Social != nil {
+		if n, err := s.svc.Social.Unseen(ctx); err == nil {
+			p.News = n
+		}
+	}
 	todo, err := s.svc.Data.Todo(ctx, s.ws)
 	if err != nil {
 		s.log.Warn("menu counts unavailable", "err", err.Error())

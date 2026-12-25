@@ -19,6 +19,7 @@ import (
 
 	"github.com/dhawalhost/hci/internal/adapters/ownedblog"
 	"github.com/dhawalhost/hci/internal/content"
+	"github.com/dhawalhost/hci/internal/social"
 )
 
 //go:embed templates/*.html static/style.css static/themes.css static/line.css static/bricolage-1.ttf static/OFL.txt
@@ -87,6 +88,10 @@ type page struct {
 	Shares   []Link
 	About    TopicInfo
 	Feed     string // a feed of just these posts
+
+	Social      *socialView // nil: not on the social web
+	Note        *Note
+	ActivityURL string // the same thing, for other servers
 }
 
 // NewHandler serves the site. ping may be nil; otherwise it backs /readyz.
@@ -145,7 +150,7 @@ func NewHandler(site Site, store Store, log *slog.Logger, ping func(context.Cont
 			return a.UTC().Format(time.DateOnly) == b.UTC().Format(time.DateOnly)
 		},
 	}
-	for _, name := range []string{"home", "post", "about", "missing", "search", "subscribe", "archive", "series", "signin", "account", "author"} {
+	for _, name := range []string{"home", "post", "about", "missing", "search", "subscribe", "archive", "series", "signin", "account", "author", "note", "recommendations"} {
 		t, err := template.New("layout.html").Funcs(funcs).ParseFS(files, "templates/layout.html", "templates/cards.html", "templates/signup.html", "templates/"+name+".html")
 		if err != nil {
 			return nil, err
@@ -174,6 +179,7 @@ func NewHandler(site Site, store Store, log *slog.Logger, ping func(context.Cont
 	mux.HandleFunc("GET /about", s.aboutPage)
 	mux.HandleFunc("GET /authors/{slug}", s.author)
 	mux.HandleFunc("GET /search", s.search)
+	s.socialRoutes(mux)
 	mux.HandleFunc("GET /archive", s.archive)
 	mux.HandleFunc("GET /series/{name}", s.series)
 	mux.HandleFunc("GET /llms.txt", s.llms)
@@ -259,6 +265,9 @@ func (s *server) render(w http.ResponseWriter, r *http.Request, status int, name
 	p.Theme, p.Preview = s.theme(r)
 	p.Look = s.look(r.Context())
 	p.Reader = readerOf(r)
+	if p.Social = s.social(r, p.Post); p.Social == nil {
+		p.ActivityURL = ""
+	}
 	_, p.Accounts = s.accounts(r.Context())
 	if !inAudience(p.Look.AnnouncementFor, p.Reader) {
 		p.Look.Announcement = Link{}
@@ -277,7 +286,7 @@ func (s *server) render(w http.ResponseWriter, r *http.Request, status int, name
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	// A page dressed for one reader must not be handed to the next.
-	w.Header().Set("Vary", "Cookie")
+	w.Header().Set("Vary", "Cookie, Accept")
 	if s.session(r) != "" {
 		w.Header().Set("Cache-Control", "private, no-store")
 	} else if status == http.StatusOK {
@@ -305,13 +314,16 @@ func (s *server) fail(w http.ResponseWriter, r *http.Request, err error) {
 func (s *server) at(p Post) string { return s.site.BaseURL + p.Path() }
 
 func (s *server) home(w http.ResponseWriter, r *http.Request) {
+	if s.elsewhere(w, r, social.Actor(s.site.BaseURL)) {
+		return
+	}
 	posts, err := s.store.List(r.Context(), listLimit)
 	if err != nil {
 		s.fail(w, r, err)
 		return
 	}
 	s.render(w, r, http.StatusOK, "home", page{Title: s.site.Title, Description: s.site.Tagline,
-		Canonical: s.site.BaseURL + "/", Posts: lead(posts), Years: byYear(posts), Series: seriesList(posts), Topics: topics(posts)})
+		Canonical: s.site.BaseURL + "/", ActivityURL: social.Actor(s.site.BaseURL), Posts: lead(posts), Years: byYear(posts), Series: seriesList(posts), Topics: topics(posts)})
 }
 
 // aboutTopic lists the posts on the topic in the address. ok is false once it has answered.
@@ -400,6 +412,9 @@ func (s *server) showPost(w http.ResponseWriter, r *http.Request, status int, sl
 		http.Redirect(w, r, p.Path(), http.StatusMovedPermanently)
 		return
 	}
+	if s.elsewhere(w, r, social.PostURI(s.site.BaseURL, p.ID)) {
+		return
+	}
 	gate, err := s.forReader(r, &p)
 	if err != nil {
 		s.fail(w, r, err)
@@ -417,7 +432,7 @@ func (s *server) showPost(w http.ResponseWriter, r *http.Request, status int, sl
 	older, newer := neighbours(p, all)
 	v := s.article(r.Context(), p)
 	v.Contents, v.Related, v.Parts, v.Older, v.Newer, v.Talk = contents(p.HTML), related(p, all, 3), inSeries(p, all), older, newer, section
-	v.Shares, v.Gate = shares(p.Title, s.at(p)), gate
+	v.Shares, v.Gate, v.ActivityURL = shares(p.Title, s.at(p)), gate, social.PostURI(s.site.BaseURL, p.ID)
 	s.render(w, r, status, "post", v)
 }
 

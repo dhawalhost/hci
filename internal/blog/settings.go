@@ -40,13 +40,21 @@ type Settings struct {
 	AnnouncementFor string               `json:"announcement_for,omitempty"`
 	Share           bool                 `json:"share,omitempty"`
 	Topics          map[string]TopicInfo `json:"topics,omitempty"`
-	Redirects       []Redirect           `json:"-"` // stored under RedirectsKey
+	Sites           []Recommended        `json:"sites,omitempty"` // recommended
+	Redirects       []Redirect           `json:"-"`               // stored under RedirectsKey
 }
 
 // Link is words with an address. The address may be empty for an announcement.
 type Link struct {
 	Label string `json:"label"`
 	URL   string `json:"url,omitempty"`
+}
+
+// Recommended is another site the owner recommends.
+type Recommended struct {
+	Name string `json:"name"`
+	URL  string `json:"url"`
+	Why  string `json:"why,omitempty"`
 }
 
 // TopicInfo is what a topic's own page says about it.
@@ -90,6 +98,7 @@ var (
 const (
 	maxMenu      = 10
 	maxRedirects = 2000
+	maxSites     = 30
 )
 
 // luminance is how light a colour looks, as WCAG 2 defines it.
@@ -162,6 +171,17 @@ func (s Settings) Check() error {
 		}
 		if t.Cover != "" && !pictureRe.MatchString(t.Cover) {
 			return fmt.Errorf("upload the picture for %s here instead of giving an address", name)
+		}
+	}
+	if len(s.Sites) > maxSites {
+		return fmt.Errorf("you can recommend %d sites", maxSites)
+	}
+	for _, r := range s.Sites {
+		if r.Name == "" || utf8.RuneCountInString(r.Name) > 80 || utf8.RuneCountInString(r.Why) > 300 {
+			return errors.New("each site needs a name of up to 80 characters, and a reason of up to 300")
+		}
+		if !validAddress(r.URL) || !strings.HasPrefix(r.URL, "http") {
+			return fmt.Errorf("the address of “%s” must start with https://", r.Name)
 		}
 	}
 	if len(s.Redirects) > maxRedirects {

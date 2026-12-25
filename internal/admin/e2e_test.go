@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"github.com/dhawalhost/hci/internal/newsletter"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -41,6 +42,7 @@ import (
 	"github.com/dhawalhost/hci/internal/publishing"
 	"github.com/dhawalhost/hci/internal/schedule"
 	"github.com/dhawalhost/hci/internal/secrets"
+	"github.com/dhawalhost/hci/internal/social"
 	"github.com/dhawalhost/hci/internal/testutil/pgtest"
 )
 
@@ -108,12 +110,34 @@ func TestE2EServer(t *testing.T) {
 		t.Cleanup(func() { _ = srv.Close() })
 	}
 	idp := newProvider(t)
+	// The blog on the social web, and a friend: another blog, with an account of its own.
+	friendURL := "http://" + os.Getenv("HCI_E2E_FRIEND_ADDR")
+	account := func(id, base string) *social.Service {
+		s := app.NewSocial(db.Runtime, secrets.Combined{Stored: keys}, base, quiet)(identity.MustParse(id))
+		s.HTTP, s.PlainHTTP = plugged, true
+		return s
+	}
+	const friendID = "01J00000000000000000000FR1"
+	db.Workspace(t, friendID, "friend")
+	people, friend := account(ws, blogURL), account(friendID, friendURL)
+	if _, err := friend.Save(ctx, "maria", "A friend who answers.", true); err != nil {
+		t.Fatal(err)
+	}
+	talked := make(chan struct{})
+	go func() {
+		defer close(talked)
+		for ctx.Err() == nil {
+			_, _ = people.Work(ctx), friend.Work(ctx)
+			time.Sleep(200 * time.Millisecond)
+		}
+	}()
+	defer func() { stop(); <-talked }()
 	pictures, uploads := media.Store{Pool: db.Runtime.Pool, WorkspaceID: ws}, files.Store{Pool: db.Runtime.Pool, WorkspaceID: ws}
 	editor, err := admin.NewHandler(ctx, admin.Config{BaseURL: adminURL, Issuer: idp.URL, ClientID: "client", ClientSecret: "secret",
 		AllowedEmails: []string{"owner@example.com"}, SessionKey: strings.Repeat("k", 32), WorkspaceID: wsID},
 		admin.Services{Content: app.NewContentService(db.Runtime, ids, time.Now), Publishing: pubs,
 			Posts: admin.PostList{Pool: db.Runtime.Pool}, Media: &pictures, Files: &uploads,
-			Data: admin.Queries{Pool: db.Runtime.Pool}, BlogURL: blogURL, BlogTitle: "Dhawal Host", Newsletter: &newsletter.List{Pool: db.Runtime.Pool}, Plugins: pluginSvc, Wake: timeWake.Kick}, quiet, time.Now)
+			Data: admin.Queries{Pool: db.Runtime.Pool}, BlogURL: blogURL, BlogTitle: "Dhawal Host", Newsletter: &newsletter.List{Pool: db.Runtime.Pool}, Plugins: pluginSvc, Social: people, Wake: timeWake.Kick}, quiet, time.Now)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -210,6 +234,32 @@ func TestE2EServer(t *testing.T) {
 			idp.claims = map[string]any{"sub": email, "email": email}
 		}
 	})
+	// The friend does what the tests ask: follow the blog, write a note, or like and answer the newest thing it said.
+	aside.HandleFunc("POST /friend/{do}", func(w http.ResponseWriter, r *http.Request) {
+		err := func() error {
+			switch r.PathValue("do") {
+			case "follow":
+				p, err := friend.Find(r.Context(), r.URL.Query().Get("who"))
+				if err != nil {
+					return err
+				}
+				return friend.Follow(r.Context(), p.ID)
+			case "write":
+				return friend.Write(r.Context(), r.URL.Query().Get("text"), 0)
+			}
+			feed, err := friend.Feed(r.Context(), time.Time{})
+			if err != nil {
+				return err
+			}
+			if len(feed) == 0 {
+				return social.ErrNoItem
+			}
+			return errors.Join(friend.Like(r.Context(), feed[0].ID, true), friend.Write(r.Context(), r.URL.Query().Get("text"), feed[0].ID))
+		}()
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusConflict)
+		}
+	})
 	serve(os.Getenv("HCI_E2E_MAIL_ADDR"), aside)
 	// Fixed days in the past, so the Readers page looks the same on every run.
 	for _, sql := range []string{
@@ -263,6 +313,11 @@ func TestE2EServer(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	other, err := blog.NewHandler(blog.Site{BaseURL: friendURL, Title: "Maria’s notes", Author: "Maria"}, blog.PostgresStore{Pool: asReader, WorkspaceID: friendID}, quiet, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	serve(os.Getenv("HCI_E2E_FRIEND_ADDR"), other)
 	serve(blogAddr, public)
 	<-ctx.Done()
 }

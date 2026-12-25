@@ -1,0 +1,12 @@
+{{define "body"}}<div class="wrap page narrow">
+<h1 class="heading">Recommended sites</h1>
+<p class="lede">Other sites worth your readers’ time. They get a page of their own on your blog, with a link at the foot of every page. Clear a row to remove it.</p>
+{{if .May "administrator"}}<form method="post" action="/sites">{{template "csrf" .}}
+  {{range $i, $s := .Social.Sites}}<fieldset class="recommended"><legend>{{if .Name}}{{.Name}}{{else}}Another site{{end}}</legend>
+    <label class="field">Name <input name="name" value="{{.Name}}" maxlength="80" autocomplete="off"></label>
+    <label class="field">Address <input name="url" value="{{.URL}}" inputmode="url" placeholder="https://" autocomplete="off"></label>
+    <label class="field">Why (optional) <input name="why" value="{{.Why}}" maxlength="300" autocomplete="off"></label>
+  </fieldset>{{end}}
+  <p class="actions"><button class="pill hot">Save</button> <span class="account">Save to get more rows.</span></p>
+</form>{{else}}<ul class="cards">{{range .Social.Sites}}{{if .Name}}<li><h2><a href="{{.URL}}" rel="noreferrer" target="_blank">{{.Name}}</a></h2>{{with .Why}}<p>{{.}}</p>{{end}}</li>{{end}}{{end}}</ul>{{end}}
+</div>{{end}}

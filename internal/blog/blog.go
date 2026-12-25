@@ -70,7 +70,7 @@ type Site struct {
 }
 
 // taken are first words of addresses the blog itself uses.
-var taken = []string{"account", "api", "archive", "authors", "comments", "confirm", "covers", "email", "favicon", "feed", "fonts", "healthz", "indexnow", "media",
+var taken = []string{"account", "api", "archive", "authors", "comments", "confirm", "covers", "email", "favicon", "feed", "fonts", "healthz", "indexnow", "media", "recommendations",
 	"feedback", "gift", "l", "posts", "preview", "readyz", "robots", "search", "series", "sign-in", "sign-out", "sitemap", "subscribe", "topics", "unsubscribe"}
 
 // Taken says a page cannot live at this address, because the blog's own is there.

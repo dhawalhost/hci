@@ -227,3 +227,13 @@ header.site .name img { display: block; max-width: 12rem; height: 2.25rem; objec
 .choices .choice small { display: block; color: var(--soft); }
 .choices .visually-hidden { position: absolute; }
 .choices button { justify-self: start; }
+
+/* The social web and recommended sites. */
+.handle { font-weight: 500; overflow-wrap: anywhere; user-select: all; }
+.social-note { padding-top: 3rem; }
+.social-note .prose { font-size: 1.25em; }
+.social-note .meta + .meta { display: block; margin-top: 1rem; }
+.sites { margin: 2rem 0 0; padding: 0; list-style: none; }
+.sites li { padding: 1.25rem 0; border-top: 1px solid var(--line); }
+.sites h2 { margin: 0; font-size: 1.25rem; }
+.sites p { margin: .35rem 0 0; }

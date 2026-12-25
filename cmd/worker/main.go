@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -21,6 +22,7 @@ import (
 	"github.com/dhawalhost/hci/internal/plugins"
 	"github.com/dhawalhost/hci/internal/publishing"
 	"github.com/dhawalhost/hci/internal/schedule"
+	"github.com/dhawalhost/hci/internal/social"
 	"github.com/dhawalhost/hci/internal/version"
 )
 
@@ -64,11 +66,14 @@ func run() error {
 	w.Dynamic = app.NewPluginDirectory(db, sec, time.Now)
 	// A request can end the sleep early, so the worker may poll rarely and a
 	// serverless database can suspend between polls.
-	workWake, mailWake, hookWake, timeWake := wake.New(), wake.New(), wake.New(), wake.New()
+	workWake, mailWake, hookWake, timeWake, socialWake := wake.New(), wake.New(), wake.New(), wake.New(), wake.New()
 	w.Wake = workWake.C()
-	w.After = mailWake.Kick // a finished publication may owe subscribers a post
+	w.After = func() { // a finished publication may owe subscribers and followers a post
+		mailWake.Kick()
+		socialWake.Kick()
+	}
 	if addr := os.Getenv("HCI_WORKER_WAKE_ADDR"); addr != "" {
-		wakeSrv := &http.Server{Addr: addr, Handler: wake.Handler(workWake, mailWake, hookWake, timeWake), ReadHeaderTimeout: 5 * time.Second}
+		wakeSrv := &http.Server{Addr: addr, Handler: wake.Handler(workWake, mailWake, hookWake, timeWake, socialWake), ReadHeaderTimeout: 5 * time.Second}
 		go func() {
 			if err := wakeSrv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 				log.Error("wake listener", "err", err.Error())
@@ -114,6 +119,14 @@ func run() error {
 	timeDone := make(chan struct{})
 	go func() { defer close(timeDone); runner.Run(ctx, max(cfg.WorkerPoll, 5*time.Second)) }()
 	defer func() { <-timeDone }()
+
+	// Followers on the social web. It needs the blog's public address and somewhere to keep a key.
+	if base := strings.TrimRight(cfg.BlogBaseURL, "/"); base != "" && sec.Stored != nil {
+		people := &social.Runner{Pool: db.Pool, Service: app.NewSocial(db, sec, base, log), Wake: socialWake.C()}
+		socialDone := make(chan struct{})
+		go func() { defer close(socialDone); people.Run(ctx, max(cfg.WorkerPoll, 5*time.Second)) }()
+		defer func() { <-socialDone }()
+	}
 
 	log.Info("worker started", "version", version.String(), "owner", w.Owner, "poll", cfg.WorkerPoll.String())
 	// The sink logs identifiers only: events never carry article bodies.

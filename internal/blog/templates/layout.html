@@ -16,7 +16,8 @@
 {{with .Image}}<meta property="og:image" content="{{.}}">
 <meta name="twitter:card" content="summary_large_image">{{else}}<meta name="twitter:card" content="summary">{{end}}
 <link rel="alternate" type="application/atom+xml" title="{{.Site.Title}}" href="/feed.xml">
-{{with .Feed}}<link rel="alternate" type="application/atom+xml" title="{{$.Topic}}" href="{{.}}">
+{{with .ActivityURL}}<link rel="alternate" type="application/activity+json" href="{{.}}">
+{{end}}{{with .Feed}}<link rel="alternate" type="application/atom+xml" title="{{$.Topic}}" href="{{.}}">
 {{end}}{{if and (eq .Type "article") (not .Hidden) (not .Post.Page)}}<link rel="alternate" type="text/markdown" href="/posts/{{.Post.Slug}}.md">
 {{end}}{{if eq .Theme "line"}}<link rel="preconnect" href="https://cdn.fontshare.com" crossorigin>
 {{else}}<link rel="preload" href="/fonts/bricolage-1.ttf" as="font" type="font/ttf" crossorigin>
@@ -51,7 +52,9 @@
 </main>
 <footer class="site">
   <p>{{.Site.Title}}</p>
-  <p><a href="/feed.xml">Get new posts in your feed reader</a></p>
+  {{with .Social}}<p>Follow from Mastodon and others: <strong class="handle">{{.Handle}}</strong></p>
+  {{end}}{{if .Look.Sites}}<p><a href="/recommendations">Sites we recommend</a></p>
+  {{end}}<p><a href="/feed.xml">Get new posts in your feed reader</a></p>
 </footer>
 </body>
 </html>

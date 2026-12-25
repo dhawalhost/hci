@@ -174,11 +174,11 @@ form for places that cannot show it.
 | Comments for members or paid members only | Have | – | – | Anyone, members or a label. Members’ comments can show at once |
 | Email on a new comment or reply | Have | – | – | The owner at most every ten minutes; members when somebody answers them |
 | Comment figures | Have | – | – | Per post, for the days chosen |
-| Recommend other sites | No | S | 6 | |
+| Recommend other sites | Have | – | – | A page at `/recommendations`, linked at the foot of the blog |
 | Ghost Explore directory | No | – | Skip | |
-| Social web: follow, like, reply from Mastodon and others | No | L | 6 | ActivityPub |
-| Notes, reader and notifications for the social web | No | L | 6 | |
-| Bluesky and Threads through the social web | No | M | 6 | Needs ActivityPub first |
+| Social web: follow, like, reply from Mastodon and others | Have | – | – | ActivityPub. Tested between two HCI blogs; not yet tried with a real Mastodon server. Answers are read in the editor, not shown under posts |
+| Notes, reader and notifications for the social web | Have | – | – | Text notes of up to 500 characters; private messages can be answered |
+| Bluesky and Threads through the social web | Partly | – | – | Bluesky through Bridgy Fed, one button. Threads speaks ActivityPub too. Neither is tried yet |
 
 ## 8. Analytics
 
@@ -248,7 +248,7 @@ Phase 1 is built. Left over from it: tables and footnotes in the rich editor,
 and deleting a post for good, which needs a decision because versions never change.
 Phase 3 is built.
 Phase 4 is built. Left over from it: everything about paying, which is phase 5. A label does the work of a tier until then.
-Phase 6 is being built in slices. The first two, files and media, and the team, are done. GIF search and Unsplash wait for outside keys.
+Phase 6 is being built in slices. The first three, files and media, the team, and the social web, are done. GIF search and Unsplash wait for outside keys.
 
 ## Decisions needed before some phases
 

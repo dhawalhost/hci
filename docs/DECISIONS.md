@@ -544,3 +544,19 @@ Items marked **[review]** need an owner ruling; they are not blocking.
      programs do by themselves. An action still succeeds if its line cannot be written; that failure goes to the program's log.
 171. **The public blog's database role can read six columns of `staff`**: workspace, short name, name, text, picture and
      website. It cannot read email addresses or roles.
+172. **The blog is one account on the social web, over ActivityPub.** Not one for each author: followers follow the blog. Its name
+     is fixed once chosen, because other servers know it by that name. Posts have an address by id, so a changed slug does not
+     make a new post elsewhere.
+173. **The public process keeps messages unread; the worker believes them.** Checking a signature needs a request to a server
+     a stranger names, and the public process makes no such requests. It takes signed messages only, up to 256 KB each and 2,000
+     waiting. The worker reaches public HTTPS addresses only, and drops whatever its named sender did not sign.
+174. **Older draft-cavage signatures, not RFC 9421.** That is what Mastodon and others send and accept today.
+175. **Followers are told of a post by comparing versions, not by the publisher.** However a post was published, changed or
+     removed, the worker sees that its version differs from the one followers know. Nothing that was live before the account
+     was turned on, or is dated over a week back, is sent.
+176. **Other people's HTML is rewritten from a short list of tags before it is stored.** Their pictures load from their own
+     servers in the editor, without saying where from; that server still sees the network address of whoever reads.
+177. **Answers from the social web are not shown under posts.** They are other people's words, written elsewhere, and showing
+     them would need the same moderation as comments. The number of likes and shares is shown.
+178. **The account's private key is in the encrypted store (#77)** as `SOCIAL_KEY`. If `HCI_SECRETS_KEY` is lost, the account
+     cannot speak any more, and its followers have to follow a new one.

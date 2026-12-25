@@ -34,6 +34,7 @@
   {{if not .Hidden}}<footer class="column endnote">
     {{with labels .Post.Tags}}<p class="tags">{{range .}}<a href="{{topicPath .}}">{{.}}</a>{{end}}</p>{{end}}
     {{if .Look.Share}}<p class="meta share"><span>Share</span>{{range .Shares}}<a href="{{.URL}}" rel="noreferrer">{{.Label}}</a>{{end}}</p>{{end}}
+    {{with .Social}}{{if or .Likes .Boosts}}<p class="meta reactions">On the social web: {{with .Likes}}{{.}} like{{if gt . 1}}s{{end}}{{end}}{{if and .Likes .Boosts}} and {{end}}{{with .Boosts}}{{.}} share{{if gt . 1}}s{{end}}{{end}}</p>{{end}}{{end}}
     <p class="meta plaintext"><a href="/posts/{{.Post.Slug}}.md">Read this as Markdown</a></p>
     {{if and .Site.Subscriptions (not .Reader)}}<section class="subscribe">
       <h2>Get new posts by email</h2>
