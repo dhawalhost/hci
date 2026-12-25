@@ -1,9 +1,9 @@
 openapi: 3.1.0
 info:
   title: Content Identity API
-  version: 0.6.0-m6
-  description: M1 (assets, revisions) and M2 (shared authority, sources, conflicts, merge). Git ingestion and publication arrive later.
-servers: [{ url: /v1 }]
+  version: 0.13.0
+  description: "Posts and their versions, publishing, readers, settings and webhooks. A key from the editor's Developers page opens the routes that name a permission, and those to read or save posts. Guide: docs/API.md."
+servers: [{ url: /api/v1, description: in the editor }, { url: /v1, description: cmd/api }]
 security: [{ bearerAuth: [] }]
 paths:
   /assets:
@@ -197,7 +197,7 @@ paths:
         '404': { $ref: '#/components/responses/Error' }
         '409': { description: conflict_not_open, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '422': { description: conflict_resolution_invalid, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
-  /v1/destinations:
+  /destinations:
     post:
       summary: Register a publication destination (adapter kind + account). config_ref is a secret-manager reference, never a credential.
       requestBody:
@@ -211,7 +211,7 @@ paths:
       summary: List destinations of the workspace
       responses:
         '200': { description: OK }
-  /v1/assets/{assetID}/publications:
+  /assets/{assetID}/publications:
     parameters: [ { $ref: '#/components/parameters/AssetID' } ]
     post:
       summary: Bind the asset to a destination (one publication per asset/destination)
@@ -226,14 +226,14 @@ paths:
       summary: List the asset's publications
       responses:
         '200': { description: OK }
-  /v1/publications/{publicationID}:
+  /publications/{publicationID}:
     parameters: [ { in: path, name: publicationID, required: true, schema: { $ref: '#/components/schemas/ULID' } } ]
     get:
       summary: Publication state. delivered_revision_id advances only after read-after-write verification.
       responses:
         '200': { description: OK }
         '404': { $ref: '#/components/responses/Error' }
-  /v1/publications/{publicationID}/operations:
+  /publications/{publicationID}/operations:
     parameters: [ { in: path, name: publicationID, required: true, schema: { $ref: '#/components/schemas/ULID' } } ]
     post:
       summary: Enqueue create/update/delete/reconcile. Asynchronous (202); a worker executes it.
@@ -246,7 +246,7 @@ paths:
         '404': { $ref: '#/components/responses/Error' }
         '409': { description: operation_in_progress (details.operation_id) / publication_state_invalid, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '422': { description: idempotency_key_reused / destination_capability_unsupported / validation_failed, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
-  /v1/operations/{operationID}:
+  /operations/{operationID}:
     parameters: [ { in: path, name: operationID, required: true, schema: { $ref: '#/components/schemas/ULID' } } ]
     get:
       summary: Operation status (queued, running, retry_wait, needs_reconciliation, succeeded, failed_terminal, cancelled)
@@ -278,6 +278,151 @@ paths:
       responses:
         '201': { description: Pending request (the same one if this revision is already waiting) }
         '409': { description: revision_not_head, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /me:
+    get:
+      summary: "Whose key this is and what it may do"
+      responses:
+        '200': { description: "OK" }
+        default: { $ref: '#/components/responses/Error' }
+  /posts:
+    post:
+      summary: "Save a new draft. Idempotency-Key is optional. Permission: write"
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [title, markdown], properties: { title: { type: string }, markdown: { type: string }, slug: { type: string }, description: { type: string }, tags: { type: array, items: { type: string } }, cover: { type: string }, access: { type: array, items: { type: string } } } } } } }
+      responses:
+        '201': { description: "post with id and revision_id" }
+        default: { $ref: '#/components/responses/Error' }
+  /posts/{postID}:
+    parameters: [{ in: path, name: postID, required: true, schema: { type: string } }]
+    get:
+      summary: "The latest version and its publications. Permission: read"
+      responses:
+        '200': { description: "OK" }
+        default: { $ref: '#/components/responses/Error' }
+    patch:
+      summary: "Save a new version. What is left out stays. Permission: write"
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [revision_id], properties: { revision_id: { type: string }, title: { type: string }, markdown: { type: string }, slug: { type: string }, description: { type: string }, tags: { type: array, items: { type: string } }, cover: { type: string }, access: { type: array, items: { type: string } } } } } } }
+      responses:
+        '200': { description: "OK" }
+        '409': { description: "revision_base_stale: kept as a conflict" }
+        default: { $ref: '#/components/responses/Error' }
+  /posts/{postID}/publish:
+    parameters: [{ in: path, name: postID, required: true, schema: { type: string } }]
+    post:
+      summary: "Publish the latest version. Left out, destinations is the own blog. Permission: publish"
+      requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { revision_id: { type: string }, destinations: { type: array, items: { type: string } } } } } } }
+      responses:
+        '202': { description: "operations to follow" }
+        default: { $ref: '#/components/responses/Error' }
+  /posts/{postID}/unpublish:
+    parameters: [{ in: path, name: postID, required: true, schema: { type: string } }]
+    post:
+      summary: "Take the post down. Left out, destinations is the own blog. Permission: publish"
+      requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { revision_id: { type: string }, destinations: { type: array, items: { type: string } } } } } } }
+      responses:
+        '202': { description: "operations to follow" }
+        default: { $ref: '#/components/responses/Error' }
+  /subscribers:
+    get:
+      summary: "A page of subscribers. Permission: readers"
+      parameters:
+        - { in: query, name: q, schema: { type: string } }
+        - { in: query, name: status, schema: { type: string } }
+        - { in: query, name: label, schema: { type: string } }
+        - { in: query, name: since, schema: { type: string } }
+        - { in: query, name: before, schema: { type: integer } }
+      responses:
+        '200': { description: "OK" }
+        default: { $ref: '#/components/responses/Error' }
+    post:
+      summary: "Add somebody who agreed to emails. Permission: readers"
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [email, consent], properties: { email: { type: string }, name: { type: string }, labels: { type: array, items: { type: string } }, consent: { type: string, maxLength: 500 } } } } } }
+      responses:
+        '201': { description: "Added" }
+        '200': { description: "Was here already" }
+        '409': { description: "unsubscribed: only that person can sign up again" }
+        default: { $ref: '#/components/responses/Error' }
+  /subscribers/{id}:
+    parameters: [{ in: path, name: id, required: true, schema: { type: integer } }]
+    get:
+      summary: "One subscriber. Permission: readers"
+      responses:
+        '200': { description: "OK" }
+        default: { $ref: '#/components/responses/Error' }
+    patch:
+      summary: "Change the name or all labels, or unsubscribe. Permission: readers"
+      requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { name: { type: string }, labels: { type: array, items: { type: string } }, status: { type: string, enum: [unsubscribed] } } } } } }
+      responses:
+        '200': { description: "OK" }
+        default: { $ref: '#/components/responses/Error' }
+    delete:
+      summary: "Delete a subscriber. Permission: readers"
+      responses:
+        '204': { description: "Deleted" }
+        default: { $ref: '#/components/responses/Error' }
+  /labels:
+    get:
+      summary: "Labels with counts. Permission: readers"
+      responses:
+        '200': { description: "OK" }
+        default: { $ref: '#/components/responses/Error' }
+  /newsletters:
+    get:
+      summary: "Newsletters with counts. Permission: readers"
+      responses:
+        '200': { description: "OK" }
+        default: { $ref: '#/components/responses/Error' }
+  /comments:
+    get:
+      summary: "Comments, those waiting first, then the newest, up to 600. Permission: readers"
+      parameters:
+        - { in: query, name: approved, schema: { type: boolean } }
+      responses:
+        '200': { description: "OK" }
+        default: { $ref: '#/components/responses/Error' }
+  /comments/{id}:
+    parameters: [{ in: path, name: id, required: true, schema: { type: integer } }]
+    patch:
+      summary: "Approve or answer. Permission: readers"
+      requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { approved: { type: boolean, enum: [true] }, reply: { type: string } } } } } }
+      responses:
+        '200': { description: "OK" }
+        default: { $ref: '#/components/responses/Error' }
+    delete:
+      summary: "Delete a comment. Permission: readers"
+      responses:
+        '204': { description: "Deleted" }
+        default: { $ref: '#/components/responses/Error' }
+  /settings:
+    get:
+      summary: "How the blog is set up. Permission: settings"
+      responses:
+        '200': { description: "OK" }
+        default: { $ref: '#/components/responses/Error' }
+    patch:
+      summary: "Replace the settings that are sent. Permission: settings"
+      requestBody: { required: true, content: { application/json: { schema: { type: object } } } }
+      responses:
+        '200': { description: "OK" }
+        default: { $ref: '#/components/responses/Error' }
+  /webhooks:
+    get:
+      summary: "Webhooks, without their addresses, and all event names. Permission: webhooks"
+      responses:
+        '200': { description: "OK" }
+        default: { $ref: '#/components/responses/Error' }
+    post:
+      summary: "Add a webhook. The signing secret is in this answer only. Permission: webhooks"
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [url, events], properties: { name: { type: string }, url: { type: string }, events: { type: array, items: { type: string } } } } } } }
+      responses:
+        '201': { description: "OK" }
+        default: { $ref: '#/components/responses/Error' }
+  /webhooks/{id}:
+    parameters: [{ in: path, name: id, required: true, schema: { type: string } }]
+    delete:
+      summary: "Remove a webhook. Permission: webhooks"
+      responses:
+        '204': { description: "Removed" }
+        default: { $ref: '#/components/responses/Error' }
 
 components:
   securitySchemes:

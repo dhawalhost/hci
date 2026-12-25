@@ -105,12 +105,37 @@ gokit, so its helpers verify HCI's requests.
 | Event | `data` carries |
 |---|---|
 | `revision.created` | `asset_id`, `revision_id`, `sequence`, `content_hash` |
+| `post.scheduled` | `asset_id`, `revision_id`, `publish_at` |
+| `post.unscheduled` | `asset_id` |
 | `publication.requested` | `asset_id`, `revision_id`, `destination_id` |
+| `publication.approved` | `request_id`, `asset_id`, `revision_id`, `destination_id` |
+| `publication.rejected` | `request_id`, `asset_id`, `revision_id`, `destination_id` |
 | `publication.published` | `revision_id`, `content_hash`, `publication_status`, `remote_content_id` |
 | `publication.failed` | `publication_status` |
+| `publication.unpublished` | `publication_status`, `remote_content_id` |
+| `publication.out_of_sync` | `publication_status`, `reason` |
+| `conflict.opened` | `conflict_id`, `asset_id` |
+| `conflict.closed` | `conflict_id`, `asset_id`, `status` |
+| `subscriber.confirmed` | `subscriber_id` |
+| `subscriber.left` | `subscriber_id` |
+| `subscriber.deleted` | `subscriber_id` |
+| `subscriber.labelled` | `subscriber_id`, `label_id` |
+| `subscriber.unlabelled` | `subscriber_id`, `label_id` |
+| `member.joined` | `subscriber_id` |
+| `comment.created` | `comment_id`, `post_id`, `approved` |
+| `comment.approved` | `comment_id`, `post_id` |
+| `comment.deleted` | `comment_id`, `post_id` |
+| `newsletter.started` | `post_id` |
+| `file.added` | `file_id` |
+| `site.changed` | `part` |
+| `staff.joined` | `staff_id` |
 
 Events carry identifiers and hashes, never article text, titles, subscriber addresses or error text. A plugin that needs
-more asks the HCI API with a token the owner gave it.
+more asks the [API](API.md) with a key the owner gave it. The events about readers, comments, files, settings and the team
+are written down only while something listens for them, and importing a list sends none.
+
+If you only want the messages, you need no plugin: add a [webhook](API.md#hear-what-happens). It gets the same body and signature
+at an address of your choice.
 
 Answer any 2xx once you have taken the event. Delivery is **at least once**: the same event can arrive again, so
 remember `id` (or the `Idempotency-Key`) and do the work once. A 408, 429, 5xx or no answer within 10 seconds is retried

@@ -149,7 +149,7 @@ func (s *server) createPublication(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, s.Log, err)
 		return
 	}
-	w.Header().Set("Location", "/v1/publications/"+pub.ID.String())
+	w.Header().Set("Location", s.Prefix+"/v1/publications/"+pub.ID.String())
 	writeJSON(w, http.StatusCreated, map[string]any{"publication": toPublicationDTO(pub), "request_id": RequestIDFrom(r.Context())})
 }
 
@@ -230,7 +230,7 @@ func (s *server) enqueueOperation(w http.ResponseWriter, r *http.Request) {
 	if res.Replayed {
 		w.Header().Set("Idempotent-Replayed", "true")
 	}
-	w.Header().Set("Location", "/v1/operations/"+res.Operation.ID.String())
+	w.Header().Set("Location", s.Prefix+"/v1/operations/"+res.Operation.ID.String())
 	writeJSON(w, http.StatusAccepted, map[string]any{"operation": toOperationDTO(res.Operation), "request_id": RequestIDFrom(r.Context())})
 }
 

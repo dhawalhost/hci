@@ -21,7 +21,7 @@ import (
 	"github.com/dhawalhost/hci/internal/social"
 )
 
-//go:embed templates/*.html static/style.css static/themes.css static/line.css static/options.css static/bricolage-1.ttf static/OFL.txt
+//go:embed templates/*.html static/style.css static/themes.css static/line.css static/options.css static/bricolage-1.ttf static/OFL.txt static/client.js
 var files embed.FS
 
 const (
@@ -134,7 +134,7 @@ func NewHandler(site Site, store Store, log *slog.Logger, ping func(context.Cont
 			}
 			return ""
 		},
-		"topicPath":  func(t string) string { return "/topics/" + url.PathEscape(t) },
+		"topicPath":  topicPath,
 		"seriesPath": func(t string) string { return "/series/" + url.PathEscape(t) },
 		"labels":     labels,
 		"bare":       func(u string) string { return strings.TrimSuffix(strings.TrimPrefix(u, "https://"), "/") },
@@ -245,6 +245,9 @@ func NewHandler(site Site, store Store, log *slog.Logger, ping func(context.Cont
 		}
 		_, _ = w.Write([]byte("ready\n"))
 	})
+	if err := s.apiRoutes(mux); err != nil {
+		return nil, err
+	}
 	mux.HandleFunc("GET /", s.otherwise)
 	return secure(s.withReader(mux)), nil
 }
@@ -319,6 +322,8 @@ func (s *server) fail(w http.ResponseWriter, r *http.Request, err error) {
 	http.Error(w, "Something went wrong.", http.StatusInternalServerError)
 }
 
+func topicPath(topic string) string { return "/topics/" + url.PathEscape(topic) }
+
 // at is the whole address of a post or page.
 func (s *server) at(p Post) string { return s.site.BaseURL + p.Path() }
 
@@ -363,7 +368,7 @@ func (s *server) aboutTopic(w http.ResponseWriter, r *http.Request) (name string
 func (s *server) topicFeed(w http.ResponseWriter, r *http.Request) {
 	name, posts, _, ok := s.aboutTopic(w, r)
 	if ok {
-		at := s.site.BaseURL + "/topics/" + url.PathEscape(name)
+		at := s.site.BaseURL + topicPath(name)
 		s.writeFeed(w, r, name+" · "+s.site.Title, at, at+"/feed.xml", posts[:min(feedLimit, len(posts))])
 	}
 }
@@ -379,9 +384,9 @@ func (s *server) topic(w http.ResponseWriter, r *http.Request) {
 		description = s.tell(r.Context(), "Posts about %s", name)
 	}
 	s.render(w, r, http.StatusOK, "home", page{Title: name + " · " + s.site.Title, Description: description, About: info,
-		Image: s.absolute(info.Cover), Feed: "/topics/" + url.PathEscape(name) + "/feed.xml",
+		Image: s.absolute(info.Cover), Feed: topicPath(name) + "/feed.xml",
 		Heading:   s.tell(r.Context(), "Posts about %s", name),
-		Canonical: s.site.BaseURL + "/topics/" + url.PathEscape(name), Posts: posts, Years: byYear(posts), Series: seriesList(all), Topics: topics(all), Topic: name})
+		Canonical: s.site.BaseURL + topicPath(name), Posts: posts, Years: byYear(posts), Series: seriesList(all), Topics: topics(all), Topic: name})
 }
 
 func (s *server) cover(w http.ResponseWriter, r *http.Request) {

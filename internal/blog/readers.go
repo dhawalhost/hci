@@ -583,6 +583,7 @@ func (s *server) deleteAccount(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.setSession(w, "", 0)
+	s.stir()
 	s.say(w, r, http.StatusOK, notice{Heading: "Your account is deleted", Text: "Your address, answers and comments are gone. No more emails will be sent."})
 }
 

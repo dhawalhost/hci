@@ -34,7 +34,8 @@
         {{if .May "administrator"}}<a href="/transfer" {{if eq .Section "transfer"}}aria-current="page"{{end}}>Import and export</a>
         <a href="/connections">Connections</a>
         {{if .HasPlugins}}<a href="/plugins" {{if eq .Section "plugins"}}aria-current="page"{{end}}>Plugins</a>{{end}}
-        {{if .HasTeam}}<a href="/team" {{if eq .Section "team"}}aria-current="page"{{end}}>Team</a>{{end}}{{end}}
+        {{if .HasTeam}}<a href="/developers" {{if eq .Section "developers"}}aria-current="page"{{end}}>Developers</a>
+        <a href="/team" {{if eq .Section "team"}}aria-current="page"{{end}}>Team</a>{{end}}{{end}}
         {{with .BlogURL}}<a href="{{.}}" target="_blank" rel="noreferrer">View blog</a>{{end}}
         {{if .HasTeam}}<a href="/me">Your profile</a>{{end}}
         <form method="post" action="/logout"><input type="hidden" name="csrf" value="{{.CSRF}}"><span class="who">{{.Email}}</span><button class="pill">Sign out</button></form>

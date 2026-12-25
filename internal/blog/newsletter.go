@@ -341,6 +341,14 @@ func (s *server) byToken(w http.ResponseWriter, r *http.Request, act func(contex
 	case !ok:
 		s.say(w, r, http.StatusNotFound, notice{Heading: "This link no longer works", Text: "Sign up again to get a new one.", Form: true})
 	default:
+		s.stir()
 		s.say(w, r, http.StatusOK, done)
+	}
+}
+
+// stir wakes the worker, because a plugin or webhook may be waiting to hear of this.
+func (s *server) stir() {
+	if s.site.OnSubscribe != nil {
+		s.site.OnSubscribe()
 	}
 }

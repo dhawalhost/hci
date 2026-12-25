@@ -245,37 +245,11 @@ func (s *Service) InstallBundled(ctx context.Context, ws identity.ID, a Actor, n
 			return Plugin{}, err
 		}
 	}
-	raw, err := json.Marshal(b.Manifest())
+	p, err := s.keep(ctx, ws, a, b.Address(), b.Manifest(), cfg)
 	if err != nil {
 		undo()
-		return Plugin{}, err
 	}
-	blob, err := json.Marshal(cfg)
-	if err != nil {
-		undo()
-		return Plugin{}, err
-	}
-	now := s.Clock().UTC()
-	p := Plugin{ID: s.IDs.New(), WorkspaceID: ws, Name: b.Name, Version: "1.0.0", BaseURL: b.Address(), Manifest: raw,
-		RequestedScopes: []string{}, ApprovedScopes: []string{}, Status: StatusEnabled,
-		InstalledByType: a.Type, InstalledByID: a.ID, CreatedAt: now, UpdatedAt: now}
-	// The settings are the "secret": they often hold a token.
-	if p.SecretRef, err = s.Secrets.Put(ctx, ws, SecretName(p.ID), string(blob)); err != nil {
-		undo()
-		return Plugin{}, err
-	}
-	err = s.UoW.WithinTransaction(ctx, func(ctx context.Context, tx uow.Tx) error {
-		if err := s.Store.Create(ctx, tx, p); err != nil {
-			return err
-		}
-		return s.emit(ctx, tx, ws, a, "plugin.installed", p, map[string]any{"bundled": true, "provides": b.Manifest().Provides})
-	})
-	if err != nil {
-		undo()
-		_ = s.Secrets.Delete(context.WithoutCancel(ctx), ws, p.SecretRef)
-		return Plugin{}, err
-	}
-	return p, nil
+	return p, err
 }
 
 // RotateSecret replaces the signing secret and returns the new one once. The old
@@ -423,6 +397,10 @@ func (s *Service) Remove(ctx context.Context, ws identity.ID, a Actor, id identi
 	if err := s.guard(a); err != nil {
 		return err
 	}
+	return s.remove(ctx, ws, a, id)
+}
+
+func (s *Service) remove(ctx context.Context, ws identity.ID, a Actor, id identity.ID) error {
 	var ref string
 	var published string // a key the blog serves for this plugin
 	err := s.UoW.WithinTransaction(ctx, func(ctx context.Context, tx uow.Tx) error {

@@ -35,7 +35,7 @@ Not yet: more than one author, payments. See [the build order](docs/GHOST_FEATUR
 | Publishing from Git | [docs/GIT.md](docs/GIT.md) |
 | Writing a plugin | [docs/PLUGINS.md](docs/PLUGINS.md) |
 | Connecting an assistant (MCP) | [docs/P4_PLAN.md](docs/P4_PLAN.md) |
-| The HTTP API | [api/openapi.yaml](api/openapi.yaml) |
+| The API, webhooks and JavaScript client | [docs/API.md](docs/API.md), [api/openapi.yaml](api/openapi.yaml) |
 | Why things are the way they are | [docs/DECISIONS.md](docs/DECISIONS.md) |
 
 The plans and `M*_REPORT` files in `docs/` are records of finished stages and are not kept up to date.
@@ -165,6 +165,9 @@ Repeat the exact request: same asset and revision come back with `Idempotent-Rep
 | `HCI_ADMIN_HTTP_ADDR` | `:8080` | editor listen address |
 
 ### API
+
+The editor serves this API at `/api/v1` with keys made on its Developers page, and more routes for posts, readers and settings:
+see [docs/API.md](docs/API.md). `cmd/api` is the same API as a program of its own, for tokens from `HCI_STATIC_TOKENS` too.
 
 Endpoints: `GET /healthz`, `GET /readyz` (pings DB), then under `/v1`:
 

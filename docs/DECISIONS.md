@@ -580,3 +580,18 @@ Items marked **[review]** need an owner ruling; they are not blocking.
 186. **A change to several posts is an ordinary new version of each.** It goes through the same checks, and one that fails does
      not stop the others. Sending after it reaches only places that already have the post, are behind, and need no decision,
      and never turns a draft into a public post.
+187. **Keys are made in the editor and only their hash is kept.** They are random and long, so a plain SHA-256 is enough. A key
+     opens the routes it was given and no others; a route that nobody listed is closed. An assistant's key can hold only
+     reading and drafts, and the database refuses anything more.
+188. **The editor serves the API; the browser session does not open it.** One more public host is not needed. Only a key counts, so
+     another site cannot use the owner's sign-in.
+189. **With a key there is one way to publish: `/posts/{id}/publish`.** It makes the checks the editor makes, such as not
+     publishing a post for members while nobody can sign in. The lower-level route for operations stays closed to keys.
+190. **The public read API gives what a visitor sees and nothing more.** It reads through the same role and queries as the pages,
+     so a post for members gives its open part. It is open to every origin because it holds nothing private.
+191. **Events hold ids, and are written only while something listens.** Database triggers write them, so no path that changes a
+     reader or a comment can forget to. An import sends none: one message for each of a thousand rows helps nobody.
+192. **The worker wakes the sender after the outbox is committed.** It did so before, so the sender could look too early, find
+     nothing, and leave a message until the next poll, 15 minutes later in production.
+193. **A subscriber added through the API is an import.** The caller says how the person agreed, that is kept, and somebody who
+     left is not brought back.

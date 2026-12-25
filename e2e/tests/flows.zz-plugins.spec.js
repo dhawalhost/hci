@@ -15,14 +15,14 @@ test('install a plugin, approve it, add its destination and publish through it',
   // The page says how plugins work and offers the ones that ship with HCI.
   await expect(page.getByRole('heading', { name: 'How it works' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Chat notice' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Webhook', exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'add a webhook' })).toBeVisible();
 
   // A bundled plugin tests its address first and adds nothing when it is refused.
-  await page.getByText('Add Webhook').click();
-  await page.getByLabel('Address to send events to').fill(plugin + '/nowhere');
-  await page.getByRole('button', { name: 'Test it and add it' }).click();
+  await page.getByText('Add Chat notice').click();
+  await page.locator('form[action="/plugins-bundled/chat-notice"] input[name="url"]').fill(plugin + '/nowhere');
+  await page.locator('form[action="/plugins-bundled/chat-notice"] button').click();
   await expect(page.getByText('test did not go through')).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Webhook', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Chat notice' })).toBeVisible();
 
   // An address that is not a plugin explains itself.
   await page.getByLabel('Address', { exact: true }).fill('https://127.0.0.1:1/');

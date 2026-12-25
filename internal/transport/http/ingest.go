@@ -195,7 +195,7 @@ func (s *server) importSnapshot(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if res.Outcome == content.ObsImported {
-		w.Header().Set("Location", "/v1/assets/"+res.Asset.ID.String())
+		w.Header().Set("Location", s.Prefix+"/v1/assets/"+res.Asset.ID.String())
 	}
 	s.writeIngestResult(w, r, res)
 }

@@ -229,7 +229,7 @@ func TestPluginsPages(t *testing.T) {
 		t.Fatalf("unknown bundled plugin: %d", code)
 	}
 	_, page, _ = me.do("GET", "/plugins", nil, "")
-	if strings.Contains(page, `action="/plugins-bundled/chat-notice"`) || !strings.Contains(page, `action="/plugins-bundled/webhook"`) {
+	if strings.Contains(page, `action="/plugins-bundled/chat-notice"`) || !strings.Contains(page, `href="/developers#webhooks"`) {
 		t.Fatalf("catalog after adding: %s", page)
 	}
 

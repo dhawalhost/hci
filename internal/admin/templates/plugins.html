@@ -33,6 +33,8 @@
   </form></details>{{end}}
 </li>{{end}}</ul>{{end}}
 
+<p class="lede tight">To send events to an address of your own, such as one from Zapier or n8n, <a href="/developers#webhooks">add a webhook</a>.</p>
+
 <section class="panel">
   <h2>Add one that runs elsewhere</h2>
   {{if .Plugins.Ready}}<p>A plugin can be any small web service that follows the plugin guide: it can hear events, or publish posts to a new place. Paste its https address. HCI reads what it offers from <code>/.well-known/hci-plugin.json</code> and shows you what it asks for before anything runs.</p>

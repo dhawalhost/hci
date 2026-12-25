@@ -545,3 +545,9 @@ input.short { width: 7rem; padding: .3rem .6rem; border: 1px solid var(--edge); 
 .choosebox { display: none; }
 .boardgrid:has(.several[open]) .board tbody th { position: relative; padding-left: 2.25rem; }
 .boardgrid:has(.several[open]) .choosebox { display: block; position: absolute; left: 0; top: 1.05rem; width: 1.15rem; height: 1.15rem; margin: 0; }
+
+/* Developers */
+.events { columns: 19rem; column-gap: 2rem; }
+.events .check { break-inside: avoid; }
+.events code { display: block; color: var(--soft); font-size: .8rem; }
+.panel p > code { overflow-wrap: anywhere; }

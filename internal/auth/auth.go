@@ -20,7 +20,8 @@ var ErrUnauthenticated = errors.New("unauthenticated")
 type Principal struct {
 	WorkspaceID identity.ID
 	Actor       content.Actor
-	Scopes      []string // agents only; people and services are not limited by scope
+	Scopes      []string // agents and keys only; people and other services are not limited by scope
+	Key         bool     // signed in with a key made in the editor; see Keys
 }
 
 // What an agent may be allowed to do. Publishing is not on the list.

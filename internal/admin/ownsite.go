@@ -75,6 +75,30 @@ func (q Queries) PageAt(ctx context.Context, ws identity.ID, slug string) (found
 	return found, err
 }
 
+// siteProblem says what is wrong with v, on its own and beside the pages there are.
+func (q Queries) siteProblem(ctx context.Context, ws identity.ID, v blog.Settings) (string, error) {
+	if err := v.Check(); err != nil {
+		return err.Error(), nil
+	}
+	for _, c := range v.Collections {
+		if found, err := q.PageAt(ctx, ws, c.Path); err != nil {
+			return "", err
+		} else if found {
+			return "a page already has the address /" + c.Path, nil
+		}
+	}
+	if v.Home != "" {
+		pages, err := q.Pages(ctx, ws)
+		if err != nil {
+			return "", err
+		}
+		if !slices.ContainsFunc(pages, func(p sitePageRow) bool { return p.Slug == v.Home }) {
+			return "the page for the home page is not on the blog", nil
+		}
+	}
+	return "", nil
+}
+
 func (s *server) collections(w http.ResponseWriter, r *http.Request, sess session) {
 	v, err := s.svc.Data.SiteSettings(r.Context(), s.ws)
 	if err != nil {
@@ -121,29 +145,13 @@ func (s *server) saveCollections(w http.ResponseWriter, r *http.Request, sess se
 		}
 		v.Collections = append(v.Collections, c)
 	}
-	problem := v.Check()
-	for i := 0; problem == nil && i < len(v.Collections); i++ {
-		found, err := s.svc.Data.PageAt(ctx, s.ws, v.Collections[i].Path)
-		if err != nil {
-			s.fail(w, r, sess, err, "")
-			return
-		}
-		if found {
-			problem = errors.New("a page already has the address /" + v.Collections[i].Path)
-		}
+	problem, err := s.svc.Data.siteProblem(ctx, s.ws, v)
+	if err != nil {
+		s.fail(w, r, sess, err, "")
+		return
 	}
-	if v.Home != "" && problem == nil {
-		pages, err := s.svc.Data.Pages(ctx, s.ws)
-		if err != nil {
-			s.fail(w, r, sess, err, "")
-			return
-		}
-		if !slices.ContainsFunc(pages, func(p sitePageRow) bool { return p.Slug == v.Home }) {
-			problem = errors.New("the page for the home page is not on the blog")
-		}
-	}
-	if problem != nil {
-		s.showCollections(w, r, sess, http.StatusUnprocessableEntity, "Not saved: "+problem.Error()+".", v)
+	if problem != "" {
+		s.showCollections(w, r, sess, http.StatusUnprocessableEntity, "Not saved: "+problem+".", v)
 		return
 	}
 	s.done(w, r, sess, s.svc.Data.SetSiteSettings(ctx, s.ws, v), "/collections?did=saved")

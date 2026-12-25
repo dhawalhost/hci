@@ -25,16 +25,6 @@ const (
 // they are repeated here so this package does not depend on authentication.
 var knownScopes = []string{"read", "draft", "request_publish"}
 
-// Events a plugin may subscribe to. Payloads carry identifiers and hashes only.
-// subscriber.confirmed is planned but not offered: confirmation happens in the
-// public blog, which has no way to queue a delivery yet.
-var knownEvents = []string{
-	"revision.created",
-	"publication.requested",
-	"publication.published",
-	"publication.failed",
-}
-
 // reservedKinds are destinations built into HCI; a plugin may not shadow them.
 // internal/app tests that every built-in kind constant is listed.
 var reservedKinds = []string{"owned_blog", "ownedblog", "devto", "wordpress", "ghost", "hashnode"}
@@ -132,7 +122,7 @@ func (m Manifest) Validate() error {
 	if err := distinctOf("scopes", m.Scopes, knownScopes); err != nil {
 		return err
 	}
-	if err := distinctOf("events", m.Events, knownEvents); err != nil {
+	if err := distinctOf("events", m.Events, Events()); err != nil {
 		return err
 	}
 	if slices.Contains(m.Provides, ProvidesEvents) != (len(m.Events) > 0) {

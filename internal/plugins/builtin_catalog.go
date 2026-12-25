@@ -257,16 +257,10 @@ var builtins = []Builtin{
 			Help: "Anything that accepts a JSON POST works. Treat the address as a password: anyone who has it can send you events."}},
 		Events: allEvents,
 		Send: func(ctx context.Context, x Exec) error {
-			headers := map[string]string{"X-Webhook-Event": x.Env.Type}
-			if x.Key != "" {
-				headers["Idempotency-Key"] = x.Key
-			}
-			_, err := postJSON(ctx, x.HTTP, x.Cfg["url"], x.Env, headers)
-			return err
+			return sendWebhook(ctx, x, x.Env.Type, x.Env)
 		},
 		Test: func(ctx context.Context, x Exec) error {
-			_, err := postJSON(ctx, x.HTTP, x.Cfg["url"], map[string]any{"type": "hci.connected", "data": map[string]any{}}, nil)
-			return err
+			return sendWebhook(ctx, x, "hci.connected", map[string]any{"type": "hci.connected", "data": map[string]any{}})
 		},
 	},
 }

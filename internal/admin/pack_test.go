@@ -26,10 +26,12 @@ import (
 	"github.com/dhawalhost/hci/internal/identity"
 	"github.com/dhawalhost/hci/internal/media"
 	"github.com/dhawalhost/hci/internal/newsletter"
+	"github.com/dhawalhost/hci/internal/persistence/postgres"
 	"github.com/dhawalhost/hci/internal/platform/wake"
 	"github.com/dhawalhost/hci/internal/plugins"
 	"github.com/dhawalhost/hci/internal/publishing"
 	"github.com/dhawalhost/hci/internal/schedule"
+	"github.com/dhawalhost/hci/internal/secrets"
 	"github.com/dhawalhost/hci/internal/testutil/pgtest"
 )
 
@@ -44,6 +46,7 @@ type desk struct {
 	dest      string
 	runner    *schedule.Runner
 	idp       *provider
+	plugins   *plugins.Service
 }
 
 func newDesk(t *testing.T) *desk {
@@ -70,14 +73,30 @@ func newDesk(t *testing.T) *desk {
 	timeWake := wake.New()
 	list := &newsletter.List{Pool: db.Runtime.Pool}
 	runner := &schedule.Runner{Book: schedule.Book{Pool: db.Runtime.Pool}, Publishing: pubs, Newsletter: list, Clock: time.Now, Log: quiet, Wake: timeWake.C()}
+	keep, err := secrets.NewStore(db.Runtime.Pool, strings.Repeat("m", 32))
+	if err != nil {
+		t.Fatal(err)
+	}
+	near := plugins.NewClient(plugins.WithAllowPrivate(), plugins.WithAllowHTTP())
+	plug := &plugins.Service{UoW: db.Runtime, Store: postgres.PluginStore{DB: db.Runtime}, Audit: postgres.AuditRepo{}, Secrets: keep, IDs: ids, Clock: time.Now, HTTP: near}
+	hookWake := wake.New()
+	fan := &plugins.Fanout{Store: postgres.DeliveryStore{DB: db.Runtime}, IDs: ids, Clock: time.Now}
+	disp := &plugins.Dispatcher{Deliveries: postgres.DeliveryStore{DB: db.Runtime}, Plugins: postgres.PluginStore{DB: db.Runtime}, Secrets: secrets.Combined{Stored: keep},
+		HTTP: near, Clock: time.Now, Log: quiet, Wake: hookWake.C(), Posts: postgres.Posts{Pool: db.Runtime.Pool}}
+	hooked := make(chan struct{})
+	go func() { defer close(hooked); disp.Run(wctx, time.Minute) }()
 	worked := make(chan struct{})
 	go func() {
 		defer close(worked)
-		app.NewPublishingWorker(db.Runtime, ids, time.Now, adapters, "test").Run(wctx, 50*time.Millisecond, func(context.Context, publishing.OutboxEvent) error { return nil })
+		w := app.NewPublishingWorker(db.Runtime, ids, time.Now, adapters, "test")
+		w.Drained = hookWake.Kick
+		w.Run(wctx, 50*time.Millisecond, func(ctx context.Context, e publishing.OutboxEvent) error {
+			return fan.Handle(ctx, plugins.Event{ID: e.ID, WorkspaceID: e.WorkspaceID, Type: e.EventType, AggregateID: e.AggregateID, Payload: e.Payload, At: e.CreatedAt})
+		})
 	}()
 	timed := make(chan struct{})
 	go func() { defer close(timed); runner.Run(wctx, time.Minute) }()
-	t.Cleanup(func() { stop(); <-worked; <-timed })
+	t.Cleanup(func() { stop(); <-worked; <-timed; <-hooked })
 
 	cfg, err := pgxpool.ParseConfig(db.URL)
 	if err != nil {
@@ -98,13 +117,13 @@ func newDesk(t *testing.T) *desk {
 	idp := newProvider(t)
 	if editor, err = admin.NewHandler(ctx, admin.Config{BaseURL: srv.URL, Issuer: idp.URL, ClientID: "client", ClientSecret: "secret",
 		AllowedEmails: []string{"owner@example.com"}, SessionKey: strings.Repeat("k", 32), WorkspaceID: wsID},
-		admin.Services{Content: app.NewContentService(db.Runtime, ids, time.Now), Publishing: pubs, Newsletter: list, Media: &pictures, Files: &files.Store{Pool: db.Runtime.Pool, WorkspaceID: ws},
+		admin.Services{Content: app.NewContentService(db.Runtime, ids, time.Now), Publishing: pubs, Newsletter: list, Plugins: plug, Media: &pictures, Files: &files.Store{Pool: db.Runtime.Pool, WorkspaceID: ws},
 			Posts: admin.PostList{Pool: db.Runtime.Pool}, Data: admin.Queries{Pool: db.Runtime.Pool}, BlogURL: public.URL, Wake: timeWake.Kick,
 			Fetch: plugins.NewClient(plugins.WithAllowPrivate(), plugins.WithAllowHTTP())}, quiet, time.Now); err != nil {
 		t.Fatal(err)
 	}
 	jar, _ := cookiejar.New(nil)
-	d := &desk{t: t, db: db, me: browser{t, srv.URL, &http.Client{Jar: jar}}, srv: srv.URL, site: public.URL, dest: dest.ID.String(), runner: runner,
+	d := &desk{t: t, db: db, me: browser{t, srv.URL, &http.Client{Jar: jar}}, srv: srv.URL, site: public.URL, dest: dest.ID.String(), runner: runner, plugins: plug,
 		idp: idp, blog: browser{t, public.URL, &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}}
 	d.me.do("GET", "/login", nil, "")
 	_, page, _ := d.me.do("GET", "/new", nil, "")

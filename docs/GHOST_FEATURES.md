@@ -214,14 +214,14 @@ not counted. If Cloudflare is ever told to cache whole pages, those views would 
 
 | Ghost feature | HCI | Size | Phase | Note |
 | --- | --- | --- | --- | --- |
-| Admin API | Part | M | 6 | Covers posts and publishing, not settings or subscribers |
-| Public read API | No | M | 6 | |
-| Webhooks | Part | S | 6 | Three publishing events; Ghost has 29 |
+| Admin API | Have | – | – | Posts, publishing, readers, comments, settings and webhooks, with a key that opens only what you choose |
+| Public read API | Have | – | – | `/api/v1` on the blog, no key needed |
+| Webhooks | Have | – | – | 25 events, signed and tried again |
 | Custom integrations | Have | – | – | Plugins, with approval and signing |
 | Slack notice | Have | – | – | The bundled chat notice |
-| Zapier and n8n | No | M | 6 | Possible once there are more events |
-| JavaScript client | No | S | 6 | |
-| Storage, cache and login adapters | Part | M | 6 | Files: database or any S3-compatible bucket |
+| Zapier and n8n | Part | – | – | Through webhooks and keys, with steps in [API.md](API.md). No app in their catalogues; not tried with real accounts |
+| JavaScript client | Have | – | – | One file at `/api/client.js` |
+| Storage, cache and login adapters | Have | – | – | Files: database or any S3-compatible bucket. Cache: any CDN. Sign-in: any OpenID Connect provider. No adapters written in code |
 | Home Assistant | No | – | Skip | |
 
 ## What HCI has and these Ghost pages do not mention
@@ -248,7 +248,8 @@ Phase 1 is built. Left over from it: tables and footnotes in the rich editor,
 and deleting a post for good, which needs a decision because versions never change.
 Phase 3 is built.
 Phase 4 is built. Left over from it: everything about paying, which is phase 5. A label does the work of a tier until then.
-Phase 6 is being built in slices. The first four, files and media, the team, the social web, and own themes and site features, are done. The developer APIs and some cards are left. GIF search and Unsplash wait for outside keys.
+Phase 6 is built in five slices: files and media, the team, the social web, own themes and site features, and developer APIs.
+Left over from it: the product and header cards. GIF search and Unsplash wait for outside keys.
 
 ## Decisions needed before some phases
 

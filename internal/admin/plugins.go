@@ -58,10 +58,31 @@ var scopeWords = map[string]string{
 
 // What each event means, in the owner's words.
 var eventWords = map[string]string{
-	"revision.created":      "a new version of a post is saved",
-	"publication.requested": "someone asks to publish a post",
-	"publication.published": "a post goes live",
-	"publication.failed":    "publishing a post fails",
+	"revision.created":        "a new version of a post is saved",
+	"post.scheduled":          "a post gets a time to go out",
+	"post.unscheduled":        "a post loses its time to go out",
+	"publication.requested":   "someone asks to publish a post",
+	"publication.approved":    "a request to publish is approved",
+	"publication.rejected":    "a request to publish is turned down",
+	"publication.published":   "a post goes live",
+	"publication.failed":      "publishing a post fails",
+	"publication.unpublished": "a post is taken down",
+	"publication.out_of_sync": "a copy was changed at its destination",
+	"conflict.opened":         "two versions of a post clash",
+	"conflict.closed":         "a clash is settled",
+	"subscriber.confirmed":    "a reader confirms a subscription",
+	"subscriber.left":         "a reader unsubscribes",
+	"subscriber.deleted":      "a subscriber is deleted",
+	"subscriber.labelled":     "a subscriber gets a label",
+	"subscriber.unlabelled":   "a subscriber loses a label",
+	"member.joined":           "a reader makes an account",
+	"comment.created":         "a reader leaves a comment",
+	"comment.approved":        "a comment is approved",
+	"comment.deleted":         "a comment is deleted",
+	"newsletter.started":      "a post starts going out by email",
+	"file.added":              "a file is uploaded",
+	"site.changed":            "the settings of the blog change",
+	"staff.joined":            "somebody joins the team",
 }
 
 // eventsInWords reads events as a sentence: "a post goes live, or publishing fails".
@@ -139,6 +160,7 @@ type pluginPage struct {
 	Bundled     bool   // ships with HCI: no server, no signing secret
 	Detail      string
 	When        string
+	Webhook     bool
 }
 
 func gives(m plugins.Manifest) []string {
@@ -176,6 +198,9 @@ func (s *server) pluginRow(p plugins.Plugin) pluginRow {
 	}
 	if b, ok := plugins.BuiltinOf(p); ok {
 		row.Name, row.Bundled = b.Title, true
+		if plugins.IsWebhook(p) && p.Name != b.Name { // an older one has no name of its own
+			row.Name, row.Description = row.Description, ""
+		}
 	}
 	return row
 }
@@ -200,11 +225,14 @@ func (s *server) showPlugins(w http.ResponseWriter, r *http.Request, sess sessio
 	pp := &pluginsPage{Ready: s.svc.Plugins.Secrets != nil}
 	have := map[string]bool{}
 	for _, p := range list {
+		if plugins.IsWebhook(p) {
+			continue // on the Developers page
+		}
 		pp.Items = append(pp.Items, s.pluginRow(p))
 		have[p.Name] = true
 	}
 	for _, b := range plugins.Builtins() {
-		if !have[b.Name] {
+		if !have[b.Name] && b.Name != "webhook" {
 			pp.Bundled = append(pp.Bundled, bundledCard{Name: b.Name, Title: b.Title, Summary: b.Summary, Detail: b.Detail,
 				Fields: fieldsOf(b), When: eventsInWords(b.Events), Suggested: b.Suggested})
 		}
@@ -243,13 +271,16 @@ func (s *server) showPlugin(w http.ResponseWriter, r *http.Request, sess session
 		Pending: p.Status == plugins.StatusPending}
 	if b, ok := plugins.BuiltinOf(p); ok {
 		pg.Bundled, pg.Detail, pg.Address = true, b.Detail, ""
-		pg.When = eventsInWords(b.Events)
+		pg.When, pg.Webhook = eventsInWords(b.Events), plugins.IsWebhook(p)
 	}
 	for _, sc := range p.RequestedScopes {
 		pg.Asks = append(pg.Asks, scopeWords[sc])
 	}
 	if m, err := plugins.ParseManifest(p.Manifest); err == nil {
 		pg.Events = m.Events
+		if pg.Webhook {
+			pg.When = eventsInWords(m.Events)
+		}
 	}
 	if p.DestinationKind != "" {
 		dests, err := s.svc.Publishing.ListDestinations(ctx, s.ws)
@@ -268,7 +299,7 @@ func (s *server) showPlugin(w http.ResponseWriter, r *http.Request, sess session
 		s.fail(w, r, sess, err, "")
 		return
 	}
-	s.render(w, status, "plugin", page{Title: p.Name, Section: "plugins", Email: sess.Email, CSRF: sess.CSRF, Message: msg, Plugin: pg})
+	s.render(w, status, "plugin", page{Title: pg.Plugin.Name, Section: "plugins", Email: sess.Email, CSRF: sess.CSRF, Message: msg, Plugin: pg})
 }
 
 func (s *server) plugin(w http.ResponseWriter, r *http.Request, sess session) {

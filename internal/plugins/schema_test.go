@@ -59,7 +59,7 @@ func TestSchemaMatchesTheCode(t *testing.T) {
 		t.Errorf("description length %d, code %d", p["description"].MaxLength, maxDescription)
 	}
 	same("provides", p["provides"].Items.Enum, []string{ProvidesDestination, ProvidesEvents})
-	same("events", p["events"].Items.Enum, knownEvents)
+	same("events", p["events"].Items.Enum, Events())
 	same("scopes", p["scopes"].Items.Enum, knownScopes)
 	d := p["destination"].Properties
 	if d["kind"].Pattern != kindRe.String() {

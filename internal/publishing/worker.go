@@ -47,6 +47,10 @@ type Worker struct {
 	// an operation was processed, so a sender can follow up at once.
 	Wake  <-chan struct{}
 	After func()
+	// Drained runs after outbox events were handed to the sink and that is
+	// committed. A sink that woke somebody itself would do so too early: they
+	// would look, find nothing, and sleep.
+	Drained func()
 }
 
 // nextDuer is implemented by stores that can say when the next operation falls
@@ -103,6 +107,8 @@ func (w *Worker) RunOnce(ctx context.Context) (bool, error) {
 	return true, w.process(ctx, c)
 }
 
+const outboxBatch = 100
+
 // Run drains due work, then the outbox, then sleeps, until ctx ends.
 func (w *Worker) Run(ctx context.Context, poll time.Duration, sink func(context.Context, OutboxEvent) error) {
 	w.defaults()
@@ -121,8 +127,17 @@ func (w *Worker) Run(ctx context.Context, poll time.Duration, sink func(context.
 			}
 		}
 		if sink != nil {
-			if _, err := w.DrainOutbox(ctx, sink, 100); err != nil {
-				w.Log.Error("worker: drain outbox", "err", err)
+			for {
+				n, err := w.DrainOutbox(ctx, sink, outboxBatch)
+				if err != nil {
+					w.Log.Error("worker: drain outbox", "err", err)
+				}
+				if n > 0 && w.Drained != nil {
+					w.Drained()
+				}
+				if n < outboxBatch || ctx.Err() != nil {
+					break
+				}
 			}
 		}
 		timer := time.NewTimer(w.sleepFor(ctx, poll))

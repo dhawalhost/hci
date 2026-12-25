@@ -289,8 +289,20 @@ One Markdown file can be added under Sources. To publish a whole folder from Git
 ## Plugins
 
 More, Plugins has ready-made ones: a search engine ping, email, chat and Telegram notices, Cloudflare cache purge,
-Mastodon and Bluesky announcements, and a webhook. Each is tested before it is saved. To write your own, see
+and Mastodon and Bluesky announcements. Each is tested before it is saved. To write your own, see
 [PLUGINS.md](PLUGINS.md).
+
+## Developers
+
+More, Developers is for programs of your own, and for tools such as n8n and Zapier.
+
+- **Keys** let a program in. You choose what each may do, and see when it was last used. A key is shown once. Stop it when you
+  no longer need it. A key for an AI assistant can never publish.
+- **Webhooks** tell a program that something happened: a post went live, a reader confirmed, a comment came in, and
+  22 more. The messages hold ids, never names or text.
+- Anybody can read your published posts as JSON. Posts for members give only their open part.
+
+Addresses, examples and the JavaScript client are in [API.md](API.md).
 
 ## Assistants
 
@@ -300,7 +312,7 @@ must run on the same computer as HCI. To connect one, see [P4_PLAN.md](P4_PLAN.m
 
 ## What HCI does not do yet
 
-- Changing the HTML of a theme, a public read API.
+- Changing the HTML of a theme.
 - Emails in another language than English.
 - Showing answers from the social web under a post. You read them in the editor.
 - Payments of any kind.

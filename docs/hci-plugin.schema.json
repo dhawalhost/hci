@@ -17,7 +17,14 @@
     },
     "events": {
       "type": "array", "uniqueItems": true,
-      "items": { "enum": ["publication.failed", "publication.published", "publication.requested", "revision.created"] }
+      "items": { "enum": [
+        "revision.created", "post.scheduled", "post.unscheduled", "publication.requested",
+        "publication.approved", "publication.rejected", "publication.published", "publication.failed",
+        "publication.unpublished", "publication.out_of_sync", "conflict.opened", "conflict.closed",
+        "subscriber.confirmed", "subscriber.left", "subscriber.deleted", "subscriber.labelled",
+        "subscriber.unlabelled", "member.joined", "comment.created", "comment.approved",
+        "comment.deleted", "newsletter.started", "file.added", "site.changed",
+        "staff.joined" ] }
     },
     "scopes": {
       "type": "array", "uniqueItems": true,

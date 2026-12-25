@@ -321,6 +321,7 @@ func (s *server) commentAct(w http.ResponseWriter, r *http.Request) {
 	case act == "report":
 		at = commented(p, "reported")
 	case act == "delete":
+		s.stir()
 		at = commented(p, "deleted")
 	case act == "edit":
 		at = commented(p, "edited")

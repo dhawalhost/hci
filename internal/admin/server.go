@@ -182,7 +182,7 @@ func NewHandler(ctx context.Context, c Config, svc Services, log *slog.Logger, c
 			}
 			return string(st)
 		}, "date": func(t time.Time) string { return t.UTC().Format("2 Jan 2006 15:04") + " UTC" }}
-	for _, name := range []string{"signin", "home", "editor", "message", "connections", "activity", "conflicts", "conflict", "sources", "source", "approvals", "approval", "subscribers", "plugins", "plugin", "appearance", "comments", "snippets", "files", "transfer", "readers", "person", "newsletters", "newsletter", "automations", "automation", "email", "accounts", "team", "member", "log", "social", "sites", "theme", "collections", "podcast", "language"} {
+	for _, name := range []string{"signin", "home", "editor", "message", "connections", "activity", "conflicts", "conflict", "sources", "source", "approvals", "approval", "subscribers", "plugins", "plugin", "appearance", "comments", "snippets", "files", "transfer", "readers", "person", "newsletters", "newsletter", "automations", "automation", "email", "accounts", "team", "member", "log", "social", "sites", "theme", "collections", "podcast", "language", "developers"} {
 		t, err := template.New("layout.html").Funcs(funcs).ParseFS(bundled, "templates/layout.html", "templates/"+name+".html")
 		if err != nil {
 			return nil, err
@@ -264,6 +264,7 @@ func NewHandler(ctx context.Context, c Config, svc Services, log *slog.Logger, c
 		s.themeRoutes(mux)
 		s.ownSiteRoutes(mux)
 		s.barRoutes(mux)
+		s.developerRoutes(mux)
 		mux.HandleFunc("POST /posts/bulk", s.signedIn(s.bulk))
 		mux.HandleFunc("GET /comments", s.signedIn(s.comments))
 		mux.HandleFunc("POST /comments", s.signedIn(s.openComments))
@@ -395,6 +396,9 @@ func (s *server) signedIn(next handler) http.HandlerFunc {
 		next(w, r, sess)
 		if w.status < http.StatusBadRequest {
 			s.note(r, sess, w.detail)
+			if r.Method == http.MethodPost {
+				s.wake() // a plugin or webhook may be waiting to hear of it
+			}
 		}
 	}
 }
@@ -450,6 +454,7 @@ type page struct {
 	Social      *socialPage
 	Open        string // the bundled plugin whose form was just submitted
 	Plugin      *pluginPage
+	Developers  *developersPage
 
 	CanShare   bool // drafts can be shown on the blog by a private link
 	HasPlugins bool // the menu shows Plugins

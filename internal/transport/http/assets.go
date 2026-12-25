@@ -201,7 +201,7 @@ func (s *server) createAsset(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("ETag", res.Asset.ETag())
-	w.Header().Set("Location", "/v1/assets/"+res.Asset.ID.String())
+	w.Header().Set("Location", s.Prefix+"/v1/assets/"+res.Asset.ID.String())
 	if res.Replayed {
 		w.Header().Set("Idempotent-Replayed", "true")
 	}

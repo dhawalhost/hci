@@ -86,10 +86,20 @@ func TestE2EServer(t *testing.T) {
 	}
 	worker := app.NewPublishingWorker(db.Runtime, ids, time.Now, adapters, "e2e")
 	worker.Dynamic = directory
+	hookWake := wake.New()
+	worker.Drained = hookWake.Kick
+	fan := &plugins.Fanout{Store: postgres.DeliveryStore{DB: db.Runtime}, IDs: ids, Clock: time.Now}
+	disp := &plugins.Dispatcher{Deliveries: postgres.DeliveryStore{DB: db.Runtime}, Plugins: postgres.PluginStore{DB: db.Runtime}, Secrets: secrets.Combined{Stored: keys},
+		HTTP: plugged, Clock: time.Now, Log: quiet, Wake: hookWake.C(), Posts: postgres.Posts{Pool: db.Runtime.Pool}}
+	hooked := make(chan struct{})
+	go func() { defer close(hooked); disp.Run(ctx, time.Minute) }()
+	defer func() { stop(); <-hooked }()
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		worker.Run(ctx, 50*time.Millisecond, func(context.Context, publishing.OutboxEvent) error { return nil })
+		worker.Run(ctx, 50*time.Millisecond, func(ctx context.Context, e publishing.OutboxEvent) error {
+			return fan.Handle(ctx, plugins.Event{ID: e.ID, WorkspaceID: e.WorkspaceID, Type: e.EventType, AggregateID: e.AggregateID, Payload: e.Payload, At: e.CreatedAt})
+		})
 	}()
 	defer func() { stop(); <-done }()
 

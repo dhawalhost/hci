@@ -9,6 +9,8 @@ import (
 	"github.com/dhawalhost/hci/internal/content"
 	"github.com/dhawalhost/hci/internal/idempotency"
 	"github.com/dhawalhost/hci/internal/identity"
+	"github.com/dhawalhost/hci/internal/newsletter"
+	"github.com/dhawalhost/hci/internal/plugins"
 	"github.com/dhawalhost/hci/internal/publishing"
 )
 
@@ -76,6 +78,16 @@ func toAPIError(err error) *apiError {
 			Details: map[string]any{"candidates": cands}}
 	case errors.As(err, &pe):
 		return newErr(422, "snapshot_unparseable", err.Error())
+	case errors.Is(err, newsletter.ErrNobody):
+		return newErr(404, "subscriber_not_found", "There is no such subscriber.")
+	case errors.Is(err, plugins.ErrNotFound):
+		return newErr(404, "webhook_not_found", "There is no such webhook.")
+	case errors.Is(err, plugins.ErrBlockedAddress):
+		return newErr(422, "validation_failed", "url: that address is not on the public internet.")
+	case errors.Is(err, plugins.ErrSettings):
+		return newErr(422, "validation_failed", err.Error())
+	case errors.Is(err, plugins.ErrNoSecrets):
+		return newErr(422, "webhooks_unavailable", "Webhooks are not set up on this server: HCI_SECRETS_KEY is missing.")
 	case errors.Is(err, publishing.ErrApprovalRequired):
 		return newErr(403, "approval_required", "A person must approve publication.")
 	case errors.Is(err, publishing.ErrRequestStale):

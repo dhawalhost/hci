@@ -63,22 +63,63 @@ type Event struct {
 	At          time.Time
 }
 
-// outboxToPlugin maps the outbox's event names to the names plugins see.
-var outboxToPlugin = map[string]string{
-	"revision.created":             "revision.created",
-	"publication.requested":        "publication.requested",
-	"publication.delivered":        "publication.published",
-	"publication.operation_failed": "publication.failed",
+// kind is one thing plugins can hear about.
+type kind struct {
+	Name string
+	// outbox is the event's name in the outbox, where that differs.
+	outbox string
+	// carries lists the only fields of the outbox payload a plugin receives.
+	// Anything else (error text, remote addresses, titles) stays inside HCI; a
+	// plugin that needs more asks the API with its own key.
+	carries []string
 }
 
-// carried lists, per plugin event, the only fields of the outbox payload a
-// plugin receives. Anything else (error text, remote addresses, titles) stays
-// inside HCI; a plugin that needs more asks the API with its own token.
-var carried = map[string][]string{
-	"revision.created":      {"asset_id", "revision_id", "sequence", "content_hash"},
-	"publication.requested": {"asset_id", "revision_id", "destination_id"},
-	"publication.published": {"revision_id", "content_hash", "publication_status", "remote_content_id"},
-	"publication.failed":    {"publication_status"},
+// kinds are all of them. Migration 000032 writes those that do not come from
+// publishing, and writes them only while something listens.
+var kinds = []kind{
+	{"revision.created", "", []string{"asset_id", "revision_id", "sequence", "content_hash"}},
+	{"post.scheduled", "", []string{"asset_id", "revision_id", "publish_at"}},
+	{"post.unscheduled", "", []string{"asset_id"}},
+	{"publication.requested", "", []string{"asset_id", "revision_id", "destination_id"}},
+	{"publication.approved", "", []string{"request_id", "asset_id", "revision_id", "destination_id"}},
+	{"publication.rejected", "", []string{"request_id", "asset_id", "revision_id", "destination_id"}},
+	{"publication.published", "publication.delivered", []string{"revision_id", "content_hash", "publication_status", "remote_content_id"}},
+	{"publication.failed", "publication.operation_failed", []string{"publication_status"}},
+	{"publication.unpublished", "", []string{"publication_status", "remote_content_id"}},
+	{"publication.out_of_sync", "", []string{"publication_status", "reason"}},
+	{"conflict.opened", "", []string{"conflict_id", "asset_id"}},
+	{"conflict.closed", "", []string{"conflict_id", "asset_id", "status"}},
+	{"subscriber.confirmed", "", []string{"subscriber_id"}},
+	{"subscriber.left", "", []string{"subscriber_id"}},
+	{"subscriber.deleted", "", []string{"subscriber_id"}},
+	{"subscriber.labelled", "", []string{"subscriber_id", "label_id"}},
+	{"subscriber.unlabelled", "", []string{"subscriber_id", "label_id"}},
+	{"member.joined", "", []string{"subscriber_id"}},
+	{"comment.created", "", []string{"comment_id", "post_id", "approved"}},
+	{"comment.approved", "", []string{"comment_id", "post_id"}},
+	{"comment.deleted", "", []string{"comment_id", "post_id"}},
+	{"newsletter.started", "", []string{"post_id"}},
+	{"file.added", "", []string{"file_id"}},
+	{"site.changed", "", []string{"part"}},
+	{"staff.joined", "", []string{"staff_id"}},
+}
+
+// Events lists the names of everything a plugin or webhook can hear about.
+func Events() []string {
+	out := make([]string, len(kinds))
+	for i, k := range kinds {
+		out[i] = k.Name
+	}
+	return out
+}
+
+func kindOf(outbox string) (kind, bool) {
+	for _, k := range kinds {
+		if k.outbox == outbox || k.outbox == "" && k.Name == outbox {
+			return k, true
+		}
+	}
+	return kind{}, false
 }
 
 // Envelope is the JSON body of a delivery.
@@ -94,7 +135,7 @@ type Envelope struct {
 // BuildEnvelope turns an outbox event into what a plugin receives. ok is false
 // for events plugins do not hear about.
 func BuildEnvelope(e Event) (env Envelope, ok bool, err error) {
-	name, ok := outboxToPlugin[e.Type]
+	k, ok := kindOf(e.Type)
 	if !ok {
 		return Envelope{}, false, nil
 	}
@@ -105,12 +146,12 @@ func BuildEnvelope(e Event) (env Envelope, ok bool, err error) {
 		}
 	}
 	data := map[string]any{}
-	for _, k := range carried[name] {
-		if v, present := all[k]; present {
-			data[k] = v
+	for _, f := range k.carries {
+		if v, present := all[f]; present {
+			data[f] = v
 		}
 	}
-	return Envelope{ID: e.ID.String(), Type: name, WorkspaceID: e.WorkspaceID.String(), OccurredAt: e.At.UTC(),
+	return Envelope{ID: e.ID.String(), Type: k.Name, WorkspaceID: e.WorkspaceID.String(), OccurredAt: e.At.UTC(),
 		AggregateID: e.AggregateID.String(), Data: data}, true, nil
 }
 
@@ -121,8 +162,6 @@ type Fanout struct {
 	Store DeliveryStore
 	IDs   *identity.Generator
 	Clock func() time.Time
-	// Wake tells the dispatcher there is something to send. It must not block.
-	Wake func()
 }
 
 // Handle queues the event for every plugin that listens for it.
@@ -140,17 +179,11 @@ func (f *Fanout) Handle(ctx context.Context, e Event) error {
 		return err
 	}
 	now := f.Clock().UTC()
-	queued := false
 	for _, p := range ps {
-		added, err := f.Store.Enqueue(ctx, Delivery{ID: f.IDs.New(), WorkspaceID: e.WorkspaceID, PluginID: p.ID, EventID: e.ID,
-			Event: env.Type, Payload: body, Status: DeliveryPending, NextAttemptAt: now, CreatedAt: now})
-		if err != nil {
+		if _, err := f.Store.Enqueue(ctx, Delivery{ID: f.IDs.New(), WorkspaceID: e.WorkspaceID, PluginID: p.ID, EventID: e.ID,
+			Event: env.Type, Payload: body, Status: DeliveryPending, NextAttemptAt: now, CreatedAt: now}); err != nil {
 			return err
 		}
-		queued = queued || added
-	}
-	if queued && f.Wake != nil {
-		f.Wake()
 	}
 	return nil
 }

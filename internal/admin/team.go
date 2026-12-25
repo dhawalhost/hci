@@ -439,6 +439,7 @@ var did = map[string]string{
 	"plugin.removed": "removed a plugin", "plugin.secret_rotated": "made a new signing secret for a plugin",
 	"desk.signed_in": "signed in", "desk.exported": "downloaded the whole blog", "desk.subscribers_exported": "downloaded the list of subscribers",
 	"desk.imported": "imported posts", "desk.appearance": "changed how the blog looks", "desk.comment_rules": "changed who can comment",
+	"desk.key_made": "made the API key", "desk.key_stopped": "stopped the API key",
 	"desk.comment": "answered or moderated a comment", "desk.snippet": "changed a snippet", "desk.file_removed": "removed a file", "desk.counting": "changed the counting of readers",
 	"desk.scheduled": "set a time for", "desk.unscheduled": "cancelled the time of", "desk.shared": "made a private link to", "desk.unshared": "stopped the private link to",
 	"desk.gift": "made a gift link to", "desk.ungift": "stopped the gift link to", "desk.emailed": "emailed", "desk.email_link": "changed a link in the email of",

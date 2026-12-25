@@ -1,7 +1,7 @@
 {{define "body"}}{{$p := .}}{{with .Plugin}}<div class="wrap page narrow">
-<p class="lede"><a href="/plugins">All plugins</a></p>
+<p class="lede">{{if .Webhook}}<a href="/developers#webhooks">All webhooks</a>{{else}}<a href="/plugins">All plugins</a>{{end}}</p>
 <h1 class="heading">{{.Plugin.Name}}{{if not .Bundled}} <span class="account">{{.Plugin.Version}}</span>{{end}}</h1>
-<p><span class="state s-{{.Plugin.Status}}">{{.Plugin.State}}</span> <span class="account">{{if .Bundled}}Ships with HCI{{else}}{{.Address}}{{end}}</span></p>
+<p><span class="state s-{{.Plugin.Status}}">{{.Plugin.State}}</span> <span class="account">{{if .Webhook}}Webhook{{else if .Bundled}}Ships with HCI{{else}}{{.Address}}{{end}}</span></p>
 {{with .Plugin.Description}}<p>{{.}}</p>{{end}}
 {{with .Secret}}<section class="panel" id="secret">
   <h2>Signing secret</h2>
@@ -12,7 +12,7 @@
   <h2>What it does</h2>
   <p>Sends a message when {{.When}}.</p>
   <p>{{.Detail}}</p>
-  <p class="when">It runs inside HCI. What you entered is kept encrypted and cannot be shown again. To change it, remove the plugin and add it again.</p>
+  <p class="when">It runs inside HCI. What you entered is kept encrypted and cannot be shown again. To change it, remove it and add it again.</p>
 </section>{{else}}<section class="panel">
   <h2>What it asks for</h2>
   <ul>{{range .Asks}}<li>{{.}}</li>{{else}}<li>No access to your posts.</li>{{end}}</ul>
@@ -45,7 +45,7 @@
 <section class="panel">
   <h2>Remove</h2>
   <form method="post" action="/plugins/{{.Plugin.ID}}/remove"><input type="hidden" name="csrf" value="{{$p.CSRF}}">
-    <label class="check"><input type="checkbox" name="sure" value="yes"> Remove this plugin and the {{if .Bundled}}settings it keeps{{else}}signing secret{{end}}</label>
+    <label class="check"><input type="checkbox" name="sure" value="yes"> Remove this {{if .Webhook}}webhook{{else}}plugin{{end}} and the {{if .Bundled}}settings it keeps{{else}}signing secret{{end}}</label>
     <button class="pill danger">Remove</button></form>
 </section>
 </div>{{end}}{{end}}

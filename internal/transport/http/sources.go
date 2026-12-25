@@ -73,7 +73,7 @@ func (s *server) registerSource(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, s.Log, err)
 		return
 	}
-	w.Header().Set("Location", "/v1/sources/"+src.ID.String())
+	w.Header().Set("Location", s.Prefix+"/v1/sources/"+src.ID.String())
 	writeJSON(w, http.StatusCreated, sourceEnvelope{toSourceDTO(src), RequestIDFrom(r.Context())})
 }
 

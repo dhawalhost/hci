@@ -99,7 +99,8 @@ func run() error {
 	// Plugins hear about events through signed webhooks. The outbox sink queues
 	// them; the dispatcher sends them, retrying with backoff.
 	deliveries := postgres.DeliveryStore{DB: db}
-	fan := &plugins.Fanout{Store: deliveries, IDs: ids, Clock: time.Now, Wake: hookWake.Kick}
+	w.Drained = hookWake.Kick
+	fan := &plugins.Fanout{Store: deliveries, IDs: ids, Clock: time.Now}
 	disp := &plugins.Dispatcher{Deliveries: deliveries, Plugins: postgres.PluginStore{DB: db}, Secrets: sec,
 		HTTP: plugins.NewClient(), Clock: time.Now, Log: log, Wake: hookWake.C(), Posts: postgres.Posts{Pool: db.Pool}}
 	if mailOn {

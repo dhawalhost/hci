@@ -56,7 +56,7 @@ func run() error {
 		return fmt.Errorf("HCI_STATIC_TOKENS: %w", err)
 	}
 	if authn.Len() == 0 {
-		log.Warn("no HCI_STATIC_TOKENS configured: every /v1 request will be rejected")
+		log.Info("no HCI_STATIC_TOKENS configured: only keys made in the editor work")
 	} else {
 		log.Warn("using static-token authentication: development/PoC only")
 	}
@@ -74,7 +74,7 @@ func run() error {
 		ready = noPing{}
 	}
 	handler := httptransport.NewHandler(httptransport.Deps{
-		Log: log, Content: svc, Publishing: pubSvc, Auth: authn, DB: ready, IDs: ids, MaxBodyBytes: cfg.MaxBodyBytes,
+		Log: log, Content: svc, Publishing: pubSvc, Auth: auth.Either{authn, auth.Keys{Pool: db.Pool, IDs: ids}}, DB: ready, IDs: ids, MaxBodyBytes: cfg.MaxBodyBytes,
 	})
 	srv := &http.Server{
 		Addr: cfg.HTTPAddr, Handler: handler,

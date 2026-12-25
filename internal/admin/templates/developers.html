@@ -1,0 +1,67 @@
+{{define "body"}}{{$p := .}}{{with .Developers}}<div class="wrap page narrow">
+<h1 class="heading">Developers</h1>
+<p class="lede">Let programs of your own work with the blog. A key lets one in, and a webhook tells one that something happened.</p>
+
+{{with .Secret}}<section class="panel" id="secret">
+  {{if eq $p.Developers.SecretOf "key"}}<h2>Your new key</h2>
+  <p>Copy it into the program now. It cannot be shown again. Anybody who has it can do what you allowed.</p>
+  {{else}}<h2>The webhook's signing secret</h2>
+  <p>The webhook is on, and a test message went out. Your program can use this secret to check that a message came from the blog. It cannot be shown again. Zapier, Make and n8n do not need it.</p>{{end}}
+  <p><code class="secret" data-secret>{{.}}</code></p>
+</section>{{end}}
+
+<h2 class="subhead" id="keys">Keys</h2>
+{{if .Keys}}<ul class="cards">{{range .Keys}}<li>
+  <h3>{{.Name}} <span class="account">ends in {{.Hint}}</span></h3>
+  <p>{{if .Assistant}}For an AI assistant. It can never publish. {{end}}May: {{range $i, $s := .Scopes}}{{if $i}}, {{end}}{{$s}}{{end}}.</p>
+  <p class="when">Made {{date .Created}} by {{.CreatedBy}}. {{with .Used}}Last used {{day .}}.{{else}}Not used yet.{{end}}</p>
+  <form method="post" action="/developers/keys/{{.ID}}/stop">{{template "csrf" $p}}<button class="pill danger">Stop this key</button></form>
+</li>{{end}}</ul>{{else}}<p class="empty">No keys yet.</p>{{end}}
+
+<section class="panel">
+  <h2>Make a key</h2>
+  <form method="post" action="/developers/keys">{{template "csrf" $p}}
+    <label class="field">Name <input name="name" required maxlength="60" autocomplete="off" placeholder="Zapier" value="{{.Key.Name}}"></label>
+    <fieldset><legend>What it is for</legend>
+      <label class="check"><input type="radio" name="for" value="program"{{if not .Key.Assistant}} checked{{end}}> <span>A program or an automation tool</span></label>
+      <label class="check"><input type="radio" name="for" value="assistant"{{if .Key.Assistant}} checked{{end}}> <span>An AI assistant. It can read and write drafts, and a person approves what goes public</span></label>
+    </fieldset>
+    <fieldset><legend>What it may do</legend>
+      {{range .Scopes}}<label class="check"><input type="checkbox" name="scope" value="{{.Name}}"{{if .On}} checked{{end}}> <span>{{.Words}}</span></label>
+      {{end}}</fieldset>
+    <button class="pill">Make the key</button>
+  </form>
+</section>
+
+<h2 class="subhead" id="webhooks">Webhooks</h2>
+{{if .Webhooks}}<ul class="cards">{{range .Webhooks}}<li>
+  <h3><a href="/plugins/{{.ID}}">{{.Name}}</a></h3>
+  <p><span class="state s-{{.Status}}">{{.State}}</span></p>
+  {{range .Gives}}<p class="when">{{.}}</p>{{end}}
+</li>{{end}}</ul>{{else}}<p class="empty">No webhooks yet.</p>{{end}}
+
+<section class="panel">
+  <h2>Add a webhook</h2>
+  {{if .CanWebhooks}}<form method="post" action="/developers/webhooks">{{template "csrf" $p}}
+    <label class="field">Name <input name="name" required maxlength="60" autocomplete="off" placeholder="Post to our chat" value="{{.Hook.Label}}"></label>
+    <label class="field">Address to send to <input type="url" name="url" required autocomplete="off" spellcheck="false" placeholder="https://example.com/hook" value="{{.Hook.URL}}"></label>
+    <fieldset class="events"><legend>Send a message when</legend>
+      {{range .Events}}<label class="check"><input type="checkbox" name="event" value="{{.Name}}"{{if .On}} checked{{end}}> <span>{{.Words}} <code>{{.Name}}</code></span></label>
+      {{end}}</fieldset>
+    <button class="pill">Test it and add it</button>
+  </form>
+  <p class="when">Messages hold ids, never names, addresses or text. A program that needs more asks for it with a key.</p>
+  {{else}}<p>To add webhooks, set <code>HCI_SECRETS_KEY</code> (32 or more random characters) for the editor and the worker, then restart them.</p>{{end}}
+</section>
+
+<section class="panel">
+  <h2>Addresses</h2>
+  <p>With a key: <code>{{.API}}</code></p>
+  {{with $p.BlogURL}}<p>Published posts, for anybody and without a key: <code>{{.}}/api/v1</code></p>
+  <p>A small JavaScript client: <code>{{.}}/api/client.js</code></p>{{end}}
+  <p class="when"><a href="https://github.com/dhawalhost/hci/blob/main/docs/API.md">The API guide</a> has every address, and steps for Zapier and n8n.</p>
+</section>
+
+{{if .Stopped}}<details class="panel"><summary>Stopped keys</summary>
+<ul>{{range .Stopped}}<li>{{.Name}} <span class="when">ended in {{.Hint}}{{with .Revoked}}, stopped {{day .}}{{end}}</span></li>{{end}}</ul></details>{{end}}
+</div>{{end}}{{end}}
