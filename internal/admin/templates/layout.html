@@ -52,6 +52,7 @@
 {{block "body" .}}{{end}}
 </main>
 {{if .Effect}}<div class="effect" aria-hidden="true"><i></i><i></i><i></i></div>
+<script src="{{.Effect.Script}}"></script>
 {{end}}{{if .Email}}<script src="/palette.js"></script>{{end}}
 </body>
 </html>

@@ -46,6 +46,26 @@ test('let it snow', async ({ page, baseURL }, info) => {
       expect(soon).toBeLessThan(0.7);
     }
     await look('blog-settled');
+    // The pointer sweeps it away where it passes, and nowhere else.
+    await page.evaluate(() => document.getAnimations().filter((a) => a.animationName === 'effect-settle').forEach((a) => a.finish()));
+    const gap = (selector) => page.locator(selector).first().evaluate((e) => (e.style.getPropertyValue('--swept').match(/[\d.]+px [\d.]+%/g) || []).map((p) => p.split(' ').map(parseFloat)).slice(0, -1)); // the last is the corner below
+    const { width, height } = page.viewportSize();
+    expect(await gap('body')).toEqual([]);
+    await page.mouse.move(width * 0.3, 100);
+    await page.mouse.move(width * 0.3, height - 15);
+    await page.mouse.move(width * 0.5, height - 15, { steps: 4 });
+    await expect.poll(async () => (await gap('body')).find(([x]) => x >= width * 0.4)?.[1]).toBe(100);
+    expect((await gap('body')).filter(([x, depth]) => (x < width * 0.3 - 61 || x > width * 0.5 + 61) && depth > 0)).toEqual([]);
+    const button = page.locator('.signup button, .field-row button').first();
+    await button.scrollIntoViewIfNeeded();
+    const box = await button.boundingBox();
+    await page.mouse.move(box.x + 10, box.y - 30);
+    await page.mouse.move(box.x + 14, box.y - 3, { steps: 5 });
+    await expect.poll(async () => (await gap('.signup button, .field-row button')).some(([, depth]) => depth === 100)).toBe(true);
+    await page.screenshot({ path: info.outputPath('blog-swept.png'), animations: 'allow' });
+    // It comes back.
+    await page.evaluate(() => { const now = performance.now.bind(performance); performance.now = () => now() + 60000; });
+    await expect.poll(() => gap('body')).toEqual([]);
     await page.emulateMedia({ reducedMotion: 'reduce' });
     expect(await page.evaluate(() => getComputedStyle(document.body, '::after').content)).toBe('none');
     await expect(page.locator('.effect')).toBeHidden();

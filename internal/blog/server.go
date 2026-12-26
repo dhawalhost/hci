@@ -21,7 +21,7 @@ import (
 	"github.com/dhawalhost/hci/internal/social"
 )
 
-//go:embed templates/*.html static/style.css static/themes.css static/line.css static/options.css static/bricolage-1.ttf static/OFL.txt static/client.js static/effects/*.css static/effects/*.svg
+//go:embed templates/*.html static/style.css static/themes.css static/line.css static/options.css static/bricolage-1.ttf static/OFL.txt static/client.js static/effects/*.css static/effects/*.js static/effects/*.svg
 var files embed.FS
 
 const (
@@ -215,6 +215,7 @@ func NewHandler(site Site, store Store, log *slog.Logger, ping func(context.Cont
 	mux.HandleFunc("GET /indexnow/{file}", s.indexNowKey)
 	mux.HandleFunc("GET /style.css", s.style)
 	mux.HandleFunc("GET /effect", s.currentEffect)
+	mux.HandleFunc("GET /effect/script", s.currentEffectScript)
 	effectRoutes(mux)
 	// The number in the name changes when the file does, so it can be cached for good.
 	font, err := files.ReadFile("static/bricolage-1.ttf")
@@ -256,7 +257,7 @@ func NewHandler(site Site, store Store, log *slog.Logger, ping func(context.Cont
 }
 
 // secure sets headers that hold even if the renderer were to let markup through:
-// no scripts at all, styles only from this origin. The Line theme's typeface may
+// no scripts at all (but see Effect.Inline), styles only from this origin. The Line theme's typeface may
 // not be handed on, so it comes from its maker's own server.
 func secure(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -294,6 +295,9 @@ func (s *server) render(w http.ResponseWriter, r *http.Request, status int, name
 	var tried bool
 	p.Effect, tried = effect(r, p.Look.Effect)
 	p.Preview = p.Preview || tried
+	if p.Effect != nil && !p.Reading.Still {
+		w.Header().Set("Content-Security-Policy", p.Effect.allow(w.Header().Get("Content-Security-Policy")))
+	}
 	if p.Type == "" {
 		p.Type = "website"
 	}

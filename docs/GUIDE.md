@@ -146,7 +146,9 @@ Under More, Appearance:
   for less motion. Your other sites can follow the same switch: load the stylesheet `https://your-blog/effect`, which is
   empty when there is no effect, and add `<div class="effect" aria-hidden="true"><i></i><i></i><i></i></div>`. Snow also
   settles, little by little, on buttons, cards, cover pictures and the bottom of the window. On your other sites it lies on
-  `.button`, and on anything you give `class="ledge"` (`class="ledge wide"` for something wide).
+  `.button`, and on anything you give `class="ledge"` (`class="ledge wide"` for something wide). The pointer sweeps settled
+  snow away, and the gap fills again within a minute. For that, your other sites also load the script
+  `https://your-blog/effect/script`, empty when there is no effect.
 
 - **Theme:** Line (posts as stops on one flowing line, with a strand for each main topic; the default), Studio (a lead story over a grid), Journal (a quiet contents page by year), Notebook (dates, topics and series
   at a glance) or Dispatch (sign-up first). Preview one without choosing it. The theme in use has settings of its own, such
@@ -177,7 +179,7 @@ that browser are not counted. It lasts 30 days, or until you hide it.
 
 Readers get search, an archive, topic and series pages, light and dark colours and a larger text size (the Aa button at the top), RSS for the whole blog
 and for each topic, and a Markdown view of each post. Search engines get a sitemap, structured data and social previews;
-AI tools get `llms.txt`. The blog sends no scripts and sets no counting cookies.
+AI tools get `llms.txt`. The blog sends no scripts, except a small one of its own while an effect such as snow is on, and sets no counting cookies.
 Only a reader who signs in gets a cookie, to stay signed in.
 
 ## Newsletters

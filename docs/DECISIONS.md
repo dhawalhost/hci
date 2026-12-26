@@ -666,3 +666,8 @@ Items marked **[review]** need an owner ruling; they are not blocking.
      pull requests never count, and any doubt (main still running or failed, GitHub not answering) means the tests run.
      The image is still built again, because it carries the version. The cost: a release no longer gives a flaky test a second
      chance to show itself.
+217. **The pointer sweeps settled snow away, with the one script the blog has.** This narrows 210 and 215: a stylesheet cannot
+     remember where a pointer went. The script stands in the page and the security policy names its fingerprint, so only exactly
+     that text can run, and only on pages that show the effect; without one, or for a reader who turned it off, the policy
+     allows no scripts as before. It loads nothing, sends nothing and stores nothing, and the snow still falls and settles
+     without it. The editor serves it as a file. Other sites load `/effect/script`, so they run what the blog gives them.
