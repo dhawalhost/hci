@@ -7,7 +7,6 @@ import (
 	"net/http"
 	"net/http/cookiejar"
 	"net/url"
-	"regexp"
 	"strings"
 	"testing"
 )
@@ -34,7 +33,7 @@ func TestSnow(t *testing.T) {
 	_, home = d.read("/")
 	has(t, "blog", home, flakes, "Effects", "Hello")
 	hasNot(t, "blog", home, "noindex")
-	if _, css := d.read("/effect"); !strings.Contains(css, ".effect i") {
+	if _, css := d.read("/effect"); !strings.Contains(css, `--effect: "Snow"`) {
 		t.Errorf("for other sites: %q", css)
 	}
 	has(t, "editor", d.get("/appearance"), flakes, "/effects/snow.css?v=")
@@ -64,17 +63,6 @@ func TestSnow(t *testing.T) {
 		t.Errorf("the script for other sites and the editor: %d", code)
 	}
 	has(t, "editor", d.get("/appearance"), `<script src="/effects/snow.js?v=`)
-
-	// The drawings it asks for are there, on the blog and in the editor.
-	drawings := regexp.MustCompile(`/effects/[a-z-]+\.svg`).FindAllString(d.get("/effects/snow.css"), -1)
-	if len(drawings) < 4 {
-		t.Errorf("drawings: %v", drawings)
-	}
-	for _, at := range drawings {
-		if code, svg := d.read(at); code != 200 || !strings.HasPrefix(svg, "<svg") || d.get(at) != svg {
-			t.Errorf("%s: %d", at, code)
-		}
-	}
 
 	// A reader turns it off, and that lasts when they change something else.
 	u, _ := url.Parse(d.site)

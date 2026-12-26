@@ -671,3 +671,8 @@ Items marked **[review]** need an owner ruling; they are not blocking.
      that text can run, and only on pages that show the effect; without one, or for a reader who turned it off, the policy
      allows no scripts as before. It loads nothing, sends nothing and stores nothing, and the snow still falls and settles
      without it. The editor serves it as a file. Other sites load `/effect/script`, so they run what the blog gives them.
+218. **Snow is drawn by its script, not by the stylesheet.** This replaces 215 and what 210 and 217 say about a sheet that is whole
+     without a script. Snow that is ploughed, rolls into balls and can be thrown has to be drawn as it changes. Falling chips
+     are one canvas behind the page; each pile is a small canvas inside the thing it lies on, so it scrolls with it. The
+     drift along the bottom of the window is gone. Where scripts are off there is no snow, and nothing else changes. The rest of 217
+     stands: the script is let in by its fingerprint, only while the effect shows, and loads, sends and stores nothing.

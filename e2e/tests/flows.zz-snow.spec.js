@@ -9,6 +9,7 @@ test('let it snow', async ({ page, baseURL }, info) => {
     for (const [size, viewport] of Object.entries({ phone: { width: 390, height: 844 }, wide: { width: 1280, height: 800 } })) {
       await page.setViewportSize(viewport);
       await settle(page);
+      await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))); // the snow follows a new size in the next frame
       await noSidewaysScroll(page);
       await page.screenshot({ path: info.outputPath(`${name}-${size}.png`), animations: 'allow' });
     }
@@ -26,48 +27,74 @@ test('let it snow', async ({ page, baseURL }, info) => {
     await look('editor-switch');
     await page.goto(baseURL + '/?snow=1');
     await look('blog-snow');
-    // It falls, and links stay clickable through it.
-    const at = () => page.locator('.effect i').first().evaluate((e) => getComputedStyle(e).translate);
-    const before = await at();
-    await expect.poll(at).not.toBe(before);
-    // It settles: on a button, and along the bottom of the window, higher as time goes by. Neither catches a click.
-    const pile = (selector, pseudo) => page.locator(selector).first().evaluate((e, p) => {
-      const lies = e.getAnimations({ subtree: true }).find((a) => a.animationName === 'effect-settle' && a.effect.target === e && a.effect.pseudoElement === p);
-      const high = (s) => { lies.currentTime = s * 1000; return new DOMMatrix(getComputedStyle(e, p).transform).d; };
-      return [high(0), high(10), high(1000), getComputedStyle(e, p).pointerEvents];
-    }, pseudo);
-    await page.evaluate(() => document.getAnimations().filter((a) => a.animationName === 'effect-settle').forEach((a) => { a.currentTime = 9000; }));
-    await page.locator('.signup button, .field-row button').first().scrollIntoViewIfNeeded();
-    await look('blog-settling');
-    for (const [selector, pseudo] of [['.signup button, .field-row button', '::before'], ['body', '::after']]) {
-      const [start, soon, later, clicks] = await pile(selector, pseudo);
-      expect([start, later, clicks]).toEqual([0, 1, 'none']);
-      expect(soon).toBeGreaterThan(0.2);
-      expect(soon).toBeLessThan(0.7);
-    }
+    // How high the snow lies on something, in pixels, near its middle or at a share of its width.
+    const crust = (selector, share = 0.5) => page.locator(selector).first().evaluate((e, part) => {
+      const c = e.querySelector('.effect-pile');
+      if (!c) return -1;
+      const scale = c.width / c.offsetWidth, x = Math.round((e.getBoundingClientRect().left - c.getBoundingClientRect().left + e.offsetWidth * part) * scale);
+      const column = c.getContext('2d').getImageData(x, 0, 1, c.height).data;
+      return column.filter((_, i) => i % 4 === 3 && column[i] > 128).length / scale;
+    }, share);
+    // Time goes by faster for the snow than for the test.
+    const later = (seconds) => page.evaluate((s) => {
+      if (!window.later) {
+        const next = window.requestAnimationFrame.bind(window);
+        window.later = 0;
+        window.requestAnimationFrame = (f) => next((t) => f(t + window.later));
+      }
+      window.later += s * 1000;
+    }, seconds);
+    const drawn = () => page.locator('.effect canvas').evaluate((c) => c.toDataURL().length + c.toDataURL().slice(-400));
+    // It falls.
+    await expect(page.locator('.effect canvas')).toBeAttached();
+    const before = await drawn();
+    await expect.poll(drawn).not.toBe(before);
+    // It settles, higher as time goes by.
+    const button = '.signup button, .field-row button';
+    await page.locator(button).first().scrollIntoViewIfNeeded();
+    await expect.poll(() => crust(button)).toBeGreaterThan(1);
+    const early = await crust(button);
+    await later(0);
+    await page.waitForTimeout(100);
+    await later(90);
+    await expect.poll(() => crust(button)).toBeGreaterThan(early + 3);
     await look('blog-settled');
-    // The pointer sweeps it away where it passes, and nowhere else.
-    await page.evaluate(() => document.getAnimations().filter((a) => a.animationName === 'effect-settle').forEach((a) => a.finish()));
-    const gap = (selector) => page.locator(selector).first().evaluate((e) => (e.style.getPropertyValue('--swept').match(/[\d.]+px [\d.]+%/g) || []).map((p) => p.split(' ').map(parseFloat)).slice(0, -1)); // the last is the corner below
-    const { width, height } = page.viewportSize();
-    expect(await gap('body')).toEqual([]);
-    await page.mouse.move(width * 0.3, 100);
-    await page.mouse.move(width * 0.3, height - 15);
-    await page.mouse.move(width * 0.5, height - 15, { steps: 4 });
-    await expect.poll(async () => (await gap('body')).find(([x]) => x >= width * 0.4)?.[1]).toBe(100);
-    expect((await gap('body')).filter(([x, depth]) => (x < width * 0.3 - 61 || x > width * 0.5 + 61) && depth > 0)).toEqual([]);
-    const button = page.locator('.signup button, .field-row button').first();
-    await button.scrollIntoViewIfNeeded();
-    const box = await button.boundingBox();
-    await page.mouse.move(box.x + 10, box.y - 30);
-    await page.mouse.move(box.x + 14, box.y - 3, { steps: 5 });
-    await expect.poll(async () => (await gap('.signup button, .field-row button')).some(([, depth]) => depth === 100)).toBe(true);
-    await page.screenshot({ path: info.outputPath('blog-swept.png'), animations: 'allow' });
-    // It comes back.
-    await page.evaluate(() => { const now = performance.now.bind(performance); performance.now = () => now() + 60000; });
-    await expect.poll(() => gap('body')).toEqual([]);
+    // The pointer ploughs it off, and what was not touched stays.
+    await page.locator(button).first().scrollIntoViewIfNeeded();
+    const box = await page.locator(button).first().boundingBox();
+    const high = await crust(button, 0.8);
+    await page.mouse.move(box.x + 4, box.y - 40);
+    await page.mouse.move(box.x + 4, box.y - 3);
+    for (let x = 4; x < box.width * 0.45; x += 5) { await page.mouse.move(box.x + x, box.y - 3); await page.waitForTimeout(16); }
+    await expect.poll(() => crust(button, 0.25)).toBeLessThan(4);
+    expect(await crust(button, 0.8)).toBeGreaterThan(high - 1);
+    await page.mouse.move(box.x + box.width * 0.45, box.y - 90);
+    await page.screenshot({ path: info.outputPath('blog-ploughed.png'), animations: 'allow' });
+    // It rolled a ball, which can be picked up and thrown. Clicks elsewhere are left alone.
+    const cursor = () => page.evaluate(() => document.documentElement.style.cursor);
+    const find = async () => {
+      for (let y = box.y - 44; y < box.y; y += 4) for (let x = box.x + box.width * 0.4; x < box.x + box.width; x += 4) {
+        await page.mouse.move(x, y);
+        await page.waitForTimeout(20);
+        if (await cursor() === 'grab') return true;
+      }
+      return false;
+    };
+    expect(await find()).toBe(true);
+    await page.mouse.down();
+    await expect.poll(cursor).toBe('grabbing');
+    await expect(page.locator('.effect-bits')).toBeAttached();
+    await page.mouse.move(box.x + 200, box.y - 200, { steps: 5 });
+    await page.mouse.up();
+    await expect.poll(cursor).toBe('');
+    await expect(page.locator('.effect-bits')).toHaveCount(0); // it came down and is gone
+    // The gap fills again.
+    await later(90);
+    await expect.poll(() => crust(button, 0.25)).toBeGreaterThan(6);
+    // Links and buttons work under it.
+    expect(await page.locator('.effect-pile').first().evaluate((e) => getComputedStyle(e).pointerEvents)).toBe('none');
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    expect(await page.evaluate(() => getComputedStyle(document.body, '::after').content)).toBe('none');
+    await expect(page.locator('.effect-pile')).toHaveCount(0);
     await expect(page.locator('.effect')).toBeHidden();
     await page.emulateMedia({ reducedMotion: 'no-preference', colorScheme: 'dark' });
     await look('blog-snow-dark');

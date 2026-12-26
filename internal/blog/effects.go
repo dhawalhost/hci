@@ -5,17 +5,15 @@ import (
 	"encoding/base64"
 	"errors"
 	"html/template"
-	"io/fs"
 	"net/http"
-	"path"
 	"slices"
 	"time"
 )
 
 // Effect is something that moves over or behind the pages, on top of any theme.
 // It is one stylesheet for <div class="effect"><i></i><i></i><i></i></div>. A new
-// one needs a file in static/effects and a line in Effects. A small script may
-// answer the pointer; the effect must be whole without it.
+// one needs a file in static/effects and a line in Effects. Its script draws
+// inside that element, and stops while it is hidden.
 type Effect struct {
 	Key, Name string
 	Season    string // the days it is for, in words
@@ -101,19 +99,6 @@ func effect(r *http.Request, c EffectChoice) (e *Effect, preview bool) {
 }
 
 func effectRoutes(mux *http.ServeMux) {
-	// Drawings a stylesheet asks for. Their names do not change with what is in them, so they are kept for a day only.
-	pictures, _ := fs.Glob(files, "static/effects/*.svg")
-	for _, name := range pictures {
-		b, err := files.ReadFile(name)
-		if err != nil {
-			panic(err) // embedded at build time
-		}
-		mux.HandleFunc("GET /effects/"+path.Base(name), func(w http.ResponseWriter, _ *http.Request) {
-			w.Header().Set("Content-Type", "image/svg+xml")
-			w.Header().Set("Cache-Control", "public, max-age=86400")
-			_, _ = w.Write(b)
-		})
-	}
 	for _, e := range Effects {
 		mux.HandleFunc("GET /effects/"+e.Key+".css", func(w http.ResponseWriter, _ *http.Request) {
 			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
