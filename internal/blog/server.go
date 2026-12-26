@@ -21,7 +21,7 @@ import (
 	"github.com/dhawalhost/hci/internal/social"
 )
 
-//go:embed templates/*.html static/style.css static/themes.css static/line.css static/options.css static/bricolage-1.ttf static/OFL.txt static/client.js static/effects/*.css
+//go:embed templates/*.html static/style.css static/themes.css static/line.css static/options.css static/bricolage-1.ttf static/OFL.txt static/client.js static/effects/*.css static/effects/*.svg
 var files embed.FS
 
 const (

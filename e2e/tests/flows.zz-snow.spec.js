@@ -30,7 +30,24 @@ test('let it snow', async ({ page, baseURL }, info) => {
     const at = () => page.locator('.effect i').first().evaluate((e) => getComputedStyle(e).translate);
     const before = await at();
     await expect.poll(at).not.toBe(before);
+    // It settles: on a button, and along the bottom of the window, higher as time goes by. Neither catches a click.
+    const pile = (selector, pseudo) => page.locator(selector).first().evaluate((e, p) => {
+      const lies = e.getAnimations({ subtree: true }).find((a) => a.animationName === 'effect-settle' && a.effect.target === e && a.effect.pseudoElement === p);
+      const high = (s) => { lies.currentTime = s * 1000; return new DOMMatrix(getComputedStyle(e, p).transform).d; };
+      return [high(0), high(10), high(1000), getComputedStyle(e, p).pointerEvents];
+    }, pseudo);
+    await page.evaluate(() => document.getAnimations().filter((a) => a.animationName === 'effect-settle').forEach((a) => { a.currentTime = 9000; }));
+    await page.locator('.signup button, .field-row button').first().scrollIntoViewIfNeeded();
+    await look('blog-settling');
+    for (const [selector, pseudo] of [['.signup button, .field-row button', '::before'], ['body', '::after']]) {
+      const [start, soon, later, clicks] = await pile(selector, pseudo);
+      expect([start, later, clicks]).toEqual([0, 1, 'none']);
+      expect(soon).toBeGreaterThan(0.2);
+      expect(soon).toBeLessThan(0.7);
+    }
+    await look('blog-settled');
     await page.emulateMedia({ reducedMotion: 'reduce' });
+    expect(await page.evaluate(() => getComputedStyle(document.body, '::after').content)).toBe('none');
     await expect(page.locator('.effect')).toBeHidden();
     await page.emulateMedia({ reducedMotion: 'no-preference', colorScheme: 'dark' });
     await look('blog-snow-dark');

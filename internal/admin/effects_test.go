@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"net/http/cookiejar"
 	"net/url"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -34,6 +35,17 @@ func TestSnow(t *testing.T) {
 	hasNot(t, "while writing", d.get("/new"), flakes)
 	if css := d.get("/effects/snow.css"); !strings.Contains(css, "prefers-reduced-motion") {
 		t.Errorf("the editor's stylesheet: %q", css)
+	}
+
+	// The drawings it asks for are there, on the blog and in the editor.
+	drawings := regexp.MustCompile(`/effects/[a-z-]+\.svg`).FindAllString(d.get("/effects/snow.css"), -1)
+	if len(drawings) < 4 {
+		t.Errorf("drawings: %v", drawings)
+	}
+	for _, at := range drawings {
+		if code, svg := d.read(at); code != 200 || !strings.HasPrefix(svg, "<svg") || d.get(at) != svg {
+			t.Errorf("%s: %d", at, code)
+		}
 	}
 
 	// A reader turns it off, and that lasts when they change something else.

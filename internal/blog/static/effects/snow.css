@@ -65,4 +65,30 @@
   radial-gradient(circle at 566px 860px, #fff 2.7px, var(--rim) 3.3px, transparent 5.6px); }
 @keyframes effect-fall { to { translate: 0 var(--tile); } }
 @keyframes effect-sway { from { transform: translateX(-2.5rem); } to { transform: translateX(2.5rem); } }
+
+/* It settles. A cap grows on whatever has a top edge to hold it, and a drift
+   along the bottom of the window. Nothing is measured or counted: each pile
+   rises slowly from the moment the page opens. Another site can mark something
+   with class="ledge" to let snow lie on it. It goes when .effect is hidden. */
+@media screen and (prefers-reduced-motion: no-preference) {
+  body:has(.effect:not([hidden])) {
+    padding-bottom: 3rem; /* so the drift hides no last line */
+    /* buttons */
+    & :is(.button:not(.quiet), .toggle, .pill:not(.quiet), :is(.signup, .field-row, .choices) button, :is(.theme-line, .admin) .topics a, .ledge) { --pile: url("/effects/snow-cap.svg"); --slice: 24; --end: 24px; --high: 16px; --sunk: 6px; }
+    /* cards and pictures */
+    & :is(.picked-panel, .notice, .prose .product, .prose form.signup, figure.cover, .ledge.wide) { --pile: url("/effects/snow-bank.svg"); --slice: 32; --end: 32px; --high: 24px; --sunk: 8px; }
+    /* lines across a page */
+    & :is(.panel, footer.site) { --pile: url("/effects/snow-line.svg"); --slice: 90; --end: 90px; --high: 18px; --sunk: 3px; --side: 0; }
+    & figure.cover { --side: 1.9rem; }
+    & :where(.button:not(.quiet), .toggle, .pill:not(.quiet), :is(.signup, .field-row, .choices) button, :is(.theme-line, .admin) .topics a, .ledge, .picked-panel, .notice, .prose .product, .prose form.signup, figure.cover, .ledge.wide, .panel, footer.site) { position: relative; }
+    & :is(.button:not(.quiet), .toggle, .pill:not(.quiet), :is(.signup, .field-row, .choices) button, :is(.theme-line, .admin) .topics a, .ledge, .picked-panel, .notice, .prose .product, .prose form.signup, figure.cover, .ledge.wide, .panel, footer.site)::before {
+      content: ""; position: absolute; z-index: 1; inset: auto var(--side, .4rem) calc(100% - var(--sunk)); height: var(--high); pointer-events: none;
+      border: 0 solid transparent; border-image: var(--pile) 0 var(--slice) fill / 0 var(--end) / 0 round;
+      transform-origin: 50% calc(100% - var(--sunk)); animation: effect-settle 100s linear both; }
+    & :nth-child(even)::before { animation-duration: 135s; }
+    &::after { content: ""; position: fixed; z-index: var(--effect-layer, 2); inset: auto 0 0; height: clamp(2.25rem, 6.5vh, 3.25rem); pointer-events: none;
+      background: url("/effects/snow-drift.svg") 50% 100% / 1440px 100% repeat-x; transform-origin: 50% 100%; animation: effect-settle 200s linear both; }
+  }
+}
+@keyframes effect-settle { from { transform: scaleY(0); } 5% { transform: scaleY(.3); } 40% { transform: scaleY(.7); } to { transform: none; } }
 @media (prefers-reduced-motion: reduce), print { .effect { display: none; } }
