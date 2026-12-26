@@ -661,3 +661,8 @@ Items marked **[review]** need an owner ruling; they are not blocking.
      its rule against scripts and other sites get it from the same stylesheet. The cost: piles do not grow flake by flake, and
      start again on the next page. The drift lies over the page, not behind it, because words on top of white snow could not
      be read in dark mode. The page gets room below, so the drift hides no last line.
+216. **A release does not repeat tests that passed.** A tag points at a commit already on `main`, so its run looks for a finished,
+     successful CI run of a push to `main` with the same commit, and skips the tests and race checks if there is one. Runs from
+     pull requests never count, and any doubt (main still running or failed, GitHub not answering) means the tests run.
+     The image is still built again, because it carries the version. The cost: a release no longer gives a flaky test a second
+     chance to show itself.

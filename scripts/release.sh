@@ -31,7 +31,7 @@ tag)
   git tag -a "$version" -m "$version"
   echo "Tagged $version at $(git rev-parse --short HEAD) (latest before: ${latest:-none})."
   echo "Next: git push origin $version"
-  echo "CI then tests it, builds the image and puts it live."
+  echo "CI then builds the image and puts it live. It tests first, unless main already passed on this commit."
   ;;
 deploy)
   git rev-parse -q --verify "refs/tags/$version" >/dev/null || { echo "$version is not tagged here" >&2; exit 1; }

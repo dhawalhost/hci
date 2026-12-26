@@ -1,13 +1,40 @@
 name: ci
 # Pushes to main publish an image tagged with the commit. A tag v0.x.x also publishes
-# the image under that version, creates a GitHub release and rolls it out.
+# the image under that version, creates a GitHub release and rolls it out. When main
+# already passed on the same commit, the tag does not run the same tests again.
 on:
   push:
     branches: ['**']
     tags: ['v0.*.*']
   pull_request:
 jobs:
+  # Only for tags. Any doubt, such as main still running or GitHub not answering, means the tests run.
+  tested:
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+    outputs:
+      passed: ${{ steps.main.outputs.passed }}
+    steps:
+      - name: Look for a run on main that passed for this commit
+        id: main
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # Pushes to main only: a pull request from someone else must never count.
+          run=$(gh api -X GET "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs" \
+            -f head_sha="$GITHUB_SHA" -f branch=main -f event=push -f status=success \
+            --jq '.workflow_runs[0].html_url // empty') || run=""
+          if [[ "$run" == https://* ]]; then
+            echo "passed=true" >> "$GITHUB_OUTPUT"
+            echo "Tests and race checks already passed on main: $run" | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo "No finished, successful run on main for this commit; running the tests here."
+          fi
   test:
+    needs: [tested]
+    if: ${{ !cancelled() && needs.tested.outputs.passed != 'true' }}
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -26,6 +53,8 @@ jobs:
       - run: go run honnef.co/go/tools/cmd/staticcheck@latest ./...
       - run: go test -count=1 ./...
   race:
+    needs: [tested]
+    if: ${{ !cancelled() && needs.tested.outputs.passed != 'true' }}
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -42,8 +71,12 @@ jobs:
         with: { go-version-file: go.mod }
       - run: go test -race -count=1 ./...
   image:
-    needs: [test, race]
-    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v0.'))
+    needs: [tested, test, race]
+    # !cancelled() lets this run after skipped tests, so what must have passed is spelled out.
+    if: >-
+      ${{ !cancelled()
+      && (needs.tested.outputs.passed == 'true' || (needs.test.result == 'success' && needs.race.result == 'success'))
+      && github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v0.')) }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -82,7 +115,8 @@ jobs:
             org.opencontainers.image.version=${{ env.VERSION }}
   release:
     needs: [image]
-    if: startsWith(github.ref, 'refs/tags/v0.')
+    # GitHub also skips a job when one further back was skipped, unless its condition says otherwise.
+    if: ${{ !cancelled() && needs.image.result == 'success' && startsWith(github.ref, 'refs/tags/v0.') }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -93,6 +127,7 @@ jobs:
         run: gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes --title "$GITHUB_REF_NAME"
   rollout:
     needs: [release] # a second run of an old tag stops there, so it cannot put an old version back
+    if: ${{ !cancelled() && needs.release.result == 'success' }}
     permissions:
       contents: write
       packages: read

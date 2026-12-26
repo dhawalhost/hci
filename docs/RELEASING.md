@@ -44,7 +44,10 @@ scripts/release.sh tag v0.2.0       # checks main is clean, pushed and newer; cr
 git push origin v0.2.0              # puts it live, if the tests and race checks pass
 ```
 
-Pushing the tag is the whole release. CI tests it, builds `ghcr.io/dhawalhost/hci:v0.2.0`, creates the GitHub release,
+Wait for CI on `main` to pass before pushing the tag: the release then uses that result and does not run the same tests
+again. A tag pushed earlier still works; it runs them itself.
+
+Pushing the tag is the whole release. CI makes sure the commit is tested, builds `ghcr.io/dhawalhost/hci:v0.2.0`, creates the GitHub release,
 then `.github/workflows/rollout.yml` runs `scripts/release.sh deploy` and commits `chore(deploy): release v0.2.0` to
 `main`. Argo CD rolls that out and runs the migrations. Run `git pull` afterwards. If any step fails, the cluster keeps
 running the version it has.
