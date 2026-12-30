@@ -123,10 +123,10 @@ func TestReaders(t *testing.T) {
 	}
 	mail := box.sent[0]
 	links := regexp.MustCompile(regexp.QuoteMeta(d.site)+`(/l/[a-z2-7]{16})"`).FindAllStringSubmatch(mail.HTML, -1)
-	if len(links) != 2 || !strings.Contains(mail.HTML, `href="mailto:x@example.com"`) || strings.Contains(mail.Unsubscribe, "/l/") || !strings.Contains(mail.HTML, "/unsubscribe?letter=") {
+	if len(links) != 3 || !strings.Contains(mail.HTML, `href="mailto:x@example.com"`) || strings.Contains(mail.Unsubscribe, "/l/") || !strings.Contains(mail.HTML, "/unsubscribe?letter=") {
 		t.Fatalf("links: %v in %s", links, mail.HTML)
 	}
-	for i, want := range []string{"https://example.com/a?b=1&c=2", d.site + "/archive?ref=newsletter"} {
+	for i, want := range []string{"https://example.com/a?b=1&c=2", d.site + "/archive?ref=newsletter", d.site + "/posts/counted?ref=newsletter"} {
 		if res := d.visit(links[i][1], "203.0.113.2", phone); res.StatusCode != 302 || res.Header.Get("Location") != want {
 			t.Errorf("link %d: %d %s", i, res.StatusCode, res.Header.Get("Location"))
 		}
@@ -135,7 +135,7 @@ func TestReaders(t *testing.T) {
 	if res := d.visit(links[0][1], "203.0.113.9", "Mozilla/5.0 SafeLinksBot"); res.StatusCode != 302 {
 		t.Errorf("a scanner is sent on too: %d", res.StatusCode)
 	}
-	if n := d.number(`SELECT count(*) FROM newsletter_clicks`); n != 2 {
+	if n := d.number(`SELECT count(*) FROM newsletter_clicks`); n != 3 {
 		t.Errorf("clicks: %d", n)
 	}
 	if res := d.visit("/l/aaaaaaaaaaaaaaaa", "203.0.113.2", phone); res.StatusCode != 404 {

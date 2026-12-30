@@ -82,6 +82,10 @@ test('sign up, confirm, get a post by email, unsubscribe', async ({ page, reques
   await expect.poll(async () => (await inbox(request, reader)).length, { timeout: 10000 }).toBe(2);
   const [, post] = await inbox(request, reader);
   expect(post.Subject).toBe('Leases, not locks');
+  // The email has the start of the post, and its button leads to the rest on the blog.
+  await page.goto(post.HTML.match(/<a [^>]*href="([^"]+)"[^>]*>Continue reading</)[1].replaceAll('&amp;', '&'));
+  await expect(page).toHaveURL(/\/posts\/[^/]+\?ref=newsletter$/);
+  await expect(page.getByRole('heading', { name: 'Leases, not locks', level: 1 })).toBeVisible();
   await page.goto(post.Unsubscribe);
   await page.getByRole('button', { name: 'Unsubscribe' }).click();
   await expect(page.getByRole('heading', { name: 'You are unsubscribed' })).toBeVisible();

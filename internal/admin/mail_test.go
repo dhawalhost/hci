@@ -110,7 +110,8 @@ func TestNewslettersAndEmailingAPost(t *testing.T) {
 		"font", "sans", "own_accent", "1", "accent", "#1d5c43", "show_name", "1", "feedback", "1", "footer", "Written in Pune."); code != 200 {
 		t.Fatalf("design: %d %s", code, page)
 	}
-	has(t, "preview", d.get(at+"/preview"), "Written in Pune.", "#1d5c43", "Segoe UI")
+	has(t, "preview", d.get(at+"/preview"), "Written in Pune.", "#1d5c43", "Segoe UI", "Continue reading</a>")
+	hasNot(t, "preview", d.get(at+"/preview"), "The rest of the post")
 
 	// Readers choose on the blog; the owner asks for a name.
 	d.post("/newsletters/settings", "ask_name", "1", "blocked", "spam.example", "alert_to", "owner@example.com")
@@ -130,6 +131,19 @@ func TestNewslettersAndEmailingAPost(t *testing.T) {
 	view := d.get(mail + "/view?newsletter=" + weekly)
 	has(t, "preview", view, "Hi Ada, only you see this.", "#1d5c43")
 	hasNot(t, "preview", view, "<form", "Join")
+
+	// On the blog it is read there; only by email it is whole, and so it is if the newsletter says so.
+	has(t, "opening", view, "Read it on the blog</a>")
+	has(t, "email page", page, "a button to read on at the blog")
+	alone := d.get(mail + "?how=only&newsletter=" + weekly)
+	has(t, "only by email", alone, "how=only", "because the blog does not show it")
+	hasNot(t, "only by email", d.get(mail+"/view?how=only&newsletter="+weekly), "Read it on the blog")
+	d.post("/newsletters/"+weekly, "name", "Weekly", "sends", "whole", "offered", "1", "from_name", "Dhawal", "reply_to", "me@example.com",
+		"own_accent", "1", "accent", "#1d5c43", "show_name", "1", "feedback", "1")
+	hasNot(t, "whole", d.get(mail+"/view?newsletter="+weekly), "Read it on the blog</a>")
+	has(t, "whole", d.get(mail+"?newsletter="+weekly), "The email has the whole post.")
+	d.post("/newsletters/"+weekly, "name", "Weekly", "sends", "opening", "offered", "1", "from_name", "Dhawal", "reply_to", "me@example.com",
+		"own_accent", "1", "accent", "#1d5c43", "show_name", "1", "feedback", "1")
 
 	// A test goes to the owner alone.
 	d.post(mail, "do", "test", "newsletter", weekly, "subject", "News for {name}")

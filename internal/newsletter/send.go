@@ -228,11 +228,15 @@ func (s *Sender) posts(ctx context.Context) error {
 func (s *Sender) compose(ctx context.Context, ws, issue string, n Newsletter, l Letter) Draft {
 	d := Compose(s.site(), n, l)
 	body, err := s.counted(ctx, ws, issue, d.body)
+	more := ""
+	if err == nil {
+		more, err = s.counted(ctx, ws, issue, d.more)
+	}
 	if err != nil {
 		// The email matters more than the figure.
 		s.Log.WarnContext(ctx, "links not counted", "post", issue, "err", err.Error())
 		return d
 	}
-	d.body = body
+	d.body, d.more = body, more
 	return d
 }

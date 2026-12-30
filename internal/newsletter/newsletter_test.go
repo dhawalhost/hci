@@ -155,7 +155,7 @@ func TestSignUpConfirmSendUnsubscribe(t *testing.T) {
 		t.Fatalf("post sent %d times", len(mailbox.got)-1)
 	}
 	m := mailbox.got[1]
-	if m.Subject != "Héllo" || !strings.Contains(m.HTML, `src="https://blog.test/media/a.png"`) || !strings.Contains(m.Unsubscribe, token) {
+	if m.Subject != "Héllo" || strings.Contains(m.HTML, "/media/a.png") || !strings.Contains(m.HTML, "Read it on the blog</a>") && !strings.Contains(m.HTML, "Continue reading</a>") || !strings.Contains(m.Unsubscribe, token) {
 		t.Fatalf("post mail: %+v", m)
 	}
 	if i, found, err := list.Issue(ctx, ws, post, ""); err != nil || !found || i.Sent != 1 {

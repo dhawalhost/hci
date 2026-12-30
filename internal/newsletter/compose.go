@@ -52,11 +52,29 @@ type Draft struct {
 	news   Newsletter
 	letter Letter
 	body   string // styled
+	lede   string // the summary, when only the opening is sent
+	more   string // the button that leads to the rest; empty: all of it is here
 }
 
-// Compose puts a letter in a newsletter's design.
+// Compose puts a letter in a newsletter's design. A post that is on the blog is
+// cut to its opening, so that it is read there, unless the newsletter says
+// otherwise. One that is only an email is always whole.
 func Compose(site Site, n Newsletter, l Letter) Draft {
-	return Draft{site: site, news: n, letter: l, body: styled(l.HTML, site, n.Design)}
+	d := Draft{site: site, news: n, letter: l}
+	if l.URL != "" && !n.Design.Whole {
+		start, cut := opening(l.HTML)
+		l.HTML = start
+		if about := oneLine(l.Description); about != "" && !strings.HasPrefix(oneLine(plainText(start)), about) {
+			d.lede = `<p style="margin:0 0 18px;color:#444444;font-size:19px;line-height:1.5">` + html.EscapeString(about) + `</p>`
+		}
+		words := "Continue reading"
+		if !cut {
+			words = "Read it on the blog"
+		}
+		d.more = styled(`<p><a class="button" href="`+html.EscapeString(l.URL)+`">`+words+`</a></p>`, site, n.Design)
+	}
+	d.body = styled(l.HTML, site, n.Design)
+	return d
 }
 
 var (
@@ -128,7 +146,7 @@ func (d Draft) For(to, name, token string, keys []string) Message {
 	} else {
 		body += `<p style="margin:0 0 18px"><strong>` + content.RestNote(l.Access) + `</strong></p>`
 	}
-	body = personal(ownedblog.Resolve(body, keys), name)
+	body = d.lede + personal(ownedblog.Resolve(body, keys), name) + d.more
 	b.WriteString(body)
 	b.WriteString(`<hr style="margin:32px 0 16px;border:0;border-top:1px solid #dddddd"><div style="color:#666666;font-size:14px">`)
 	if l.Issue != "" && !n.Design.NoFeedback {
@@ -145,7 +163,7 @@ func (d Draft) For(to, name, token string, keys []string) Message {
 	if l.Title != "" {
 		t.WriteString(l.Title + "\n\n")
 	}
-	if l.URL != "" {
+	if l.URL != "" && d.more == "" {
 		t.WriteString("Read it on the blog: " + l.URL + "\n\n")
 	}
 	t.WriteString(plainText(body) + "\n")

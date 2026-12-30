@@ -199,6 +199,11 @@ to get and one to unsubscribe. Leaving one newsletter keeps the others; leaving 
 2. Look at the computer and phone previews, and send a test to yourself.
 3. Send now or at a time. If the post is not on the blog yet, publish it and email it together, or send it only by email.
 
+**What the email holds.** The summary, about the first 80 words and a **Continue reading** button that leads to the post, so
+that it is read on your blog. The report counts how many pressed it. Headings, pictures and code are left out of the
+opening; blocks for emails only are always in. To send whole posts instead, open the newsletter under Subscribers,
+Newsletters and choose **The whole post**. A post sent only by email is always whole.
+
 A post goes out by email once and cannot be called back. If it is on the blog, the version there is what is emailed. A
 wrong link can still be fixed afterwards: emails already sent lead to the new address. `{name}` becomes the reader's name,
 and `{name, "friend"}` says "friend" when there is none.
@@ -238,7 +243,8 @@ name, their newsletters and whether to hear of answers to their comments, sign o
 **A post for members.** In the editor, under **Who can read it**, choose members, or members with one of your labels. Put
 **End of the public part** where everybody should stop. Without it, others see only the title and summary. Search, feeds, the
 Markdown view and copies in other places get the public part only. Publish again after changing who can read a post.
-Members get the whole post by email.
+The email shows members its opening like any other, and the button asks them to sign in. If the newsletter sends whole
+posts, members get the whole post by email.
 
 **A part for some readers.** The blocks in the table above show or hide a part in any post. To aim a call to action at a
 group, put a button in one. **Preview** can show the post as a visitor, a member or a member with a label.

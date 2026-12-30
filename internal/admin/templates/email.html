@@ -19,12 +19,13 @@
   {{template "mailchoice" .Mail}}
   <p class="actions"><button class="pill" name="do" value="look" formnovalidate>Update the preview</button> <button class="pill" name="do" value="test" formnovalidate>Send a test to me</button></p>
   <p class="hint">Reaches {{num .Reach}} confirmed reader{{if ne .Reach 1}}s{{end}}. {{.Size}} KB.</p>
+  <p class="hint">{{if .Only}}The email has the whole post, because the blog does not show it.{{else if .Whole}}The email has the whole post.{{else}}The email has the summary, the first lines and a button to read on at the blog.{{end}}{{if not .Only}} You choose this for each newsletter, under Subscribers.{{end}}</p>
   {{if .Long}}<p class="problem">Gmail cuts emails off at about 102 KB. Readers will see the start and a link to the rest.</p>{{end}}
   {{if .Behind}}<p class="problem">Your blog has an older version, and that is what is emailed. Publish the changes first to send them.</p>{{end}}
   {{if or (not .Plan) .Plan.Problem}}{{if .Reach}}<div class="panel">
   {{if .Mail.Post}}<p>The post is on your blog. The email links to it.</p>
-  {{else}}<fieldset><legend>Where</legend>{{if .Blog}}<label class="check"><input type="radio" name="how" value="both" checked> Publish it on the blog and email it</label>{{end}}
-  <label class="check"><input type="radio" name="how" value="only"{{if not .Blog}} checked{{end}}> Only by email. The blog does not show it</label></fieldset>{{end}}
+  {{else}}<fieldset><legend>Where</legend>{{if .Blog}}<label class="check"><input type="radio" name="how" value="both"{{if not .Only}} checked{{end}}> Publish it on the blog and email it</label>{{end}}
+  <label class="check"><input type="radio" name="how" value="only"{{if .Only}} checked{{end}}> Only by email. The blog does not show it</label></fieldset>{{end}}
   <label class="check"><input type="checkbox" name="sure" value="1"> I checked the preview. An email cannot be taken back</label>
   <p><button class="pill hot" name="do" value="send">Send to {{num .Reach}} now</button></p>
   <label class="field">Or later, day and time <span id="zonename">(UTC)</span> <input type="datetime-local" name="at"></label>

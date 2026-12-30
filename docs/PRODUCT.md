@@ -8,7 +8,7 @@ Content has an identity and lifecycle independent of the platform where it lives
 
 **Write once. Live everywhere. Know what drifted.**
 
-## Where it stands (v0.25.0, December 2026)
+## Where it stands (v0.26.0, December 2026)
 A working blog, editor and newsletter for one author, self-hosted. See the [guide](GUIDE.md) for what it does and the
 [Ghost comparison](GHOST_FEATURES.md) for what is missing.
 

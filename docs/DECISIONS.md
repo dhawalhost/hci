@@ -676,3 +676,7 @@ Items marked **[review]** need an owner ruling; they are not blocking.
      are one canvas behind the page; each pile is a small canvas inside the thing it lies on, so it scrolls with it. The
      drift along the bottom of the window is gone. Where scripts are off there is no snow, and nothing else changes. The rest of 217
      stands: the script is let in by its fingerprint, only while the effect shows, and loads, sends and stores nothing.
+219. **An email shows the opening of a post and leads to the blog.** This narrows 138: the snapshot is still the whole text, but what
+     is sent is the summary, about 80 words and a button, so that posts are read on the blog. Each newsletter can send whole
+     posts instead. A post that is only an email is always whole, since there is nowhere to read on. The email is cut when it is
+     sent, after the marks for members, so nothing more is shown to anybody than before.

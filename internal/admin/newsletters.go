@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/dhawalhost/hci/internal/adapters/ownedblog"
 	"github.com/dhawalhost/hci/internal/files"
 	"github.com/dhawalhost/hci/internal/identity"
 	"github.com/dhawalhost/hci/internal/media"
@@ -219,7 +220,7 @@ func (s *server) saveNewsletter(w http.ResponseWriter, r *http.Request, sess ses
 	n := old
 	n.Name, n.About, n.FromName, n.ReplyTo = oneLineOf(r, "name"), oneLineOf(r, "about"), oneLineOf(r, "from_name"), strings.TrimSpace(r.PostForm.Get("reply_to"))
 	n.Offered = old.Main || r.PostForm.Get("offered") != ""
-	n.Design = newsletter.Design{Font: r.PostForm.Get("font"), HideName: r.PostForm.Get("show_name") == "", Cover: r.PostForm.Get("cover") != "",
+	n.Design = newsletter.Design{Font: r.PostForm.Get("font"), HideName: r.PostForm.Get("show_name") == "", Cover: r.PostForm.Get("cover") != "", Whole: r.PostForm.Get("sends") == "whole",
 		NoFeedback: r.PostForm.Get("feedback") == "", Footer: strings.TrimSpace(r.PostForm.Get("footer"))}
 	if r.PostForm.Get("own_accent") != "" {
 		n.Design.Accent = strings.ToLower(r.PostForm.Get("accent"))
@@ -257,6 +258,10 @@ const samplePost = `This is how the text of a post looks, with [a link](https://
 > Something worth a second look.
 
 [Read more](https://example.com "button")
+
+## A heading
+
+The rest of the post comes here.
 `
 
 func (s *server) previewNewsletter(w http.ResponseWriter, r *http.Request, sess session) {
@@ -266,9 +271,8 @@ func (s *server) previewNewsletter(w http.ResponseWriter, r *http.Request, sess 
 		s.done(w, r, sess, err, "")
 		return
 	}
-	step := newsletter.Step{Subject: "Your latest post", Body: samplePost}
-	l := step.Letter()
-	l.Title, l.URL, l.Issue = "Your latest post", s.mailSite().Base+"/", "sample"
+	l := newsletter.Letter{Subject: "Your latest post", Title: "Your latest post", Description: "The summary of the post, in a sentence or two.",
+		HTML: ownedblog.RenderMailMarkdown(samplePost), URL: s.mailSite().Base + "/", Issue: "sample"}
 	s.showMail(w, newsletter.Compose(s.mailSite(), n, l).Sample(sess.Email, sampleName, "sample").HTML)
 }
 

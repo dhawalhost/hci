@@ -42,6 +42,8 @@ type postMail struct {
 	View            string // address of the preview
 	Links           []mailLinkRow
 	Blog            bool // the blog can be published to
+	Only            bool // send it only by email, so all of it
+	Whole           bool // the newsletter sends whole posts
 }
 
 type mailLinkRow struct {
@@ -83,6 +85,24 @@ func planQuery(p newsletter.Plan) string {
 	return url.Values{"newsletter": {strconv.FormatInt(p.Newsletter, 10)}, "audience": {p.Audience}, "subject": {p.Subject}}.Encode()
 }
 
+// where notes whether the blog takes part, and whether the owner chose to send
+// the post only by email.
+func (p *postMail) where(targets []target, how string) {
+	for _, t := range targets {
+		if !t.Copy {
+			p.Blog, p.Behind = true, t.Post != "" && t.Behind
+		}
+	}
+	p.Only = p.Mail.Post == "" && (!p.Blog || how == "only")
+}
+
+func (p *postMail) query(chosen newsletter.Plan) string {
+	if p.Only {
+		return planQuery(chosen) + "&how=only"
+	}
+	return planQuery(chosen)
+}
+
 func (s *server) postEmail(w http.ResponseWriter, r *http.Request, sess session) {
 	s.showPostEmail(w, r, sess, http.StatusOK, told(r, map[string]string{"tested": "A test is on its way to " + sess.Email + ".",
 		"sent": "Queued for %. It goes out in the next few minutes.", "going": "On its way. It goes out in the next few minutes.",
@@ -109,11 +129,7 @@ func (s *server) showPostEmail(w http.ResponseWriter, r *http.Request, sess sess
 	if e.Form.Title != "" {
 		p.Title = e.Form.Title
 	}
-	for _, t := range e.Targets {
-		if !t.Copy {
-			p.Blog, p.Behind = true, t.Post != "" && t.Behind
-		}
-	}
+	p.where(e.Targets, r.FormValue("how"))
 	if p.Mail.Issue != nil {
 		if p.Links, err = s.mailLinks(ctx, p.Mail.Issue.Post); err != nil {
 			s.fail(w, r, sess, err, "")
@@ -136,7 +152,7 @@ func (s *server) showPostEmail(w http.ResponseWriter, r *http.Request, sess sess
 			return
 		}
 		p.Size, p.Long = (len(m.HTML)+1023)>>10, len(m.HTML) > newsletter.ClipAt
-		p.View = "/posts/" + p.ID + "/email/view?" + planQuery(chosen)
+		p.View = "/posts/" + p.ID + "/email/view?" + p.query(chosen)
 	}
 	out := s.mailPage("Email: "+p.Title, "", sess, msg)
 	out.Section, out.PostMail = "posts", p
@@ -150,8 +166,8 @@ func (s *server) letterFor(r *http.Request, p *postMail, chosen newsletter.Plan)
 		return n, newsletter.Letter{}, err
 	}
 	l, err := s.letters().Letter(r.Context(), s.ws.String(), newsletter.Mailing{Plan: chosen, Post: p.Mail.Post, Asset: p.ID, Revision: p.Base})
-	l.Issue = p.ID
-	if p.Mail.Post != "" {
+	l.Issue, p.Whole = p.ID, n.Design.Whole
+	if !p.Only {
 		l.URL = s.mailSite().Base + "/"
 	}
 	return n, l, err
@@ -172,7 +188,9 @@ func (s *server) previewPostEmail(w http.ResponseWriter, r *http.Request, sess s
 		http.NotFound(w, r)
 		return
 	}
-	m, err := s.composed(r, sess, &postMail{ID: id.String(), Base: head.ID.String(), Mail: e.Mail}, planOf(r.URL.Query()))
+	p := &postMail{ID: id.String(), Base: head.ID.String(), Mail: e.Mail}
+	p.where(e.Targets, r.URL.Query().Get("how"))
+	m, err := s.composed(r, sess, p, planOf(r.URL.Query()))
 	if err != nil {
 		s.done(w, r, sess, err, "")
 		return
@@ -189,6 +207,9 @@ func (s *server) sendPostEmail(w http.ResponseWriter, r *http.Request, sess sess
 	}
 	chosen, do := planOf(r.PostForm), r.PostForm.Get("do")
 	at := "/posts/" + id.String() + "/email?" + planQuery(chosen)
+	if r.PostForm.Get("how") == "only" {
+		at += "&how=only"
+	}
 	if do != "test" && do != "send" && do != "later" {
 		http.Redirect(w, r, at, http.StatusSeeOther)
 		return
@@ -211,6 +232,7 @@ func (s *server) sendPostEmail(w http.ResponseWriter, r *http.Request, sess sess
 		return
 	}
 	p := &postMail{ID: id.String(), Base: head.ID.String(), Mail: e.Mail}
+	p.where(e.Targets, r.PostForm.Get("how"))
 	n, l, err := s.letterFor(r, p, chosen)
 	if err != nil {
 		s.done(w, r, sess, err, "")

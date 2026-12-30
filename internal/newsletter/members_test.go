@@ -361,6 +361,7 @@ func TestMembers(t *testing.T) {
 
 	// The email holds what each reader may see: Ada has the label, Cy does not.
 	exec(`INSERT INTO newsletter_subscribers (workspace_id, email, status, token, confirmed_at, confirm_due) VALUES ($1,'cy@example.com','active','cy',now(),false)`, ws)
+	exec(`UPDATE newsletters SET design='{"whole":true}' WHERE workspace_id=$1`, ws)
 	list := newsletter.List{Pool: db.Runtime.Pool}
 	if n, err := list.Queue(ctx, ws, newsletter.Mailing{Post: id, By: "owner"}); err != nil || n != 2 {
 		t.Fatalf("queue: %d %v", n, err)

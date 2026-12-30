@@ -15,6 +15,7 @@ type Design struct {
 	Header     string `json:"header,omitempty"` // a picture's address on the blog
 	HideName   bool   `json:"hide_name,omitempty"`
 	Cover      bool   `json:"cover,omitempty"` // show the post's cover
+	Whole      bool   `json:"whole,omitempty"` // send all of a post, not its opening and a link
 	Footer     string `json:"footer,omitempty"`
 	NoFeedback bool   `json:"no_feedback,omitempty"`
 }

@@ -7,6 +7,9 @@
   {{if not .Main}}<label class="check"><input type="checkbox" name="offered" value="1"{{if .Offered}} checked{{end}}> New readers can choose it</label>{{end}}
   <label class="field">Sender's name <input name="from_name" value="{{.FromName}}" maxlength="80" placeholder="{{$p.Blog}}"></label>
   <label class="field">Replies go to <input type="email" name="reply_to" value="{{.ReplyTo}}" maxlength="254" placeholder="The address it is sent from"></label>
+  <fieldset><legend>What an email holds</legend>
+  <label class="check"><input type="radio" name="sends" value="opening"{{if not $d.Whole}} checked{{end}}> The summary, the first lines and a button to read on at the blog</label>
+  <label class="check"><input type="radio" name="sends" value="whole"{{if $d.Whole}} checked{{end}}> The whole post</label></fieldset>
   <h2>Design</h2>
   <label class="field">Typeface <select name="font">{{range $l.Fonts}}<option value="{{.Key}}"{{if eq .Key $d.Font}} selected{{end}}>{{.Name}}</option>{{end}}</select></label>
   <label class="check"><input type="checkbox" name="own_accent" value="1"{{if $d.Accent}} checked{{end}}> Use my own colour for links and buttons</label>
