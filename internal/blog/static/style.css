@@ -239,6 +239,13 @@ img.avatar { object-fit: cover; }
 .announce { margin: 0; padding: .65rem 1.5rem; background: var(--accent); color: var(--bg); font-size: .925rem; text-align: center; }
 .announce.draft { background: var(--panel); color: var(--ink); }
 header.site .name img { display: block; max-width: 12rem; height: 2.25rem; object-fit: contain; object-position: left; }
+/* A logo of its own for dark colours. The one that is hidden is not read out either. */
+header.site .name img.dark, html[data-mode=dark] header.site .name img:has(+ .dark) { display: none; }
+html[data-mode=dark] header.site .name img.dark { display: block; }
+@media (prefers-color-scheme: dark) {
+  html[data-mode=auto] header.site .name img:has(+ .dark) { display: none; }
+  html[data-mode=auto] header.site .name img.dark { display: block; }
+}
 .share { margin-bottom: 1rem; }
 .topiccover img { display: block; width: 100%; max-height: 20rem; object-fit: cover; border-radius: 8px; }
 .prose form.signup { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0 0 1.5rem; padding: 1.25rem; border: 1px solid var(--line); border-radius: 8px; }
