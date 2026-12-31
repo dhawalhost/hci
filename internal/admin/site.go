@@ -130,7 +130,7 @@ func (s *server) saveSite(w http.ResponseWriter, r *http.Request, sess session) 
 		return
 	}
 	f := func(k string) string { return strings.Join(strings.Fields(r.PostForm.Get(k)), " ") }
-	v := blog.Settings{Logo: old.Logo, Icon: old.Icon, SocialImage: old.SocialImage, HeadFont: f("head_font"), BodyFont: f("body_font"),
+	v := blog.Settings{Logo: old.Logo, LogoDark: old.LogoDark, Icon: old.Icon, SocialImage: old.SocialImage, HeadFont: f("head_font"), BodyFont: f("body_font"),
 		Sites: old.Sites, Options: old.Options, Collections: old.Collections, Home: old.Home, Podcast: old.Podcast, Effect: old.Effect,
 		Announcement: blog.Link{Label: f("announcement"), URL: f("announcement_url")}, AnnouncementFor: f("announcement_for"), Share: f("share") != "", Topics: map[string]blog.TopicInfo{}}
 	if f("own_accent") != "" {
@@ -161,7 +161,7 @@ func (s *server) saveSite(w http.ResponseWriter, r *http.Request, sess session) 
 			v.Topics[name] = t
 		}
 	}
-	for field, at := range map[string]*string{"logo": &v.Logo, "icon": &v.Icon, "social": &v.SocialImage} {
+	for field, at := range map[string]*string{"logo": &v.Logo, "logo_dark": &v.LogoDark, "icon": &v.Icon, "social": &v.SocialImage} {
 		if *at, err = s.picture(r, field, *at); err != nil {
 			problem = err
 		}

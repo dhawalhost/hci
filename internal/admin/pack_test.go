@@ -446,6 +446,15 @@ func TestSiteSettings(t *testing.T) {
 	_, home = d.read("/")
 	has(t, "logo kept", home, `src="/media/`)
 	hasNot(t, "cleared", home, "Shop", "site.css")
+	// A second logo for dark colours goes beside the first, and away without it.
+	hasNot(t, "one logo", home, `class="dark"`)
+	d.upload("/appearance/site", map[string]string{}, "logo_dark", "dark.png", hills(t, 2))
+	_, home = d.read("/")
+	has(t, "two logos", home, `<a class="name" href="/"><img src="/media/`, `<img class="dark" src="/media/`)
+	d.upload("/appearance/site", map[string]string{"logo_dark_remove": "1"}, "", "", nil)
+	_, home = d.read("/")
+	has(t, "first logo stays", home, `src="/media/`)
+	hasNot(t, "second logo gone", home, `class="dark"`)
 }
 
 func TestSnippetsAndLinkPreview(t *testing.T) {

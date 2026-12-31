@@ -44,6 +44,7 @@
     <label class="check"><input type="checkbox" name="own_accent" value="1" {{if .Accent}}checked{{end}}> Use my own colour for links and buttons</label>
     <label class="field">Colour <input type="color" name="accent" value="{{if .Accent}}{{.Accent}}{{else}}#2433d0{{end}}"></label>
     {{template "pic" (dict "Name" "logo" "Label" "Logo, shown instead of the blog's name" "At" .Logo)}}
+    {{template "pic" (dict "Name" "logo_dark" "Label" "Logo for dark colours, if the first one is hard to see on them" "At" .LogoDark)}}
     {{template "pic" (dict "Name" "icon" "Label" "Icon for the browser tab" "At" .Icon)}}
     {{template "pic" (dict "Name" "social" "Label" "Picture for shared links, when a post has no cover" "At" .SocialImage)}}
     <label class="field">Font for headings <select name="head_font"><option value="">The theme's own</option>{{$now := .HeadFont}}{{range .Fonts}}<option value="{{.Key}}" {{if eq .Key $now}}selected{{end}}>{{.Name}}</option>{{end}}</select></label>

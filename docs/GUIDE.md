@@ -156,7 +156,7 @@ Under More, Appearance:
   one of the five layouts; **How a theme works** on its page explains the first lines, colours and settings. Save it as a
   draft, preview it, then put it live. A theme that would fetch from another site, or has a mistake that breaks it, stays a
   draft and says why. Hard-to-read colours give a warning. The HTML of the pages cannot be changed.
-- **Brand:** colour, fonts, logo, icon and cover. A colour too pale to read is refused.
+- **Brand:** colour, fonts, logo, a second logo for dark colours, icon and cover. A colour too pale to read is refused.
 - **Menu, announcement line (for everybody or some readers), share links, topic pages and redirects.** A redirect works only where no page exists.
 
 Beside it, on the same page:

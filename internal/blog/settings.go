@@ -28,8 +28,9 @@ const RedirectsKey = "redirects"
 // Settings are the owner's choices about the site, beyond its theme. The zero
 // value is a site nobody has touched.
 type Settings struct {
-	Accent       string `json:"accent,omitempty"` // #rrggbb
-	Logo         string `json:"logo,omitempty"`   // picture addresses
+	Accent       string `json:"accent,omitempty"`    // #rrggbb
+	Logo         string `json:"logo,omitempty"`      // picture addresses
+	LogoDark     string `json:"logo_dark,omitempty"` // shown instead of Logo on dark colours
 	Icon         string `json:"icon,omitempty"`
 	SocialImage  string `json:"social_image,omitempty"`
 	HeadFont     string `json:"head_font,omitempty"` // a key of Fonts
@@ -141,7 +142,7 @@ func (s Settings) Check() error {
 			return errors.New("that colour is too pale to read as link text on white. Choose a darker one")
 		}
 	}
-	for name, p := range map[string]string{"logo": s.Logo, "icon": s.Icon, "social picture": s.SocialImage} {
+	for name, p := range map[string]string{"logo": s.Logo, "logo for dark colours": s.LogoDark, "icon": s.Icon, "social picture": s.SocialImage} {
 		if p != "" && !pictureRe.MatchString(p) {
 			return fmt.Errorf("upload the %s here instead of giving an address", name)
 		}

@@ -143,7 +143,7 @@ func (s *server) apiSite(w http.ResponseWriter, r *http.Request) {
 		menu = append(menu, Link{Label: l.Label, URL: s.absolute(l.URL)})
 	}
 	s.apiSay(w, r, map[string]any{"site": map[string]any{"title": s.site.Title, "tagline": s.site.Tagline, "author": s.site.Author, "url": s.site.BaseURL,
-		"feed": s.site.BaseURL + "/feed.xml", "language": s.words(r.Context()).Tag(), "accent": v.Accent, "logo": s.absolute(v.Logo), "icon": s.absolute(v.Icon), "menu": menu}})
+		"feed": s.site.BaseURL + "/feed.xml", "language": s.words(r.Context()).Tag(), "accent": v.Accent, "logo": s.absolute(v.Logo), "logo_dark": s.absolute(v.LogoDark), "icon": s.absolute(v.Icon), "menu": menu}})
 }
 
 // apiPosts: ?limit, ?page, ?topic, ?author, ?q, and ?include=html for the text.
